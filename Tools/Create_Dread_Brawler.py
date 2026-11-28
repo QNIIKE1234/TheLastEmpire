@@ -254,11 +254,9 @@ def build_dread_brawler_head():
     head_parts.append(head_base)
 
     for side in (1.0, -1.0):
-        ear = kit.create_ellipsoid(
-            f"Ear_{side}", (side * 0.376, 0.018, HZ - 0.025), (0.052, 0.038, 0.080),
-            MAT_SKIN, rot_euler=(0.06, side * -0.18, side * 0.14)
-        )
-        head_parts.append(ear)
+        head_parts.append(kit.create_stylized_ear(
+            f"Ear_{side}", side, (side * 0.378, 0.060, HZ - 0.060), MAT_SKIN
+        ))
 
     # Shaved undercut fade shell wrapping temples & back with 2 diagonal razor lines!
     bm_uc = bmesh.new()
@@ -266,15 +264,19 @@ def build_dread_brawler_head():
     uv_uc = bm_uc.loops.layers.uv.new("UVMap")
     for v in bm_uc.verts:
         x, y, z = v.co.x, v.co.y, v.co.z
-        rx, ry, rz = 0.388, 0.365, 0.362
-        if y < 0.02:
-            push = min(1.0, (0.02 - y) / 0.55)
+        rx, ry, rz = 0.390, 0.392, 0.366
+        if y < 0.04:
+            push = min(1.0, (0.04 - y) / 0.55)
             center_mask = max(0.0, 1.0 - max(0.0, (abs(x) - 0.56) / 0.32))
-            ry *= (1.0 - 0.42 * push * center_mask)
+            ry *= (1.0 - 0.44 * push * center_mask)
             rx *= (1.0 - 0.16 * push * center_mask)
             if z < 0.35:
-                ry *= (1.0 - 0.25 * push)
-        v.co = Vector((x * rx, y * ry + 0.020, HZ + 0.015 + z * rz))
+                ry *= (1.0 - 0.27 * push)
+        if z < -0.58 and y < 0.22:
+            t_low = min(1.0, (-z - 0.58) / 0.42) * min(1.0, (0.22 - y) / 0.50)
+            rz *= (1.0 - 0.24 * t_low)
+            rx *= (1.0 - 0.16 * t_low)
+        v.co = Vector((x * rx, y * ry + 0.036, HZ + 0.016 + z * rz))
     bmesh.ops.recalc_face_normals(bm_uc, faces=bm_uc.faces)
     for f in bm_uc.faces:
         for lp in f.loops:
@@ -353,8 +355,8 @@ def build_dread_brawler_body():
 
     # Thick Muscular Neck
     neck_rings = [
-        (Vector((0.0, 0.0, 1.24)), Vector((0.128, 0.0, 0.0)), Vector((0.0, 0.120, 0.0))),
-        (Vector((0.0, 0.0, 1.48)), Vector((0.110, 0.0, 0.0)), Vector((0.0, 0.104, 0.0))),
+        (Vector((0.0, 0.028, 1.24)), Vector((0.128, 0.0, 0.0)), Vector((0.0, 0.120, 0.0))),
+        (Vector((0.0, 0.032, 1.47)), Vector((0.110, 0.0, 0.0)), Vector((0.0, 0.104, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)

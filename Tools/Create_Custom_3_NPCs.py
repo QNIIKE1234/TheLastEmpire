@@ -40,7 +40,7 @@ def export_npc_with_kit(scene, head_obj, body_obj, base_name):
     finally:
         kit.OUT_DIR = orig_out
 
-    for suffix in ("_Rigged.fbx", "_Source.blend", "_Preview.png", "_Preview_Back.png", "_Preview_Top.png"):
+    for suffix in ("_Rigged.fbx", "_Source.blend", "_Preview.png", "_Preview_Back.png", "_Preview_Top.png", "_Preview_Side.png"):
         src = os.path.join(TMP_OUT_DIR, f"{base_name}{suffix}")
         dst = os.path.join(NPC_OUT_DIR, f"{base_name}{suffix}")
         if os.path.exists(src):
@@ -247,8 +247,8 @@ def build_elena_yellow69():
     # --- BODY ---
     body_parts = []
     neck_obj = kit.create_loft_object("Neck", [
-        (Vector((0.0, 0.0, 1.24)), Vector((0.102, 0.0, 0.0)), Vector((0.0, 0.098, 0.0))),
-        (Vector((0.0, 0.0, 1.46)), Vector((0.092, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
+        (Vector((0.0, 0.026, 1.24)), Vector((0.102, 0.0, 0.0)), Vector((0.0, 0.098, 0.0))),
+        (Vector((0.0, 0.030, 1.46)), Vector((0.092, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
     ], m_skin)
 
     # Pale exposed midriff waist
@@ -547,8 +547,8 @@ def build_maya_pandora():
     # --- BODY ---
     body_parts = []
     neck_obj = kit.create_loft_object("Neck", [
-        (Vector((0.0, 0.0, 1.24)), Vector((0.098, 0.0, 0.0)), Vector((0.0, 0.094, 0.0))),
-        (Vector((0.0, 0.0, 1.46)), Vector((0.088, 0.0, 0.0)), Vector((0.0, 0.086, 0.0))),
+        (Vector((0.0, 0.026, 1.24)), Vector((0.098, 0.0, 0.0)), Vector((0.0, 0.094, 0.0))),
+        (Vector((0.0, 0.030, 1.46)), Vector((0.088, 0.0, 0.0)), Vector((0.0, 0.086, 0.0))),
     ], m_skin)
 
     # Signature Black Choker + Gleaming Silver O-Ring!
@@ -749,12 +749,11 @@ def build_roy_cyan69():
     HZ = 1.69
     head_parts.append(kit.create_anime_head_shell(HZ, m_face, m_skin, style="cute_round"))
     for side in (1.0, -1.0):
-        head_parts.append(kit.create_ellipsoid(
-            f"Ear_{side}", (side * 0.368, 0.018, HZ - 0.032), (0.048, 0.036, 0.074),
-            m_skin, rot_euler=(0.06, side * -0.18, side * 0.16)
+        head_parts.append(kit.create_stylized_ear(
+            f"Ear_{side}", side, (side * 0.374, 0.060, HZ - 0.062), m_skin
         ))
-        # Gold hoop earrings!
-        head_parts.append(kit.create_torus_ring(f"Earring_{side}", (side * 0.392, 0.012, HZ - 0.102), 0.030, 0.008, m_gold, rot_euler=(0.0, math.pi * 0.5, 0.0)))
+        # Gold hoop earrings aligned cleanly under C-ear lobe!
+        head_parts.append(kit.create_torus_ring(f"Earring_{side}", (side * 0.392, 0.056, HZ - 0.130), 0.030, 0.008, m_gold, rot_euler=(0.0, math.pi * 0.5, 0.0)))
 
     head_parts.append(kit.create_hair_crown_shell(HZ, m_hair, rx_base=0.415, ry_base=0.395, rz_base=0.395, cutout_z=0.66))
 
@@ -838,8 +837,8 @@ def build_roy_cyan69():
     # --- BODY ---
     body_parts = []
     neck_obj = kit.create_loft_object("Neck", [
-        (Vector((0.0, 0.0, 1.24)), Vector((0.098, 0.0, 0.0)), Vector((0.0, 0.094, 0.0))),
-        (Vector((0.0, 0.0, 1.46)), Vector((0.090, 0.0, 0.0)), Vector((0.0, 0.088, 0.0))),
+        (Vector((0.0, 0.026, 1.24)), Vector((0.098, 0.0, 0.0)), Vector((0.0, 0.094, 0.0))),
+        (Vector((0.0, 0.030, 1.46)), Vector((0.090, 0.0, 0.0)), Vector((0.0, 0.088, 0.0))),
     ], m_skin)
 
     # Signature Black Cyber High-Collar with Yellow "69" Trim!

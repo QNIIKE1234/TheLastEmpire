@@ -156,13 +156,12 @@ def build_curly_girl_head():
     head_parts.append(head_base)
 
     for side in (1.0, -1.0):
-        head_parts.append(kit.create_ellipsoid(
-            f"Ear_{side}", (side * 0.368, 0.018, HZ - 0.032), (0.048, 0.036, 0.074),
-            MAT_SKIN, rot_euler=(0.06, side * -0.18, side * 0.16)
+        head_parts.append(kit.create_stylized_ear(
+            f"Ear_{side}", side, (side * 0.374, 0.060, HZ - 0.062), MAT_SKIN
         ))
 
     # Iconic Big Round Matte-Black Glasses framing her huge violet eyes!
-    glass_y = -0.354
+    glass_y = -0.364
     glass_z = HZ - 0.018
     for side in (1.0, -1.0):
         lx = side * 0.150
@@ -313,8 +312,8 @@ def build_curly_girl_body():
     body_parts = []
 
     neck_rings = [
-        (Vector((0.0, 0.0, 1.24)), Vector((0.108, 0.0, 0.0)), Vector((0.0, 0.100, 0.0))),
-        (Vector((0.0, 0.0, 1.50)), Vector((0.092, 0.0, 0.0)), Vector((0.0, 0.088, 0.0))),
+        (Vector((0.0, 0.028, 1.24)), Vector((0.108, 0.0, 0.0)), Vector((0.0, 0.100, 0.0))),
+        (Vector((0.0, 0.032, 1.48)), Vector((0.092, 0.0, 0.0)), Vector((0.0, 0.088, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)

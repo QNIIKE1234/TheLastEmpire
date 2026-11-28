@@ -180,9 +180,8 @@ def build_punk_girl_head():
     head_parts.append(head_base)
 
     for side in (1.0, -1.0):
-        head_parts.append(kit.create_ellipsoid(
-            f"Ear_{side}", (side * 0.365, 0.018, HZ - 0.035), (0.046, 0.034, 0.072),
-            MAT_SKIN, rot_euler=(0.06, side * -0.20, side * 0.16)
+        head_parts.append(kit.create_stylized_ear(
+            f"Ear_{side}", side, (side * 0.374, 0.060, HZ - 0.062), MAT_SKIN
         ))
 
     # Plush Voluminous Blonde Crown & Back Hair Dome (full & balanced front-to-back from top-down camera!)
@@ -339,13 +338,13 @@ def build_punk_girl_body():
 
     # Neck + Black/Red Punk Choker (signature portrait detail!)
     neck_rings = [
-        (Vector((0.0, 0.0, 1.24)), Vector((0.106, 0.0, 0.0)), Vector((0.0, 0.098, 0.0))),
-        (Vector((0.0, 0.0, 1.50)), Vector((0.090, 0.0, 0.0)), Vector((0.0, 0.086, 0.0))),
+        (Vector((0.0, 0.026, 1.24)), Vector((0.106, 0.0, 0.0)), Vector((0.0, 0.098, 0.0))),
+        (Vector((0.0, 0.030, 1.48)), Vector((0.090, 0.0, 0.0)), Vector((0.0, 0.086, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
-    body_parts.append(kit.create_torus_ring("Punk_ChokerBlack", (0.0, 0.0, 1.325), 0.104, 0.024, MAT_PUNK_BLACK))
-    body_parts.append(kit.create_torus_ring("Punk_ChokerRed",   (0.0, 0.0, 1.325), 0.114, 0.010, MAT_JACKET_RED))
+    body_parts.append(kit.create_torus_ring("Punk_ChokerBlack", (0.0, 0.028, 1.325), 0.104, 0.024, MAT_PUNK_BLACK))
+    body_parts.append(kit.create_torus_ring("Punk_ChokerRed",   (0.0, 0.028, 1.325), 0.114, 0.010, MAT_JACKET_RED))
 
     # Exposed Pale Midriff + Fitted Black Cropped Punk Bustier Top (exact portrait!)
     midriff_rings = [

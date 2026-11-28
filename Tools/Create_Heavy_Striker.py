@@ -181,34 +181,35 @@ def build_heavy_striker_head():
     head_parts.append(head_base)
 
     for side in (1.0, -1.0):
-        ear = kit.create_ellipsoid(
-            f"Ear_{side}", (side * 0.372, 0.018, HZ - 0.025), (0.048, 0.036, 0.076),
-            MAT_SKIN, rot_euler=(0.06, side * -0.18, side * 0.14)
-        )
-        head_parts.append(ear)
+        head_parts.append(kit.create_stylized_ear(
+            f"Ear_{side}", side, (side * 0.376, 0.060, HZ - 0.060), MAT_SKIN
+        ))
 
-    # Tactical black comms earpiece + mic wire on left ear (+X, matching portrait!)
-    earpiece = kit.create_rounded_box("Comms_Earpiece", (0.398, -0.010, HZ - 0.042), (0.044, 0.052, 0.095), MAT_DARK_STRAP, rot_euler=(0.12, 0.0, 0.15), bevel_width=0.010)
-    ear_mic = kit.create_rounded_box("Comms_Wire", (0.372, -0.068, HZ - 0.118), (0.020, 0.095, 0.022), MAT_ARMOR_GREY, rot_euler=(0.45, 0.0, -0.40), bevel_width=0.005)
+    # Tactical black comms earpiece + mic wire on left ear (+X, aligned with C-ear!)
+    earpiece = kit.create_rounded_box("Comms_Earpiece", (0.398, 0.038, HZ - 0.070), (0.044, 0.052, 0.095), MAT_DARK_STRAP, rot_euler=(0.12, 0.0, 0.15), bevel_width=0.010)
+    ear_mic = kit.create_rounded_box("Comms_Wire", (0.372, -0.022, HZ - 0.138), (0.020, 0.095, 0.022), MAT_ARMOR_GREY, rot_euler=(0.45, 0.0, -0.40), bevel_width=0.005)
     head_parts.extend([earpiece, ear_mic])
 
-    # Shaved silver-grey undercut side & back shell ONLY on temples & back (zero grey forehead band!)
+    # Shaved silver-grey undercut side & back shell ONLY on temples & back (hugs fuller back cranium, clears flat jaw!)
     bm_uc = bmesh.new()
     bmesh.ops.create_uvsphere(bm_uc, u_segments=44, v_segments=28, radius=1.0)
     uv_uc = bm_uc.loops.layers.uv.new("UVMap")
     for v in bm_uc.verts:
         x, y, z = v.co.x, v.co.y, v.co.z
-        rx, ry, rz = 0.388, 0.365, 0.362
+        rx, ry, rz = 0.390, 0.392, 0.366
         # Tuck front face & entire forehead completely inside skull so undercut only wraps temples & back!
-        if y < 0.02:
-            push = min(1.0, (0.02 - y) / 0.55)
-            # Keep side temples exposed (|x| > 0.72), tuck center forehead deeply
+        if y < 0.04:
+            push = min(1.0, (0.04 - y) / 0.55)
             center_mask = max(0.0, 1.0 - max(0.0, (abs(x) - 0.55) / 0.35))
-            ry *= (1.0 - 0.42 * push * center_mask)
+            ry *= (1.0 - 0.44 * push * center_mask)
             rx *= (1.0 - 0.16 * push * center_mask)
             if z < 0.35:
-                ry *= (1.0 - 0.25 * push)
-        v.co = Vector((x * rx, y * ry + 0.022, HZ + 0.014 + z * rz))
+                ry *= (1.0 - 0.27 * push)
+        if z < -0.58 and y < 0.22:
+            t_low = min(1.0, (-z - 0.58) / 0.42) * min(1.0, (0.22 - y) / 0.50)
+            rz *= (1.0 - 0.24 * t_low)
+            rx *= (1.0 - 0.16 * t_low)
+        v.co = Vector((x * rx, y * ry + 0.036, HZ + 0.016 + z * rz))
     bmesh.ops.recalc_face_normals(bm_uc, faces=bm_uc.faces)
     for f in bm_uc.faces:
         for lp in f.loops:
@@ -263,8 +264,8 @@ def build_heavy_striker_body():
 
     # Neck + Thick Wrapped Tactical Dark Scarf/Gaiter (signature portrait detail!)
     neck_rings = [
-        (Vector((0.0, 0.0, 1.24)), Vector((0.122, 0.0, 0.0)), Vector((0.0, 0.114, 0.0))),
-        (Vector((0.0, 0.0, 1.48)), Vector((0.104, 0.0, 0.0)), Vector((0.0, 0.098, 0.0))),
+        (Vector((0.0, 0.028, 1.24)), Vector((0.122, 0.0, 0.0)), Vector((0.0, 0.114, 0.0))),
+        (Vector((0.0, 0.032, 1.47)), Vector((0.104, 0.0, 0.0)), Vector((0.0, 0.098, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)

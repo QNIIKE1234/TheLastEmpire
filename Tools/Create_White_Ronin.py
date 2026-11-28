@@ -93,41 +93,39 @@ def build_white_ronin_head():
 
     # Ears
     for side in (1.0, -1.0):
-        ear = kit.create_ellipsoid(
-            f"Ear_{side}", (side * 0.372, 0.016, HZ - 0.022), (0.046, 0.036, 0.074),
-            MAT_SKIN, rot_euler=(0.06, side * -0.18, side * 0.14)
-        )
-        head_parts.append(ear)
+        head_parts.append(kit.create_stylized_ear(
+            f"Ear_{side}", side, (side * 0.376, 0.060, HZ - 0.060), MAT_SKIN
+        ))
 
-    # Iconic Sleek Red Visor Sunglasses (wrap-around black rim + glossy bright red lenses!)
-    visor_bridge = kit.create_rounded_box("Visor_Bridge", (0.0, -0.362, HZ + 0.002), (0.085, 0.038, 0.036), MAT_FRAME_BLACK, bevel_width=0.008)
+    # Iconic Sleek Red Visor Sunglasses (shifted forward cleanly to clear cute anime nose!)
+    visor_bridge = kit.create_rounded_box("Visor_Bridge", (0.0, -0.376, HZ + 0.002), (0.085, 0.038, 0.036), MAT_FRAME_BLACK, bevel_width=0.008)
     head_parts.append(visor_bridge)
     for side in (1.0, -1.0):
         rim = kit.create_rounded_box(
-            f"Visor_Rim_{side}", (side * 0.135, -0.344, HZ - 0.004),
+            f"Visor_Rim_{side}", (side * 0.135, -0.358, HZ - 0.004),
             (0.185, 0.046, 0.118), MAT_FRAME_BLACK,
             rot_euler=(0.04, side * -0.24, side * 0.05), bevel_width=0.014
         )
         lens = kit.create_rounded_box(
-            f"Visor_Lens_{side}", (side * 0.136, -0.360, HZ - 0.004),
+            f"Visor_Lens_{side}", (side * 0.136, -0.374, HZ - 0.004),
             (0.156, 0.032, 0.088), MAT_VISOR_RED,
             rot_euler=(0.04, side * -0.24, side * 0.05), bevel_width=0.010
         )
         temple = kit.create_rounded_box(
-            f"Visor_Temple_{side}", (side * 0.315, -0.165, HZ + 0.012),
-            (0.032, 0.340, 0.034), MAT_FRAME_BLACK,
+            f"Visor_Temple_{side}", (side * 0.315, -0.155, HZ + 0.008),
+            (0.032, 0.360, 0.034), MAT_FRAME_BLACK,
             rot_euler=(-0.05, 0.0, side * 0.32), bevel_width=0.006
         )
         head_parts.extend([rim, lens, temple])
 
-    # Woven Khaki Ninja Headband wrapped tightly around forehead + knot + fluttering twin tails!
+    # Woven Khaki Ninja Headband wrapped tightly around fuller cranium + knot + fluttering twin tails!
     hb_rings = [
-        (Vector((0.0, 0.008, HZ + 0.095)), Vector((0.398, 0.0, 0.0)), Vector((0.0, 0.378, 0.0))),
-        (Vector((0.0, 0.006, HZ + 0.145)), Vector((0.405, 0.0, 0.0)), Vector((0.0, 0.384, 0.0))),
-        (Vector((0.0, 0.008, HZ + 0.195)), Vector((0.394, 0.0, 0.0)), Vector((0.0, 0.372, 0.0))),
+        (Vector((0.0, 0.026, HZ + 0.095)), Vector((0.398, 0.0, 0.0)), Vector((0.0, 0.396, 0.0))),
+        (Vector((0.0, 0.024, HZ + 0.145)), Vector((0.405, 0.0, 0.0)), Vector((0.0, 0.402, 0.0))),
+        (Vector((0.0, 0.026, HZ + 0.195)), Vector((0.394, 0.0, 0.0)), Vector((0.0, 0.390, 0.0))),
     ]
     head_parts.append(kit.create_loft_object("Headband_Main", hb_rings, MAT_CLOTH_KHAKI))
-    hb_knot = kit.create_ellipsoid("Headband_Knot", (-0.12, 0.375, HZ + 0.135), (0.068, 0.055, 0.062), MAT_CLOTH_KHAKI)
+    hb_knot = kit.create_ellipsoid("Headband_Knot", (-0.12, 0.415, HZ + 0.135), (0.068, 0.055, 0.062), MAT_CLOTH_KHAKI)
     head_parts.append(hb_knot)
 
     # Twin fluttering khaki headband tails at back
@@ -211,8 +209,8 @@ def build_white_ronin_body():
 
     # Neck
     neck_rings = [
-        (Vector((0.0, 0.0, 1.24)), Vector((0.114, 0.0, 0.0)), Vector((0.0, 0.106, 0.0))),
-        (Vector((0.0, 0.0, 1.48)), Vector((0.098, 0.0, 0.0)), Vector((0.0, 0.092, 0.0))),
+        (Vector((0.0, 0.028, 1.24)), Vector((0.114, 0.0, 0.0)), Vector((0.0, 0.106, 0.0))),
+        (Vector((0.0, 0.032, 1.47)), Vector((0.098, 0.0, 0.0)), Vector((0.0, 0.092, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)

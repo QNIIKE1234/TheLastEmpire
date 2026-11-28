@@ -351,82 +351,178 @@ def create_ribbon_hair_strand(name, points_widths, mat, segments=18, substeps=4,
     return o
 
 
-def create_anime_head_shell(hz, mat_face_tex, mat_skin, style="female_v"):
-    """
-    Creates a sculpted Avatar-Star anime Chibi head mesh with clean cylindrical-planar front UVs.
-    style:
-      - 'female_v'   : sleek anime V-chin (TacticalGirl, PunkGirl)
-      - 'cute_round' : soft full cheeks + cute gentle chin (CurlyGirl)
-      - 'male_sleek' : sharp youthful anime male jaw (BlueOperative)
-      - 'male_strong': bold angular heroic jawline (HeavyStriker)
-    """
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=64, v_segments=48, radius=1.0)
-    uv_layer = bm.loops.layers.uv.new("UVMap")
+def _sample_profile(t, pts):
+    """Smooth piecewise-cubic Hermite interpolation along sorted (t_i, val_i) control points."""
+    if t <= pts[0][0]:
+        return pts[0][1]
+    if t >= pts[-1][0]:
+        return pts[-1][1]
+    for i in range(len(pts) - 1):
+        t0, v0 = pts[i]
+        t1, v1 = pts[i + 1]
+        if t0 <= t <= t1:
+            u = (t - t0) / max(1e-6, t1 - t0)
+            u2 = u * u
+            u3 = u2 * u
+            m0 = (v1 - pts[max(0, i - 1)][1]) / max(1e-6, t1 - pts[max(0, i - 1)][0]) * (t1 - t0)
+            m1 = (pts[min(len(pts) - 1, i + 2)][1] - v0) / max(1e-6, pts[min(len(pts) - 1, i + 2)][0] - t0) * (t1 - t0)
+            h00 = 2 * u3 - 3 * u2 + 1
+            h10 = u3 - 2 * u2 + u
+            h01 = -2 * u3 + 3 * u2
+            h11 = u3 - u2
+            return h00 * v0 + h10 * m0 * 0.65 + h01 * v1 + h11 * m1 * 0.65
+    return pts[-1][1]
 
+
+def create_stylized_ear(name, side, base_pos, mat_skin):
+    """Creates a clean C-shaped sculpted anime ear (curved outer rim + subtle inner concha hollow)."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=18, radius=1.0)
     for v in bm.verts:
         x, y, z = v.co.x, v.co.y, v.co.z
-        if style == "male_strong":
-            cheek_bulge = math.exp(-((z + 0.14) / 0.45) ** 2) * 0.016
-            if z < -0.25:
-                t_chin = min(1.0, (-z - 0.25) / 0.75)
-                jaw_taper_x = 1.0 - 0.20 * (t_chin ** 1.6)
-                jaw_taper_y = 1.0 - 0.14 * (t_chin ** 1.4)
-            else:
-                jaw_taper_x, jaw_taper_y = 1.0, 1.0
-            rx = 0.376 * jaw_taper_x + cheek_bulge
-            ry = 0.352 * jaw_taper_y + cheek_bulge * 0.4
-            rz = 0.366
-        elif style == "male_sleek":
-            cheek_bulge = math.exp(-((z + 0.14) / 0.42) ** 2) * 0.014
-            if z < -0.18:
-                t_chin = min(1.0, (-z - 0.18) / 0.82)
-                jaw_taper_x = 1.0 - 0.34 * (t_chin ** 1.35)
-                jaw_taper_y = 1.0 - 0.22 * (t_chin ** 1.30)
-            else:
-                jaw_taper_x, jaw_taper_y = 1.0, 1.0
-            rx = 0.372 * jaw_taper_x + cheek_bulge
-            ry = 0.348 * jaw_taper_y + cheek_bulge * 0.45
-            rz = 0.362
-        elif style == "cute_round":
-            cheek_bulge = math.exp(-((z + 0.18) / 0.40) ** 2) * 0.030
-            if z < -0.24:
-                t_chin = min(1.0, (-z - 0.24) / 0.76)
-                jaw_taper_x = 1.0 - 0.28 * (t_chin ** 1.35)
-                jaw_taper_y = 1.0 - 0.20 * (t_chin ** 1.30)
-            else:
-                jaw_taper_x, jaw_taper_y = 1.0, 1.0
-            rx = 0.382 * jaw_taper_x + cheek_bulge
-            ry = 0.352 * jaw_taper_y + cheek_bulge * 0.55
-            rz = 0.356
-        else:  # female_v
-            cheek_bulge = math.exp(-((z + 0.16) / 0.42) ** 2) * 0.022
-            if z < -0.18:
-                t_chin = min(1.0, (-z - 0.18) / 0.82)
-                jaw_taper_x = 1.0 - 0.36 * (t_chin ** 1.35)
-                jaw_taper_y = 1.0 - 0.24 * (t_chin ** 1.30)
-            else:
-                jaw_taper_x, jaw_taper_y = 1.0, 1.0
-            rx = 0.378 * jaw_taper_x + cheek_bulge
-            ry = 0.348 * jaw_taper_y + cheek_bulge * 0.55
-            rz = 0.358
+        ex = x * 0.025
+        ey = y * 0.054 + 0.015 * z
+        ez = z * 0.084
+        if z < 0.0:
+            ey *= (1.0 - 0.25 * (-z))
+        if x * side > 0.15:
+            d_in = math.hypot((y + 0.12) / 0.52, (z + 0.05) / 0.52)
+            if d_in < 1.0:
+                ex -= side * 0.013 * ((1.0 - d_in * d_in) ** 1.5)
+        v.co = Vector((ex, ey, ez))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.location = Vector(base_pos)
+    obj.rotation_euler = Euler((0.12, side * -0.18, side * 0.28), 'XYZ')
+    obj.data.materials.append(mat_skin)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
 
-        vx = x * rx
-        vy = y * ry
-        vz = hz + z * rz
 
-        if y < -0.25:
-            front_f = (-y - 0.25) / 0.75
-            vy += 0.018 * front_f * (1.0 - abs(x) * 0.5)
+def create_anime_head_shell(hz, mat_face_tex, mat_skin, style="female_v"):
+    """
+    Creates a profile-driven sculpted Chibi Anime head mesh matching the user's exact side profile
+    + clean Fantasy-RPG front silhouette:
+      - Smooth sloped forehead -> cute soft-rounded anime button nose -> subtle mouth indent
+      - Full vertical lower cheek/chin puff -> crisp FLAT jaw underside meeting a back-set neck
+      - Generous rounded back cranium + gently rounded-V front jaw (not a round balloon!)
+    """
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=72, v_segments=56, radius=1.0)
+    uv_layer = bm.loops.layers.uv.new("UVMap")
 
-        if y < 0.0 and z < -0.45:
-            t_pt = min(1.0, (-z - 0.45) / 0.55)
-            vy -= (0.022 if style == "male_strong" else 0.016) * t_pt * max(0.0, -y) * (1.0 - abs(x) * (0.4 if style == "male_strong" else 0.9))
+    is_male = "male" in (style or "")
+    is_strong = (style == "male_strong")
+    is_cute = (style == "cute_round")
 
-        if y < -0.5:
-            d_n = math.hypot(x / 0.11, (z + 0.18) / 0.12)
-            if d_n < 1.0:
-                vy -= (0.016 if "male" in style else 0.011) * ((1.0 - d_n * d_n) ** 1.8)
+    # Side-profile front curve y_front(z) (-Y = Forward), tuned cleanly so glasses/visors sit right on nose bridge
+    FRONT_PROFILE = [
+        (-1.00, -0.02),
+        (-0.92, -0.235),
+        (-0.78, -0.328),
+        (-0.54, -0.354),
+        (-0.34, -0.335),
+        (-0.18, -0.344),
+        ( 0.05, -0.330),
+        ( 0.36, -0.298),
+        ( 0.68, -0.224),
+        ( 0.90, -0.102),
+        ( 1.00,  0.040),
+    ]
+
+    # Generous rounded back cranium (+Y = Back) fitted cleanly inside updated Hair_CrownShell / Undercut
+    BACK_PROFILE = [
+        (-1.00,  0.04),
+        (-0.92,  0.165),
+        (-0.75,  0.265),
+        (-0.45,  0.354),
+        (-0.10,  0.394),
+        ( 0.28,  0.386),
+        ( 0.65,  0.314),
+        ( 0.90,  0.186),
+        ( 1.00,  0.040),
+    ]
+
+    # Front-view half-width curve x_half(z): soft vertical cheeks -> clean jaw curve -> gentle rounded-V chin
+    chin_w = 0.140 if is_strong else (0.128 if is_male else (0.122 if is_cute else 0.114))
+    jaw_w  = 0.282 if is_strong else (0.270 if is_male else (0.272 if is_cute else 0.260))
+    cheek_w = 0.362 if is_cute else (0.358 if is_strong else 0.354)
+    WIDTH_PROFILE = [
+        (-1.00,  0.000),
+        (-0.94,  chin_w),
+        (-0.78,  jaw_w),
+        (-0.52,  cheek_w),
+        (-0.20,  0.374),
+        ( 0.15,  0.370),
+        ( 0.55,  0.326),
+        ( 0.85,  0.200),
+        ( 1.00,  0.000),
+    ]
+
+    head_half_h = 0.358
+
+    for v in bm.verts:
+        sx, sy, sz = v.co.x, v.co.y, v.co.z
+        r_xy = math.hypot(sx, sy)
+        if r_xy > 1e-6:
+            ux = sx / r_xy
+            uy = sy / r_xy
+        else:
+            ux, uy = 0.0, 0.0
+
+        yf = _sample_profile(sz, FRONT_PROFILE)
+        yb = _sample_profile(sz, BACK_PROFILE)
+        xh = _sample_profile(sz, WIDTH_PROFILE)
+
+        y_mid = 0.5 * (yf + yb)
+        y_rad = max(0.002, 0.5 * (yb - yf))
+
+        # Flatter anime front face plane (p=2.35 superellipse on front half), smooth round back cranium
+        if uy < 0.0:
+            p = 2.35
+            norm = (abs(ux) ** p + abs(uy) ** p) ** (1.0 / p)
+            ex = ux / max(1e-6, norm)
+            ey = uy / max(1e-6, norm)
+        else:
+            ex, ey = ux, uy
+
+        pole_scale = min(1.0, r_xy / max(1e-6, math.sqrt(max(0.0, 1.0 - sz * sz))))
+        vx = ex * xh * pole_scale
+        vy = y_mid + ey * y_rad * pole_scale
+        vz = hz + sz * head_half_h
+
+        # Crisp FLAT jaw underside in side profile, while curving gently upward along left/right cheeks in front view
+        if sz < -0.74:
+            t_flat = min(1.0, (-sz - 0.74) / 0.26)
+            y_norm = max(-1.0, min(1.0, (vy + 0.34) / 0.56))
+            x_curve_up = (0.038 if is_strong else 0.046) * ((vx / 0.36) ** 2)
+            flat_z = (hz - 0.336) + 0.028 * max(0.0, y_norm) + x_curve_up
+            vz = vz * (1.0 - t_flat * 0.90) + flat_z * (t_flat * 0.90)
+
+        # Cute soft-rounded anime button nose on the center silhouette
+        if uy < -0.35 and r_xy > 0.2:
+            nx = vx / 0.056
+            nz = (sz + 0.145) / 0.122
+            if nz < 0.0:
+                nz *= 1.18
+            d_nose = math.hypot(nx, nz)
+            if d_nose < 1.0:
+                nose_len = 0.025 if is_male else 0.022
+                nose_bump = ((1.0 - d_nose * d_nose) ** 1.45) * nose_len * max(0.0, (-uy - 0.35) / 0.65)
+                vy -= nose_bump
+
+        # Gentle cute lower-cheek softness in 3/4 view
+        if uy < -0.15 and -0.82 < sz < -0.30:
+            cheek_f = math.exp(-((sz + 0.54) / 0.22) ** 2) * max(0.0, (-uy - 0.15) / 0.85)
+            side_f = math.exp(-((abs(ux) - 0.65) / 0.32) ** 2)
+            cheek_amp = 0.013 if is_cute else 0.010
+            vy -= cheek_amp * cheek_f * side_f
+            vx += (1.0 if vx >= 0 else -1.0) * (cheek_amp * 0.8) * cheek_f * side_f
 
         v.co = Vector((vx, vy, vz))
 
@@ -463,16 +559,24 @@ def create_hair_crown_shell(hz, mat_hair, rx_base=0.402, ry_base=0.382, rz_base=
     bm_hcap = bmesh.new()
     bmesh.ops.create_uvsphere(bm_hcap, u_segments=48, v_segments=32, radius=1.0)
     uv_h = bm_hcap.loops.layers.uv.new("UVMap")
+    # Ensure hair crown wraps cleanly around the fuller rounded back cranium while clearing the flat jaw underside!
+    eff_ry = max(ry_base, 0.394)
+    eff_y_shift = max(y_shift, 0.048)
     for v in bm_hcap.verts:
         x, y, z = v.co.x, v.co.y, v.co.z
         rx = rx_base + 0.014 * max(0.0, z)
-        ry = ry_base + 0.015 * max(0.0, y)
+        ry = eff_ry + 0.016 * max(0.0, y)
         rz = rz_base
-        if y < -0.14 and z < cutout_z:
-            push = min(1.0, (-y - 0.14) / 0.86) * min(1.0, (cutout_z - z) / 0.65)
-            ry *= (1.0 - 0.34 * push)
-            rx *= (1.0 - 0.12 * push)
-        v.co = Vector((x * rx, y * ry + y_shift, hz + z_shift + z * rz))
+        if y < -0.10 and z < cutout_z:
+            push = min(1.0, (-y - 0.10) / 0.90) * min(1.0, (cutout_z - z) / 0.65)
+            ry *= (1.0 - 0.38 * push)
+            rx *= (1.0 - 0.14 * push)
+        # Keep lower hair crown tucked cleanly above the flat jaw underside so hair never pokes beneath chin/jaw!
+        if z < -0.58 and y < 0.25:
+            t_low = min(1.0, (-z - 0.58) / 0.42) * min(1.0, (0.25 - y) / 0.55)
+            rz *= (1.0 - 0.22 * t_low)
+            rx *= (1.0 - 0.14 * t_low)
+        v.co = Vector((x * rx, y * ry + eff_y_shift, hz + z_shift + z * rz))
     bmesh.ops.recalc_face_normals(bm_hcap, faces=bm_hcap.faces)
     for f in bm_hcap.faces:
         for lp in f.loops:
@@ -1107,4 +1211,12 @@ def build_rig_animate_and_export(scene, head_obj, body_obj, base_name):
     cam_obj.rotation_euler = (Vector((0.0, 0.02, 1.55)) - cam_obj.location).to_track_quat('-Z', 'Y').to_euler()
     scene.render.filepath = preview_top_path
     bpy.ops.render.render(write_still=True)
-    print(f"SUCCESSFULLY RENDERED {base_name} PREVIEWS:", preview_path, preview_back_path, preview_top_path)
+
+    preview_side_path = os.path.join(OUT_DIR, f"{base_name}_Preview_Side.png")
+    cam_obj.location = Vector((-4.5, 0.03, 1.66))
+    cam_obj.rotation_euler = Euler((math.radians(90.0), 0.0, math.radians(-90.0)), 'XYZ')
+    cam_data.type = 'ORTHO'
+    cam_data.ortho_scale = 1.25
+    scene.render.filepath = preview_side_path
+    bpy.ops.render.render(write_still=True)
+    print(f"SUCCESSFULLY RENDERED {base_name} PREVIEWS:", preview_path, preview_back_path, preview_top_path, preview_side_path)

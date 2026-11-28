@@ -2,8 +2,12 @@ import bpy
 import bmesh
 import math
 import os
+import sys
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion, Euler
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ChibiAnimeKit as kit
 
 # ==============================================================================
 # 1. SCENE RESET & PATHS
@@ -589,121 +593,20 @@ def build_tactical_girl_head():
     head_parts = []
     HZ = 1.69  # Compact Avatar-Star Chibi head center
 
-    # 5.1 Sculpted Anime Chibi Head Mesh (V-tapered jaw + flatter anime front plane!)
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=64, v_segments=48, radius=1.0)
-    uv_layer = bm.loops.layers.uv.new("UVMap")
-
-    for v in bm.verts:
-        x, y, z = v.co.x, v.co.y, v.co.z
-        # Soft full cheeks around z = -0.25, tapering smoothly into a crisp Avatar-Star V-chin!
-        cheek_bulge = math.exp(-((z + 0.16) / 0.42) ** 2) * 0.022
-        if z < -0.18:
-            t_chin = min(1.0, (-z - 0.18) / 0.82)
-            jaw_taper_x = 1.0 - 0.36 * (t_chin ** 1.35)
-            jaw_taper_y = 1.0 - 0.24 * (t_chin ** 1.30)
-        else:
-            jaw_taper_x = 1.0
-            jaw_taper_y = 1.0
-
-        rx = 0.378 * jaw_taper_x + cheek_bulge
-        ry = 0.348 * jaw_taper_y + cheek_bulge * 0.55
-        rz = 0.358
-
-        vx = x * rx
-        vy = y * ry
-        vz = HZ + z * rz
-
-        # Gentle flattening on the front eye/cheek plane so anime eyes read clean & sharp!
-        if y < -0.25:
-            front_f = (-y - 0.25) / 0.75
-            vy += 0.018 * front_f * (1.0 - abs(x) * 0.5)
-
-        # Subtle forward chin point at the bottom front
-        if y < 0.0 and z < -0.45:
-            t_pt = min(1.0, (-z - 0.45) / 0.55)
-            vy -= 0.018 * t_pt * max(0.0, -y) * (1.0 - abs(x))
-
-        # Tiny sculpted anime nose bridge bump
-        if y < -0.5:
-            d_n = math.hypot(x / 0.11, (z + 0.18) / 0.12)
-            if d_n < 1.0:
-                vy -= 0.012 * ((1.0 - d_n * d_n) ** 1.8)
-
-        v.co = Vector((vx, vy, vz))
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-
-    # Assign clean cylindrical-planar front UV coordinates to every face loop
-    for f in bm.faces:
-        center = f.calc_center_median()
-        if center.y <= 0.03:
-            f.material_index = 0  # MAT_FACE_TEX
-            for lp in f.loops:
-                co = lp.vert.co
-                theta = math.atan2(co.x, max(0.01, -co.y))
-                u = 0.5 + (theta / (0.50 * math.pi)) * 0.46
-                v_uv = 0.5 + ((co.z - HZ) / 0.365) * 0.44
-                lp[uv_layer].uv = (max(0.01, min(0.99, u)), max(0.01, min(0.99, v_uv)))
-        else:
-            f.material_index = 1  # MAT_SKIN
-            for lp in f.loops:
-                lp[uv_layer].uv = (0.04, 0.04)
-
-    m_head = bpy.data.meshes.new("Chibi_Base_Head")
-    bm.to_mesh(m_head)
-    bm.free()
-    head_base = bpy.data.objects.new("Chibi_Base_Head", m_head)
-    bpy.context.collection.objects.link(head_base)
-    head_base.data.materials.append(MAT_FACE_TEX)
-    head_base.data.materials.append(MAT_SKIN)
-    for poly in head_base.data.polygons:
-        poly.use_smooth = True
+    # 5.1 Sculpted Anime Chibi Head Mesh (unified exact side-profile + clean anime front jaw!)
+    head_base = kit.create_anime_head_shell(HZ, MAT_FACE_TEX, MAT_SKIN, style="female_v")
     head_parts.append(head_base)
 
-    # 5.2 Cute Sculpted Anime Ears
+    # 5.2 Cute Sculpted C-Shaped Anime Ears
     for side in (1.0, -1.0):
-        ear = create_ellipsoid(
-            f"Ear_{side}",
-            (side * 0.365, 0.018, HZ - 0.035),
-            (0.046, 0.034, 0.072),
-            MAT_SKIN,
-            rot_euler=(0.06, side * -0.20, side * 0.16)
-        )
-        head_parts.append(ear)
+        head_parts.append(kit.create_stylized_ear(
+            f"Ear_{side}", side, (side * 0.374, 0.060, HZ - 0.062), MAT_SKIN
+        ))
 
-    # 5.3 Sculpted Layered Purple Hair Crown & Back Shell (Replaces cap completely!)
-    bm_hcap = bmesh.new()
-    bmesh.ops.create_uvsphere(bm_hcap, u_segments=48, v_segments=32, radius=1.0)
-    uv_h = bm_hcap.loops.layers.uv.new("UVMap")
-    for v in bm_hcap.verts:
-        x, y, z = v.co.x, v.co.y, v.co.z
-        # Slightly puffed anime hair crown, hugging the back/top skull cleanly and tucked behind forehead
-        rx = 0.402 + 0.014 * max(0.0, z)
-        ry = 0.382 + 0.015 * max(0.0, y)
-        rz = 0.380
-        # Open the front face cutout cleanly higher above brows so zero purple rim peeks behind bangs!
-        if y < -0.14 and z < 0.44:
-            push = min(1.0, (-y - 0.14) / 0.86) * min(1.0, (0.44 - z) / 0.65)
-            ry *= (1.0 - 0.34 * push)
-            rx *= (1.0 - 0.12 * push)
-        v.co = Vector((x * rx, y * ry + 0.028, HZ + 0.025 + z * rz))
-    bmesh.ops.recalc_face_normals(bm_hcap, faces=bm_hcap.faces)
-    for f in bm_hcap.faces:
-        for lp in f.loops:
-            co = lp.vert.co
-            u_val = 0.5 + 0.45 * math.sin(math.atan2(co.x, co.y) * 2.0)
-            v_val = max(0.08, min(0.88, 0.18 + (co.z - (HZ - 0.32)) / 0.72 * 0.65))
-            lp[uv_h].uv = (u_val, v_val)
-    m_hcap = bpy.data.meshes.new("Hair_CrownShell")
-    bm_hcap.to_mesh(m_hcap)
-    bm_hcap.free()
-    hair_crown = bpy.data.objects.new("Hair_CrownShell", m_hcap)
-    bpy.context.collection.objects.link(hair_crown)
-    hair_crown.data.materials.append(MAT_HAIR_PURPLE)
-    for poly in hair_crown.data.polygons:
-        poly.use_smooth = True
-    head_parts.append(hair_crown)
+    # 5.3 Sculpted Layered Purple Hair Crown & Back Shell (hugs fuller back cranium, clears flat jaw!)
+    head_parts.append(kit.create_hair_crown_shell(
+        HZ, MAT_HAIR_PURPLE, rx_base=0.402, ry_base=0.398, rz_base=0.380, cutout_z=0.44, y_shift=0.048, z_shift=0.025
+    ))
 
     # 5.4 Sleek Wide Matte-Black Athletic Headband (Prouder & clearly visible like 2D portrait!)
     # Curves cleanly over upper-front crown right behind the bangs and tucks behind both ears
@@ -948,11 +851,11 @@ def build_tactical_girl_head():
 def build_tactical_girl_body():
     body_parts = []
 
-    # 6.1 Sleek Neck
+    # 6.1 Sleek Neck (positioned slightly back under flat chin underside)
     neck_rings = [
-        (Vector((0.0, 0.00, 1.24)), Vector((0.112, 0.0, 0.0)), Vector((0.0, 0.104, 0.0))),
-        (Vector((0.0, 0.00, 1.38)), Vector((0.094, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
-        (Vector((0.0, 0.00, 1.52)), Vector((0.092, 0.0, 0.0)), Vector((0.0, 0.088, 0.0))),
+        (Vector((0.0, 0.026, 1.24)), Vector((0.112, 0.0, 0.0)), Vector((0.0, 0.104, 0.0))),
+        (Vector((0.0, 0.028, 1.38)), Vector((0.094, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
+        (Vector((0.0, 0.030, 1.49)), Vector((0.092, 0.0, 0.0)), Vector((0.0, 0.088, 0.0))),
     ]
     neck_obj = create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
@@ -2187,4 +2090,13 @@ cam_obj.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
 scene.render.filepath = preview_back_path
 bpy.ops.render.render(write_still=True)
 
-print("SUCCESSFULLY RENDERED PREVIEWS:", preview_path, preview_back_path)
+# Side-profile close-up shot
+preview_side_path = os.path.join(OUT_DIR, "Chibi_TacticalGirl_Preview_Side.png")
+cam_obj.location = Vector((-4.5, 0.03, 1.66))
+cam_obj.rotation_euler = Euler((math.radians(90.0), 0.0, math.radians(-90.0)), 'XYZ')
+cam_data.type = 'ORTHO'
+cam_data.ortho_scale = 1.25
+scene.render.filepath = preview_side_path
+bpy.ops.render.render(write_still=True)
+
+print("SUCCESSFULLY RENDERED PREVIEWS:", preview_path, preview_back_path, preview_side_path)

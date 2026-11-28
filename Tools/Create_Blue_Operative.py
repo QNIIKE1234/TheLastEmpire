@@ -104,19 +104,17 @@ def build_blue_operative_head():
     head_parts.append(head_base)
 
     for side in (1.0, -1.0):
-        ear = kit.create_ellipsoid(
-            f"Ear_{side}", (side * 0.370, 0.014, HZ - 0.025), (0.048, 0.036, 0.076),
-            MAT_SKIN, rot_euler=(0.06, side * -0.20, side * 0.16)
-        )
-        head_parts.append(ear)
+        head_parts.append(kit.create_stylized_ear(
+            f"Ear_{side}", side, (side * 0.376, 0.060, HZ - 0.060), MAT_SKIN
+        ))
 
-    # Tactical Earpiece + Thin Mic Wire on Left Ear (+X, matches portrait!)
-    earpiece = kit.create_rounded_box("Comms_Earpiece", (0.394, -0.008, HZ - 0.036), (0.036, 0.040, 0.070), MAT_GLASS_FRAME, bevel_width=0.008)
-    mic_wire = kit.create_rounded_box("Comms_MicWire", (0.358, -0.068, HZ - 0.105), (0.016, 0.092, 0.018), MAT_GLASS_FRAME, rot_euler=(0.45, 0.0, -0.45), bevel_width=0.004)
+    # Tactical Earpiece + Thin Mic Wire on Left Ear (+X, aligned with C-ear!)
+    earpiece = kit.create_rounded_box("Comms_Earpiece", (0.394, 0.040, HZ - 0.068), (0.036, 0.040, 0.070), MAT_GLASS_FRAME, bevel_width=0.008)
+    mic_wire = kit.create_rounded_box("Comms_MicWire", (0.358, -0.025, HZ - 0.130), (0.016, 0.092, 0.018), MAT_GLASS_FRAME, rot_euler=(0.45, 0.0, -0.45), bevel_width=0.004)
     head_parts.extend([earpiece, mic_wire])
 
     # Iconic Round Black-Framed Sunglasses with Vibrant Cobalt-Blue Lenses!
-    glass_y = -0.352
+    glass_y = -0.362
     glass_z = HZ - 0.020
     for side in (1.0, -1.0):
         lx = side * 0.145
@@ -139,20 +137,24 @@ def build_blue_operative_head():
     bridge = kit.create_rounded_box("GlassBridge", (0.0, glass_y - 0.008, glass_z + 0.018), (0.115, 0.024, 0.024), MAT_GLASS_FRAME, bevel_width=0.006)
     head_parts.append(bridge)
 
-    # Clean Silver-Grey Shaved Undercut Shell ONLY on sides & back (zero grey forehead band!)
+    # Clean Silver-Grey Shaved Undercut Shell ONLY on sides & back (hugs fuller back cranium, clears flat jaw!)
     bm_uc = bmesh.new()
     bmesh.ops.create_uvsphere(bm_uc, u_segments=44, v_segments=28, radius=1.0)
     for v in bm_uc.verts:
         x, y, z = v.co.x, v.co.y, v.co.z
-        rx, ry, rz = 0.384, 0.362, 0.360
-        if y < 0.02:
-            push = min(1.0, (0.02 - y) / 0.55)
+        rx, ry, rz = 0.386, 0.388, 0.364
+        if y < 0.04:
+            push = min(1.0, (0.04 - y) / 0.55)
             center_mask = max(0.0, 1.0 - max(0.0, (abs(x) - 0.55) / 0.35))
-            ry *= (1.0 - 0.44 * push * center_mask)
+            ry *= (1.0 - 0.46 * push * center_mask)
             rx *= (1.0 - 0.16 * push * center_mask)
             if z < 0.35:
-                ry *= (1.0 - 0.26 * push)
-        v.co = Vector((x * rx, y * ry + 0.022, HZ + 0.014 + z * rz))
+                ry *= (1.0 - 0.28 * push)
+        if z < -0.58 and y < 0.22:
+            t_low = min(1.0, (-z - 0.58) / 0.42) * min(1.0, (0.22 - y) / 0.50)
+            rz *= (1.0 - 0.24 * t_low)
+            rx *= (1.0 - 0.16 * t_low)
+        v.co = Vector((x * rx, y * ry + 0.036, HZ + 0.016 + z * rz))
     bmesh.ops.recalc_face_normals(bm_uc, faces=bm_uc.faces)
     m_uc = bpy.data.meshes.new("Hair_Undercut")
     bm_uc.to_mesh(m_uc)
@@ -209,8 +211,8 @@ def build_blue_operative_body():
     body_parts = []
 
     neck_rings = [
-        (Vector((0.0, 0.0, 1.24)), Vector((0.112, 0.0, 0.0)), Vector((0.0, 0.104, 0.0))),
-        (Vector((0.0, 0.0, 1.50)), Vector((0.095, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
+        (Vector((0.0, 0.028, 1.24)), Vector((0.112, 0.0, 0.0)), Vector((0.0, 0.104, 0.0))),
+        (Vector((0.0, 0.032, 1.48)), Vector((0.095, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
