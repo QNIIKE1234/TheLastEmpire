@@ -190,10 +190,6 @@ namespace TheLastEmpire
             if (weapons != null)
             {
                 idx = weapons.FindIndex(w => w.weaponName.Equals(weaponName, System.StringComparison.OrdinalIgnoreCase));
-                if (idx < 0)
-                {
-                    idx = weapons.FindIndex(w => w.weaponName.IndexOf(weaponName, System.StringComparison.OrdinalIgnoreCase) >= 0 || weaponName.IndexOf(w.weaponName, System.StringComparison.OrdinalIgnoreCase) >= 0);
-                }
             }
 
             // ถ้าไม่มีใน weapons ให้สร้าง Weapon object ขึ้นมาอัตโนมัติจาก ItemDatabase (เช่น Grenade หรือปืนที่เก็บได้)
@@ -222,7 +218,16 @@ namespace TheLastEmpire
 
             if (idx >= 0)
             {
-                SwitchToWeapon(idx);
+                if (IsRemotePlayer)
+                {
+                    _currentWeaponIndex = idx;
+                    ShowRangedWeaponVisual();
+                    OnAmmoChanged?.Invoke();
+                }
+                else
+                {
+                    SwitchToWeapon(idx);
+                }
             }
             else
             {
@@ -239,14 +244,29 @@ namespace TheLastEmpire
             if (meleeWeapons != null)
             {
                 idx = meleeWeapons.FindIndex(w => w.weaponName.Equals(weaponName, System.StringComparison.OrdinalIgnoreCase));
-                if (idx < 0)
+            }
+
+            if (idx < 0 && ItemDatabase.Instance != null && meleeWeapons != null)
+            {
+                ItemData data = ItemDatabase.Instance.GetItemByName(weaponName);
+                if (data != null && data.type == ItemType.MeleeWeapon)
                 {
-                    idx = meleeWeapons.FindIndex(w => w.weaponName.IndexOf(weaponName, System.StringComparison.OrdinalIgnoreCase) >= 0 || weaponName.IndexOf(w.weaponName, System.StringComparison.OrdinalIgnoreCase) >= 0);
+                    meleeWeapons.Add(new MeleeWeapon(data));
+                    idx = meleeWeapons.Count - 1;
                 }
             }
             if (idx >= 0)
             {
-                SwitchToMeleeWeapon(idx);
+                if (IsRemotePlayer)
+                {
+                    _currentMeleeWeaponIndex = idx;
+                    ShowMeleeWeaponVisual();
+                    OnAmmoChanged?.Invoke();
+                }
+                else
+                {
+                    SwitchToMeleeWeapon(idx);
+                }
             }
             else
             {
@@ -6619,7 +6639,7 @@ namespace TheLastEmpire
                     {
                         foreach (var sw in activeCharacterData.startingWeapons)
                         {
-                            if (!_inventory.Items.Exists(x => IsWeaponNameMatch(x, sw)))
+                            if (!_inventory.Items.Exists(x => IsExactWeaponNameMatch(x, sw)))
                             {
                                 _inventory.AddItem(sw);
                             }
@@ -7057,44 +7077,30 @@ namespace TheLastEmpire
             return false;
         }
 
+        private static bool IsExactWeaponNameMatch(string a, string b)
+        {
+            if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b)) return false;
+            return NormalizeWeaponName(a) == NormalizeWeaponName(b);
+        }
+
+        private static string NormalizeWeaponName(string weaponName)
+        {
+            return (weaponName ?? string.Empty).Trim().Replace(" ", "").Replace("_", "").Replace("-", "").ToLowerInvariant();
+        }
+
         public bool HasRangedWeaponAccess(string weaponName)
         {
             if (string.IsNullOrEmpty(weaponName)) return false;
 
-            // Check if player has it in inventory bag (or has stack count > 0, e.g. Grenade)
-            if (_inventory != null)
-            {
-                if (_inventory.GetItemCount(weaponName) > 0) return true;
-                if (_inventory.Items != null && _inventory.Items.Exists(item => IsWeaponNameMatch(item, weaponName))) return true;
-            }
-
-            // Check if it's one of the active operative's starting weapons
-            if (activeCharacterData != null && activeCharacterData.startingWeapons != null)
-            {
-                if (activeCharacterData.startingWeapons.Exists(sw => IsWeaponNameMatch(sw, weaponName))) return true;
-            }
-
-            return false;
+            // Weapon access follows the actual bag contents; ammo names must not match weapon names by substring.
+            return _inventory != null && _inventory.GetItemCount(weaponName) > 0;
         }
 
         public bool HasMeleeWeaponAccess(string weaponName)
         {
             if (string.IsNullOrEmpty(weaponName)) return false;
 
-            // Check if player has it in inventory bag
-            if (_inventory != null)
-            {
-                if (_inventory.GetItemCount(weaponName) > 0) return true;
-                if (_inventory.Items != null && _inventory.Items.Exists(item => IsWeaponNameMatch(item, weaponName))) return true;
-            }
-
-            // Check if it's one of the active operative's starting weapons
-            if (activeCharacterData != null && activeCharacterData.startingWeapons != null)
-            {
-                if (activeCharacterData.startingWeapons.Exists(sw => IsWeaponNameMatch(sw, weaponName))) return true;
-            }
-
-            return false;
+            return _inventory != null && _inventory.GetItemCount(weaponName) > 0;
         }
 
         public void SwitchToMeleeWeapon(int index)

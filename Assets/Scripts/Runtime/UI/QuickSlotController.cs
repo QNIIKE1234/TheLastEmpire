@@ -442,6 +442,15 @@ namespace TheLastEmpire
             bool isMelee = (itemType == ItemType.MeleeWeapon) ||
                            (_player.MeleeWeaponsList != null && _player.MeleeWeaponsList.Exists(m => m.weaponName.Equals(itemName, StringComparison.OrdinalIgnoreCase)));
 
+            if ((isRanged && !_player.HasRangedWeaponAccess(itemName)) ||
+                (isMelee && !_player.HasMeleeWeaponAccess(itemName)))
+            {
+                Debug.LogWarning($"[QuickSlot] Clearing Slot {index + 1}: '{itemName}' is no longer in the inventory.");
+                ClearSlotDataOnly(index);
+                RefreshUI();
+                return;
+            }
+
             bool isConsumable = (itemType == ItemType.Potion || itemType == ItemType.Bread || itemType == ItemType.Water ||
                                  (itemData != null && (itemData.waterRestorationValue > 0f || itemData.sanityRestorationValue > 0f || itemData.restorationValue > 0f)) ||
                                  cleanItem.Contains("coffee") || cleanItem.Contains("tea") || cleanItem.Contains("water") || cleanItem.Contains("drink"));
@@ -544,28 +553,46 @@ namespace TheLastEmpire
             if (_player == null) return;
 
             // พยายามเลือกช่อง 0 ก่อน (ปืน)
-            if (!string.IsNullOrEmpty(_slotItemNames[0]) && IsItemQuickSlotEligible(_slotItemNames[0]))
+            if (!string.IsNullOrEmpty(_slotItemNames[0]) && IsItemQuickSlotEligible(_slotItemNames[0]) &&
+                (_player.HasRangedWeaponAccess(_slotItemNames[0]) || _player.HasMeleeWeaponAccess(_slotItemNames[0])))
             {
                 SelectSlot(0);
                 return;
             }
 
             // พยายามเลือกช่อง 1 (มีด)
-            if (!string.IsNullOrEmpty(_slotItemNames[1]) && IsItemQuickSlotEligible(_slotItemNames[1]))
+            if (!string.IsNullOrEmpty(_slotItemNames[1]) && IsItemQuickSlotEligible(_slotItemNames[1]) &&
+                (_player.HasRangedWeaponAccess(_slotItemNames[1]) || _player.HasMeleeWeaponAccess(_slotItemNames[1])))
             {
                 SelectSlot(1);
                 return;
             }
 
-            // Fallback สลับปืน/มีดเริ่มต้น
+            // Fallback to an owned weapon, never a catalog weapon that is absent from inventory.
             if (_player.WeaponsList != null && _player.WeaponsList.Count > 0)
             {
-                _player.SetHeldRangedWeapon(_player.WeaponsList[0].weaponName);
+                for (int i = 0; i < _player.WeaponsList.Count; i++)
+                {
+                    string name = _player.WeaponsList[i].weaponName;
+                    if (!_player.HasRangedWeaponAccess(name)) continue;
+                    _player.SetHeldRangedWeapon(name);
+                    return;
+                }
             }
-            else if (_player.MeleeWeaponsList != null && _player.MeleeWeaponsList.Count > 0)
+
+            if (_player.MeleeWeaponsList != null && _player.MeleeWeaponsList.Count > 0)
             {
-                _player.SetHeldMeleeWeapon(_player.MeleeWeaponsList[0].weaponName);
+                for (int i = 0; i < _player.MeleeWeaponsList.Count; i++)
+                {
+                    string name = _player.MeleeWeaponsList[i].weaponName;
+                    if (!_player.HasMeleeWeaponAccess(name)) continue;
+                    _player.SetHeldMeleeWeapon(name);
+                    return;
+                }
             }
+
+            _player.SwitchToWeapon(-1);
+            _player.SwitchToMeleeWeapon(-1);
         }
 
         /// <summary>
@@ -600,7 +627,8 @@ namespace TheLastEmpire
                 bool isWeapon = false;
                 if (itemData != null)
                 {
-                    isConsumable = itemData.type == ItemType.Potion || itemData.type == ItemType.Bread;
+                    isConsumable = itemData.type == ItemType.Potion || itemData.type == ItemType.Bread || itemData.type == ItemType.Water ||
+                                   itemData.waterRestorationValue > 0f || itemData.sanityRestorationValue > 0f || itemData.restorationValue > 0f;
                     isWeapon = itemData.type == ItemType.RangedWeapon || itemData.type == ItemType.MeleeWeapon || itemData.type == ItemType.ThrowingWeapon;
                 }
                 else
@@ -620,7 +648,7 @@ namespace TheLastEmpire
                 }
 
                 // 🛑 ตรวจสอบ: ถ้าเป็นอาวุธ แต่ผู้เล่นไม่ได้ถือครอง (ไม่มีในคลัง/กระเป๋า) ให้เคลียร์ QuickSlot ให้ว่างทันที
-                if (isWeapon && _player != null && (_player.WeaponsList.Count > 0 || _player.MeleeWeaponsList.Count > 0))
+                if (isWeapon && _player != null)
                 {
                     bool hasAccess = _player.HasRangedWeaponAccess(itemName) || _player.HasMeleeWeaponAccess(itemName);
                     if (!hasAccess)

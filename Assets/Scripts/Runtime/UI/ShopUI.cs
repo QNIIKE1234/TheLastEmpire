@@ -579,6 +579,8 @@ namespace TheLastEmpire
 
                         ItemData itemData = ItemDatabase.Instance != null ? ItemDatabase.Instance.GetItemByName(itemName) : null;
                         Sprite icon = itemData != null ? itemData.icon : null;
+                        bool isEquipped = IsItemCurrentlyEquipped(itemName, itemData);
+                        bool blocksLastCopySale = isEquipped && currentQty <= 1;
                         
                         // สมมติราคาขาย = 50% ของราคาซื้อ ถ้าหาเจอใน shopItems, ถ้าไม่เจอให้ขาย 10 บาท
                         int sellPrice = 10;
@@ -592,10 +594,10 @@ namespace TheLastEmpire
                             itemName:   displayName,
                             quantity:   sellPrice, // Quantity = ราคาที่จะได้เงิน
                             icon:       icon,
-                            isEquipped: false,
-                            onClickUse: (name) => SellItem(itemName, sellPrice),
+                            isEquipped: isEquipped,
+                            onClickUse: blocksLastCopySale ? (Action<string>)null : (name) => SellItem(itemName, sellPrice),
                             customButtonText: "Sell",
-                            customQuantityText: $"<color=yellow>${sellPrice}</color>",
+                            customQuantityText: blocksLastCopySale ? "<color=#38BDF8>KEEP 1</color>" : $"<color=yellow>${sellPrice}</color>",
                             explicitItemType: itemData != null ? itemData.type : (ItemType?)null
                         );
                     }
@@ -695,6 +697,14 @@ namespace TheLastEmpire
         {
             if (_playerInventory == null) return;
 
+            ItemData itemData = ItemDatabase.Instance != null ? ItemDatabase.Instance.GetItemByName(itemName) : null;
+            if (_playerInventory.GetItemCount(itemName) <= 1 && IsItemCurrentlyEquipped(itemName, itemData))
+            {
+                Debug.LogWarning($"[ShopUI] Kept the last equipped copy of {itemName}.");
+                RefreshUI();
+                return;
+            }
+
             // ถอน 1 ชิ้นจาก Inventory (จำเป็นต้องมีระบบ RemoveItem ใน PlayerInventory)
             bool removed = _playerInventory.RemoveItem(itemName, 1);
             if (removed)
@@ -708,6 +718,39 @@ namespace TheLastEmpire
         // =====================================================
         //  Helpers
         // =====================================================
+
+        private bool IsItemCurrentlyEquipped(string itemName, ItemData itemData)
+        {
+            if (string.IsNullOrWhiteSpace(itemName) || itemData == null)
+                return false;
+
+            bool isWeapon = itemData.type == ItemType.RangedWeapon ||
+                            itemData.type == ItemType.MeleeWeapon ||
+                            itemData.type == ItemType.ThrowingWeapon;
+            if (!isWeapon)
+                return false;
+
+            PlayerController player = _playerInventory != null
+                ? _playerInventory.GetComponent<PlayerController>()
+                : null;
+            if (player == null)
+                player = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+            if (player == null)
+                return false;
+
+            return SameWeaponName(itemName, player.CurrentWeaponName) ||
+                   SameWeaponName(itemName, player.CurrentMeleeWeaponName);
+        }
+
+        private static bool SameWeaponName(string a, string b)
+        {
+            if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b))
+                return false;
+
+            string cleanA = a.Trim().Replace(" ", "").Replace("_", "").Replace("-", "").ToLowerInvariant();
+            string cleanB = b.Trim().Replace(" ", "").Replace("_", "").Replace("-", "").ToLowerInvariant();
+            return cleanA == cleanB;
+        }
 
         private void FindInventory()
         {
