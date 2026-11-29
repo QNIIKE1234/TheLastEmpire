@@ -395,7 +395,8 @@ namespace TheLastEmpire
                         isEquipped: false,
                         onClickUse: (name) => OnCollectSingleSlot(slotIndex),
                         customButtonText: "COLLECT",
-                        customQuantityText: "x1"
+                        customQuantityText: "x1",
+                        explicitItemType: ItemType.Water
                     );
                 }
                 else if (slotIndex == storedCount && storedCount < maxSlots)
@@ -412,7 +413,8 @@ namespace TheLastEmpire
                             isEquipped: false,
                             onClickUse: null,
                             customButtonText: "OFFLINE",
-                            customQuantityText: "PAUSED"
+                            customQuantityText: "PAUSED",
+                            explicitItemType: ItemType.Water
                         );
                     }
                     else
@@ -427,7 +429,8 @@ namespace TheLastEmpire
                             isEquipped: false,
                             onClickUse: null,
                             customButtonText: "PURIFYING",
-                            customQuantityText: timeText
+                            customQuantityText: timeText,
+                            explicitItemType: ItemType.Water
                         );
                     }
                 }
@@ -442,7 +445,8 @@ namespace TheLastEmpire
                         isEquipped: false,
                         onClickUse: null,
                         customButtonText: "WAITING",
-                        customQuantityText: "-"
+                        customQuantityText: "-",
+                        explicitItemType: ItemType.Water
                     );
                 }
             }

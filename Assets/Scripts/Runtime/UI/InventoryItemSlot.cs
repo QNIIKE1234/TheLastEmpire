@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -31,12 +32,51 @@ namespace TheLastEmpire
         [Tooltip("TMP_Text สำหรับแสดงจำนวน เช่น x60")]
         [SerializeField] private TMP_Text itemQuantityText;
 
-        [Tooltip("Badge / Label แสดงประเภทไอเทม เช่น WEAPON, AMMO, USABLE")]
+        [Tooltip("Badge / Label แสดงประเภทไอเทม เช่น WEAPON, AMMO, USABLE (เว้นว่างถ้าใช้ Icon Badge อย่างเดียว)")]
         [SerializeField] private TMP_Text itemTypeBadgeText;
 
-        [Tooltip("Image พื้นหลัง Badge (optional ใช้เปลี่ยนสีตามประเภท)")]
+        [Tooltip("Image สำหรับแสดง Icon Badge ประเภทไอเทม (เช่น Cat_Image) หรือพื้นหลัง Text Badge")]
         [SerializeField] private Image badgeBackground;
 
+        [Header("Category Badge Icons (Assign in Inspector)")]
+        [Tooltip("Weapon: RangedWeapon, MeleeWeapon, ThrowingWeapon")]
+        [SerializeField] private Sprite weaponBadgeIcon;
+
+        [Tooltip("Artifact: Weapon Mod / Upgrade Artifact")]
+        [SerializeField] private Sprite artifactBadgeIcon;
+
+        [Tooltip("Consumable: Potion (Medicine), Bread (Food), Water (Drink), Usable Consumables")]
+        [SerializeField] private Sprite consumableBadgeIcon;
+
+        [Tooltip("Material: วัตถุดิบสำหรับคราฟท์ / ก่อสร้าง")]
+        [SerializeField] private Sprite materialBadgeIcon;
+
+        [Tooltip("Ammo: กระสุนทุกชนิด")]
+        [SerializeField] private Sprite ammoBadgeIcon;
+
+        [Tooltip("Money: เงิน / Cash")]
+        [SerializeField] private Sprite moneyBadgeIcon;
+
+        [Tooltip("ETC: ของทั่วไป / Utility / Backpack Expansion")]
+        [SerializeField] private Sprite etcBadgeIcon;
+
+        [Header("Optional Sub-Category Badge Overrides")]
+        [Tooltip("(Optional) แยกรูปเฉพาะ MeleeWeapon (เว้นว่าง = ใช้ Weapon Badge Icon)")]
+        [SerializeField] private Sprite meleeWeaponBadgeIcon;
+
+        [Tooltip("(Optional) แยกรูปเฉพาะ ThrowingWeapon (เว้นว่าง = ใช้ Weapon Badge Icon)")]
+        [SerializeField] private Sprite throwingWeaponBadgeIcon;
+
+        [Tooltip("(Optional) แยกรูปเฉพาะ Potion / Medicine (เว้นว่าง = ใช้ Consumable Badge Icon)")]
+        [SerializeField] private Sprite medicineBadgeIcon;
+
+        [Tooltip("(Optional) แยกรูปเฉพาะ Bread / Food (เว้นว่าง = ใช้ Consumable Badge Icon)")]
+        [SerializeField] private Sprite foodBadgeIcon;
+
+        [Tooltip("(Optional) แยกรูปเฉพาะ Water / Drink (เว้นว่าง = ใช้ Consumable Badge Icon)")]
+        [SerializeField] private Sprite waterBadgeIcon;
+
+        [Header("Action & Highlight References")]
         [Tooltip("Border หรือ Highlight เมื่อไอเทมถูก Equip อยู่")]
         [SerializeField] private GameObject equippedHighlight;
 
@@ -45,6 +85,9 @@ namespace TheLastEmpire
 
         [Tooltip("Text บนปุ่ม เช่น 'Use', 'Equip', 'Eat'")]
         [SerializeField] private TMP_Text useButtonLabel;
+
+        private static readonly Regex RichTextTagRegex = new Regex("<[^>]+>", RegexOptions.Compiled);
+        private static readonly Regex TrailingSuffixRegex = new Regex(@"\s*(?:\([^)]*\)|x\d+)\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // ข้อมูล Item ปัจจุบันที่ Slot นี้แสดง
         private string _currentItemName;
@@ -61,6 +104,11 @@ namespace TheLastEmpire
                 img = gameObject.AddComponent<Image>();
                 img.color = Color.clear;
                 img.raycastTarget = true;
+            }
+
+            if (badgeBackground != null)
+            {
+                badgeBackground.raycastTarget = false;
             }
         }
 
@@ -82,19 +130,20 @@ namespace TheLastEmpire
         /// <param name="icon">Sprite icon (ใส่ null ถ้าไม่มี)</param>
         /// <param name="isEquipped">true = ไอเทมนี้กำลัง Equip อยู่</param>
         /// <param name="onClickUse">Callback เมื่อกดปุ่ม Use (ใส่ null = ปุ่มจะถูก Disable)</param>
+        /// <param name="customButtonText">ข้อความบนปุ่มแบบกำหนดเอง</param>
+        /// <param name="customQuantityText">ข้อความช่องจำนวนแบบกำหนดเอง</param>
+        /// <param name="explicitItemType">ระบุ ItemType โดยตรง (optional เพื่อข้ามการค้นหาจากชื่อที่มี tag/suffix)</param>
         public void SetData(string itemName, int quantity, Sprite icon = null,
                             bool isEquipped = false, Action<string> onClickUse = null,
-                            string customButtonText = null, string customQuantityText = null)
+                            string customButtonText = null, string customQuantityText = null,
+                            ItemType? explicitItemType = null)
         {
             _currentItemName = itemName;
             _onClickCallback = onClickUse;
 
-            ItemType type = ItemType.ETC;
-            if (ItemDatabase.Instance != null)
-            {
-                ItemData itemData = ItemDatabase.Instance.GetItemByName(itemName);
-                if (itemData != null) type = itemData.type;
-            }
+            bool isEmptySlot = IsEmptyPlaceholder(itemName, quantity, icon, explicitItemType);
+            ItemData itemData = isEmptySlot ? null : ResolveItemData(itemName);
+            ItemType type = ResolveItemType(itemName, itemData, explicitItemType);
 
             bool isWeapon = type == ItemType.RangedWeapon || type == ItemType.MeleeWeapon || type == ItemType.ThrowingWeapon;
 
@@ -125,7 +174,7 @@ namespace TheLastEmpire
                 itemQuantityText.color = new Color(0.565f, 0.643f, 0.682f, 1f);
             }
 
-            ApplyBadge(type, isEquipped, isWeapon);
+            ApplyBadge(type, itemData, isEquipped, isWeapon, isEmptySlot);
 
             // --- Equipped Highlight ---
             if (equippedHighlight != null)
@@ -167,6 +216,7 @@ namespace TheLastEmpire
             if (itemNameText != null)    itemNameText.text = "";
             if (itemQuantityText != null) itemQuantityText.text = "";
             if (itemTypeBadgeText != null) itemTypeBadgeText.text = "";
+            if (badgeBackground != null) badgeBackground.gameObject.SetActive(false);
             if (equippedHighlight != null) equippedHighlight.SetActive(false);
             if (useButton != null)       useButton.gameObject.SetActive(false);
         }
@@ -183,9 +233,150 @@ namespace TheLastEmpire
             }
         }
 
-        private void ApplyBadge(ItemType type, bool isEquipped, bool isWeapon)
+        private static bool IsEmptyPlaceholder(string itemName, int quantity, Sprite icon, ItemType? explicitItemType)
         {
-            if (itemTypeBadgeText == null) return;
+            if (explicitItemType.HasValue) return false;
+            if (string.IsNullOrWhiteSpace(itemName)) return true;
+
+            string trimmed = itemName.Trim();
+            if (trimmed == "- Empty -" || trimmed == "- No Items -" || trimmed == "- Container Empty -")
+                return true;
+
+            if (icon == null && quantity <= 0)
+                return true;
+
+            return false;
+        }
+
+        private static ItemData ResolveItemData(string displayName)
+        {
+            if (ItemDatabase.Instance == null || string.IsNullOrWhiteSpace(displayName))
+                return null;
+
+            ItemData direct = ItemDatabase.Instance.GetItemByName(displayName);
+            if (direct != null) return direct;
+
+            string cleaned = RichTextTagRegex.Replace(displayName, "").Trim();
+            if (!string.IsNullOrEmpty(cleaned) && cleaned != displayName)
+            {
+                ItemData fromStripped = ItemDatabase.Instance.GetItemByName(cleaned);
+                if (fromStripped != null) return fromStripped;
+            }
+
+            while (!string.IsNullOrEmpty(cleaned))
+            {
+                string next = TrailingSuffixRegex.Replace(cleaned, "").Trim();
+                if (next == cleaned) break;
+                cleaned = next;
+                ItemData fromBase = ItemDatabase.Instance.GetItemByName(cleaned);
+                if (fromBase != null) return fromBase;
+            }
+
+            return null;
+        }
+
+        private static ItemType ResolveItemType(string displayName, ItemData itemData, ItemType? explicitItemType)
+        {
+            if (explicitItemType.HasValue)
+                return explicitItemType.Value;
+
+            if (itemData != null)
+                return itemData.type;
+
+            if (!string.IsNullOrWhiteSpace(displayName))
+            {
+                if (displayName.IndexOf("Cash", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    displayName.IndexOf("Money", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return ItemType.Money;
+                }
+            }
+
+            return ItemType.ETC;
+        }
+
+        private static bool IsConsumableEtcItem(ItemData itemData)
+        {
+            if (itemData == null) return false;
+
+            if (itemData.restorationValue > 0f ||
+                itemData.waterRestorationValue > 0f ||
+                itemData.sanityRestorationValue > 0f)
+            {
+                return true;
+            }
+
+            return NightCombatItemManager.IsNightCombatItem(itemData.itemName);
+        }
+
+        private Sprite ResolveCategoryBadgeSprite(ItemType type, ItemData itemData)
+        {
+            switch (type)
+            {
+                case ItemType.RangedWeapon:
+                    return weaponBadgeIcon;
+                case ItemType.MeleeWeapon:
+                    return meleeWeaponBadgeIcon != null ? meleeWeaponBadgeIcon : weaponBadgeIcon;
+                case ItemType.ThrowingWeapon:
+                    return throwingWeaponBadgeIcon != null ? throwingWeaponBadgeIcon : weaponBadgeIcon;
+                case ItemType.Artifact:
+                    return artifactBadgeIcon;
+                case ItemType.Potion:
+                    return medicineBadgeIcon != null ? medicineBadgeIcon : consumableBadgeIcon;
+                case ItemType.Bread:
+                    return foodBadgeIcon != null ? foodBadgeIcon : consumableBadgeIcon;
+                case ItemType.Water:
+                    return waterBadgeIcon != null ? waterBadgeIcon : consumableBadgeIcon;
+                case ItemType.Material:
+                    return materialBadgeIcon;
+                case ItemType.Ammo:
+                    return ammoBadgeIcon;
+                case ItemType.Money:
+                    return moneyBadgeIcon;
+                case ItemType.ETC:
+                default:
+                    if (IsConsumableEtcItem(itemData))
+                        return consumableBadgeIcon != null ? consumableBadgeIcon : etcBadgeIcon;
+                    return etcBadgeIcon;
+            }
+        }
+
+        private void ApplyBadge(ItemType type, ItemData itemData, bool isEquipped, bool isWeapon, bool isEmptySlot)
+        {
+            // โหมด Icon Badge (ใช้ badgeBackground เช่น Cat_Image โดยไม่มี itemTypeBadgeText)
+            if (itemTypeBadgeText == null)
+            {
+                if (badgeBackground == null) return;
+
+                if (isEmptySlot)
+                {
+                    badgeBackground.gameObject.SetActive(false);
+                    return;
+                }
+
+                Sprite badgeSprite = ResolveCategoryBadgeSprite(type, itemData);
+                if (badgeSprite != null)
+                {
+                    badgeBackground.sprite = badgeSprite;
+                    badgeBackground.color = Color.white;
+                    badgeBackground.preserveAspect = true;
+                    badgeBackground.raycastTarget = false;
+                    badgeBackground.gameObject.SetActive(true);
+                }
+                else
+                {
+                    badgeBackground.gameObject.SetActive(false);
+                }
+                return;
+            }
+
+            // โหมด Text Badge (Legacy fallback สำหรับ Prefab ที่ยังใช้ TMP_Text)
+            if (isEmptySlot)
+            {
+                itemTypeBadgeText.text = "";
+                if (badgeBackground != null) badgeBackground.gameObject.SetActive(false);
+                return;
+            }
 
             string label = "";
             Color color = Color.white;
@@ -229,8 +420,12 @@ namespace TheLastEmpire
                         label = "ARTIFACT";
                         color = new Color(0.82f, 0.45f, 1f, 1f);
                         break;
+                    case ItemType.Money:
+                        label = "MONEY";
+                        color = new Color(1f, 0.88f, 0.25f, 1f);
+                        break;
                     default:
-                        label = "ETC";
+                        label = IsConsumableEtcItem(itemData) ? "CONSUMABLE" : "ETC";
                         color = new Color(0.7f, 0.7f, 0.7f, 1f);
                         break;
                 }
@@ -240,6 +435,7 @@ namespace TheLastEmpire
             itemTypeBadgeText.color = color;
             if (badgeBackground != null)
             {
+                badgeBackground.gameObject.SetActive(true);
                 badgeBackground.color = new Color(color.r, color.g, color.b, 0.2f);
             }
         }

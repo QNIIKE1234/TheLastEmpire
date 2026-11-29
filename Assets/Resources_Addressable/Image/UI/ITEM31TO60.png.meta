@@ -34,7 +34,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -113,10 +113,10 @@ TextureImporter:
       name: ITEM0031_CookedMeat
       rect:
         serializedVersion: 2
-        x: 32
-        y: 899
-        width: 229
-        height: 229
+        x: 63
+        y: 918
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -135,10 +135,10 @@ TextureImporter:
       name: ITEM0032_EnergyBar
       rect:
         serializedVersion: 2
-        x: 235
-        y: 892
-        width: 229
-        height: 229
+        x: 276
+        y: 917
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -157,10 +157,10 @@ TextureImporter:
       name: ITEM0033_Bandage
       rect:
         serializedVersion: 2
-        x: 451
-        y: 899
-        width: 229
-        height: 229
+        x: 493
+        y: 915
+        width: 165
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -179,10 +179,10 @@ TextureImporter:
       name: ITEM0034_FirstAidKit
       rect:
         serializedVersion: 2
-        x: 677
-        y: 886
-        width: 229
-        height: 229
+        x: 719
+        y: 915
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -201,10 +201,10 @@ TextureImporter:
       name: ITEM0035_AdrenalineShot
       rect:
         serializedVersion: 2
-        x: 898
-        y: 877
-        width: 229
-        height: 229
+        x: 945
+        y: 918
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -223,10 +223,10 @@ TextureImporter:
       name: ITEM0036_ContaminatedFlesh
       rect:
         serializedVersion: 2
-        x: 1121
-        y: 882
-        width: 229
-        height: 229
+        x: 1153
+        y: 916
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -245,10 +245,10 @@ TextureImporter:
       name: ITEM0037_TornInfectedCloth
       rect:
         serializedVersion: 2
-        x: 24
-        y: 681
-        width: 229
-        height: 229
+        x: 60
+        y: 705
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -267,10 +267,10 @@ TextureImporter:
       name: ITEM0038_RottenBoneClaw
       rect:
         serializedVersion: 2
-        x: 237
-        y: 680
-        width: 229
-        height: 229
+        x: 281
+        y: 706
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -289,10 +289,10 @@ TextureImporter:
       name: ITEM0039_DecayedInfectedFang
       rect:
         serializedVersion: 2
-        x: 459
-        y: 671
-        width: 229
-        height: 229
+        x: 499
+        y: 713
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -311,10 +311,10 @@ TextureImporter:
       name: ITEM0040_TaintedIchorVial
       rect:
         serializedVersion: 2
-        x: 674
-        y: 674
-        width: 229
-        height: 229
+        x: 709
+        y: 708
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -333,10 +333,10 @@ TextureImporter:
       name: ITEM0041_ConcentratedVirusStrain
       rect:
         serializedVersion: 2
-        x: 899
-        y: 673
-        width: 229
-        height: 229
+        x: 935
+        y: 707
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -355,10 +355,10 @@ TextureImporter:
       name: ITEM0042_HardenedSpineSegment
       rect:
         serializedVersion: 2
-        x: 1122
-        y: 673
-        width: 229
-        height: 229
+        x: 1154
+        y: 706
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -377,10 +377,10 @@ TextureImporter:
       name: ITEM0043_ToxicBileSac
       rect:
         serializedVersion: 2
-        x: 17
-        y: 461
-        width: 229
-        height: 229
+        x: 59
+        y: 503
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -399,10 +399,10 @@ TextureImporter:
       name: ITEM0044_PulsingAbominationHeart
       rect:
         serializedVersion: 2
-        x: 235
-        y: 458
-        width: 229
-        height: 229
+        x: 269
+        y: 497
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -421,10 +421,10 @@ TextureImporter:
       name: ITEM0045_TitanSkullCrest
       rect:
         serializedVersion: 2
-        x: 454
-        y: 454
-        width: 229
-        height: 229
+        x: 485
+        y: 492
+        width: 180
+        height: 180
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -443,10 +443,10 @@ TextureImporter:
       name: ITEM0046_ScrapMetalPlate
       rect:
         serializedVersion: 2
-        x: 676
-        y: 454
-        width: 229
-        height: 229
+        x: 707
+        y: 493
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -465,10 +465,10 @@ TextureImporter:
       name: ITEM0047_TornCopperWiring
       rect:
         serializedVersion: 2
-        x: 896
-        y: 458
-        width: 229
-        height: 229
+        x: 936
+        y: 499
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -487,10 +487,10 @@ TextureImporter:
       name: ITEM0048_HydraulicPistonBolt
       rect:
         serializedVersion: 2
-        x: 1127
-        y: 458
-        width: 229
-        height: 229
+        x: 1151
+        y: 494
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -509,10 +509,10 @@ TextureImporter:
       name: ITEM0049_BasicLogicChip
       rect:
         serializedVersion: 2
-        x: 24
-        y: 261
-        width: 229
-        height: 229
+        x: 58
+        y: 292
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -531,10 +531,10 @@ TextureImporter:
       name: ITEM0050_SyntheticMachineOil
       rect:
         serializedVersion: 2
-        x: 249
-        y: 252
-        width: 229
-        height: 229
+        x: 277
+        y: 298
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -553,10 +553,10 @@ TextureImporter:
       name: ITEM0051_HighCapacityCapacitor
       rect:
         serializedVersion: 2
-        x: 450
-        y: 260
-        width: 229
-        height: 229
+        x: 495
+        y: 296
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -575,10 +575,10 @@ TextureImporter:
       name: ITEM0052_ReinforcedTitaniumPlate
       rect:
         serializedVersion: 2
-        x: 677
-        y: 260
-        width: 229
-        height: 229
+        x: 704
+        y: 294
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -597,10 +597,10 @@ TextureImporter:
       name: ITEM0053_AdvancedNeuralProcessor
       rect:
         serializedVersion: 2
-        x: 903
-        y: 263
-        width: 229
-        height: 229
+        x: 935
+        y: 292
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -619,10 +619,10 @@ TextureImporter:
       name: ITEM0054_MiniatureFusionReactor
       rect:
         serializedVersion: 2
-        x: 1124
-        y: 253
-        width: 229
-        height: 229
+        x: 1158
+        y: 297
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -641,10 +641,10 @@ TextureImporter:
       name: ITEM0055_MilitaryOverdriveServo
       rect:
         serializedVersion: 2
-        x: 25
-        y: 45
-        width: 229
-        height: 229
+        x: 63
+        y: 90
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -663,10 +663,10 @@ TextureImporter:
       name: ITEM0056_ChitinCarapaceShard
       rect:
         serializedVersion: 2
-        x: 245
-        y: 48
-        width: 229
-        height: 229
+        x: 276
+        y: 88
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -685,10 +685,10 @@ TextureImporter:
       name: ITEM0057_PhosphorescentAcidBlood
       rect:
         serializedVersion: 2
-        x: 452
-        y: 52
-        width: 229
-        height: 229
+        x: 493
+        y: 95
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -707,10 +707,10 @@ TextureImporter:
       name: ITEM0058_XenoNerveTendril
       rect:
         serializedVersion: 2
-        x: 670
-        y: 61
-        width: 229
-        height: 229
+        x: 713
+        y: 95
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -729,10 +729,10 @@ TextureImporter:
       name: ITEM0059_CrackedAlienSporeHusk
       rect:
         serializedVersion: 2
-        x: 900
-        y: 55
-        width: 229
-        height: 229
+        x: 930
+        y: 90
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -751,10 +751,10 @@ TextureImporter:
       name: ITEM0060_PrismaticStinger
       rect:
         serializedVersion: 2
-        x: 1129
-        y: 49
-        width: 229
-        height: 229
+        x: 1158
+        y: 88
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}

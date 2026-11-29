@@ -567,7 +567,8 @@ namespace TheLastEmpire
                             isEquipped: false,
                             onClickUse: canAfford ? (name) => BuyItem(item.item.itemName) : (Action<string>)null,
                             customButtonText: bagAtMax ? "MAX" : "Buy",
-                            customQuantityText: bagAtMax ? $"<color=#90A4AE>MAX ({PlayerInventory.HardMaxSlots}/{PlayerInventory.HardMaxSlots})</color>" : $"<color=yellow>${displayPrice}</color>"
+                            customQuantityText: bagAtMax ? $"<color=#90A4AE>MAX ({PlayerInventory.HardMaxSlots}/{PlayerInventory.HardMaxSlots})</color>" : $"<color=yellow>${displayPrice}</color>",
+                            explicitItemType: item.item.type
                         );
                     }
                     else // Sell Mode
@@ -594,7 +595,8 @@ namespace TheLastEmpire
                             isEquipped: false,
                             onClickUse: (name) => SellItem(itemName, sellPrice),
                             customButtonText: "Sell",
-                            customQuantityText: $"<color=yellow>${sellPrice}</color>"
+                            customQuantityText: $"<color=yellow>${sellPrice}</color>",
+                            explicitItemType: itemData != null ? itemData.type : (ItemType?)null
                         );
                     }
                 }

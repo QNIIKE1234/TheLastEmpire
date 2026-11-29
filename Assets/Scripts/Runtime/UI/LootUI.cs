@@ -666,7 +666,8 @@ namespace TheLastEmpire
                                 }
                             },
                             customButtonText: "TAKE",
-                            customQuantityText: $"<color=yellow>${_currentContainer.moneyAmount}</color>"
+                            customQuantityText: $"<color=yellow>${_currentContainer.moneyAmount}</color>",
+                            explicitItemType: ItemType.Money
                         );
                     }
                 }

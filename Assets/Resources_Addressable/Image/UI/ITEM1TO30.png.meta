@@ -34,7 +34,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -113,10 +113,10 @@ TextureImporter:
       name: ITEM0001_Potion
       rect:
         serializedVersion: 2
-        x: 32
-        y: 868
-        width: 229
-        height: 229
+        x: 66
+        y: 900
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -135,10 +135,10 @@ TextureImporter:
       name: ITEM0002_Ammo
       rect:
         serializedVersion: 2
-        x: 242
-        y: 871
-        width: 229
-        height: 229
+        x: 290
+        y: 908
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -157,10 +157,10 @@ TextureImporter:
       name: ITEM0003_Bread
       rect:
         serializedVersion: 2
-        x: 459
-        y: 865
-        width: 229
-        height: 229
+        x: 503
+        y: 903
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -179,10 +179,10 @@ TextureImporter:
       name: ITEM0004_Money
       rect:
         serializedVersion: 2
-        x: 686
-        y: 867
-        width: 229
-        height: 229
+        x: 716
+        y: 906
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -201,10 +201,10 @@ TextureImporter:
       name: ITEM0005_ETC
       rect:
         serializedVersion: 2
-        x: 892
-        y: 862
-        width: 229
-        height: 229
+        x: 936
+        y: 905
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -223,10 +223,10 @@ TextureImporter:
       name: ITEM0006_Pistol
       rect:
         serializedVersion: 2
-        x: 1106
-        y: 860
-        width: 229
-        height: 229
+        x: 1153
+        y: 905
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -245,10 +245,10 @@ TextureImporter:
       name: ITEM0007_Shotgun
       rect:
         serializedVersion: 2
-        x: 32
-        y: 664
-        width: 229
-        height: 229
+        x: 63
+        y: 694
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -267,10 +267,10 @@ TextureImporter:
       name: ITEM0008_Rifle
       rect:
         serializedVersion: 2
-        x: 242
-        y: 663
-        width: 229
-        height: 229
+        x: 277
+        y: 691
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -289,10 +289,10 @@ TextureImporter:
       name: ITEM0009_PistolAmmo
       rect:
         serializedVersion: 2
-        x: 459
-        y: 673
-        width: 229
-        height: 229
+        x: 499
+        y: 697
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -311,10 +311,10 @@ TextureImporter:
       name: ITEM0010_ShotgunAmmo
       rect:
         serializedVersion: 2
-        x: 667
-        y: 670
-        width: 229
-        height: 229
+        x: 716
+        y: 698
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -333,10 +333,10 @@ TextureImporter:
       name: ITEM0011_RifleAmmo
       rect:
         serializedVersion: 2
-        x: 900
-        y: 669
-        width: 229
-        height: 229
+        x: 935
+        y: 697
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -355,10 +355,10 @@ TextureImporter:
       name: ITEM0012_Knife
       rect:
         serializedVersion: 2
-        x: 1106
-        y: 655
-        width: 229
-        height: 229
+        x: 1156
+        y: 696
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -377,10 +377,10 @@ TextureImporter:
       name: ITEM0013_BaseballBat
       rect:
         serializedVersion: 2
-        x: 23
-        y: 458
-        width: 229
-        height: 229
+        x: 68
+        y: 496
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -399,10 +399,10 @@ TextureImporter:
       name: ITEM0014_Machete
       rect:
         serializedVersion: 2
-        x: 235
-        y: 455
-        width: 229
-        height: 229
+        x: 279
+        y: 488
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -421,10 +421,10 @@ TextureImporter:
       name: ITEM0015_Grenade
       rect:
         serializedVersion: 2
-        x: 459
-        y: 454
-        width: 229
-        height: 229
+        x: 501
+        y: 495
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -443,10 +443,10 @@ TextureImporter:
       name: ITEM0016_FireAxe
       rect:
         serializedVersion: 2
-        x: 667
-        y: 458
-        width: 229
-        height: 229
+        x: 715
+        y: 492
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -465,10 +465,10 @@ TextureImporter:
       name: ITEM0017_Katana
       rect:
         serializedVersion: 2
-        x: 896
-        y: 451
-        width: 229
-        height: 229
+        x: 931
+        y: 489
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -487,10 +487,10 @@ TextureImporter:
       name: ITEM0018_Sledgehammer
       rect:
         serializedVersion: 2
-        x: 1107
-        y: 451
-        width: 229
-        height: 229
+        x: 1163
+        y: 496
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -509,10 +509,10 @@ TextureImporter:
       name: ITEM0019_SurvivalSpear
       rect:
         serializedVersion: 2
-        x: 28
-        y: 252
-        width: 229
-        height: 229
+        x: 72
+        y: 292
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -531,10 +531,10 @@ TextureImporter:
       name: ITEM0020_StunBaton
       rect:
         serializedVersion: 2
-        x: 243
-        y: 246
-        width: 229
-        height: 229
+        x: 292
+        y: 293
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -553,10 +553,10 @@ TextureImporter:
       name: ITEM0021_Chainsaw
       rect:
         serializedVersion: 2
-        x: 452
-        y: 257
-        width: 229
-        height: 229
+        x: 490
+        y: 287
+        width: 175
+        height: 175
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -575,10 +575,10 @@ TextureImporter:
       name: ITEM0022_SMG
       rect:
         serializedVersion: 2
-        x: 676
-        y: 259
-        width: 229
-        height: 229
+        x: 708
+        y: 292
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -597,10 +597,10 @@ TextureImporter:
       name: ITEM0023_SniperRifle
       rect:
         serializedVersion: 2
-        x: 891
-        y: 260
-        width: 229
-        height: 229
+        x: 926
+        y: 279
+        width: 180
+        height: 180
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -619,10 +619,10 @@ TextureImporter:
       name: ITEM0024_Revolver
       rect:
         serializedVersion: 2
-        x: 1113
-        y: 260
-        width: 229
-        height: 229
+        x: 1157
+        y: 296
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -641,10 +641,10 @@ TextureImporter:
       name: ITEM0025_Flamethrower
       rect:
         serializedVersion: 2
-        x: 11
-        y: 44
-        width: 229
-        height: 229
+        x: 55
+        y: 72
+        width: 175
+        height: 175
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -663,10 +663,10 @@ TextureImporter:
       name: ITEM0026_RocketLauncher
       rect:
         serializedVersion: 2
-        x: 243
-        y: 42
-        width: 229
-        height: 229
+        x: 279
+        y: 76
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -685,10 +685,10 @@ TextureImporter:
       name: ITEM0027_Crossbow
       rect:
         serializedVersion: 2
-        x: 459
-        y: 44
-        width: 229
-        height: 229
+        x: 503
+        y: 83
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -707,10 +707,10 @@ TextureImporter:
       name: ITEM0028_HeavyAmmo
       rect:
         serializedVersion: 2
-        x: 683
-        y: 47
-        width: 229
-        height: 229
+        x: 720
+        y: 85
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -729,10 +729,10 @@ TextureImporter:
       name: ITEM0029_Bolts
       rect:
         serializedVersion: 2
-        x: 896
-        y: 48
-        width: 229
-        height: 229
+        x: 941
+        y: 81
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -751,10 +751,10 @@ TextureImporter:
       name: ITEM0030_CannedFood
       rect:
         serializedVersion: 2
-        x: 1108
-        y: 48
-        width: 229
-        height: 229
+        x: 1154
+        y: 86
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}

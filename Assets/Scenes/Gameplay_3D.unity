@@ -13764,6 +13764,9 @@ MonoBehaviour:
   dialogueBodyText: {fileID: 1258852612}
   portraitBox: {fileID: 0}
   portraitImage: {fileID: 925541148}
+  hintPanel: {fileID: 0}
+  talkChoiceButton: {fileID: 0}
+  shopChoiceButton: {fileID: 0}
   typingSpeed: 0.03
 --- !u!1 &373664982
 GameObject:
@@ -52023,7 +52026,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 217607080, guid: bddb817137cb8eb42958dae007d7f9a0, type: 3}
+  m_Sprite: {fileID: 21300008, guid: 1a0d3e65f356b4c45a47efb79d0d6895, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -63118,7 +63121,6 @@ MonoBehaviour:
   minimapImage: {fileID: 446849398}
   fogColor: {r: 0.08, g: 0.08, b: 0.08, a: 1}
   playerIndicatorColor: {r: 1, g: 0, b: 0, a: 1}
-  alienBossIndicatorColor: {r: 0.92, g: 0.2, b: 1, a: 1}
 --- !u!222 &1794139290
 CanvasRenderer:
   m_ObjectHideFlags: 0

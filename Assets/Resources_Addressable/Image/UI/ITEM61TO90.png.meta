@@ -34,7 +34,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -113,10 +113,10 @@ TextureImporter:
       name: ITEM0061_BioPlasmaSac
       rect:
         serializedVersion: 2
-        x: 25
-        y: 875
-        width: 229
-        height: 229
+        x: 58
+        y: 904
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -135,10 +135,10 @@ TextureImporter:
       name: ITEM0062_ChameleonPhaseMembrane
       rect:
         serializedVersion: 2
-        x: 240
-        y: 875
-        width: 229
-        height: 229
+        x: 274
+        y: 898
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -157,10 +157,10 @@ TextureImporter:
       name: ITEM0063_PsionicResonatorGland
       rect:
         serializedVersion: 2
-        x: 461
-        y: 874
-        width: 229
-        height: 229
+        x: 493
+        y: 898
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -179,10 +179,10 @@ TextureImporter:
       name: ITEM0064_OverlordXenocrystalCore
       rect:
         serializedVersion: 2
-        x: 676
-        y: 874
-        width: 229
-        height: 229
+        x: 711
+        y: 901
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -201,10 +201,10 @@ TextureImporter:
       name: ITEM0065_GravitationalBioOrgan
       rect:
         serializedVersion: 2
-        x: 903
-        y: 869
-        width: 229
-        height: 229
+        x: 932
+        y: 898
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -223,10 +223,10 @@ TextureImporter:
       name: ITEM0066_WoodLog
       rect:
         serializedVersion: 2
-        x: 1131
-        y: 878
-        width: 229
-        height: 229
+        x: 1155
+        y: 901
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -245,10 +245,10 @@ TextureImporter:
       name: ITEM0067_RoughStone
       rect:
         serializedVersion: 2
-        x: 25
-        y: 662
-        width: 229
-        height: 229
+        x: 54
+        y: 693
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -267,10 +267,10 @@ TextureImporter:
       name: ITEM0068_PlantFiber
       rect:
         serializedVersion: 2
-        x: 237
-        y: 660
-        width: 229
-        height: 229
+        x: 272
+        y: 691
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -289,10 +289,10 @@ TextureImporter:
       name: ITEM0069_SturdyRope
       rect:
         serializedVersion: 2
-        x: 461
-        y: 660
-        width: 229
-        height: 229
+        x: 496
+        y: 690
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -311,10 +311,10 @@ TextureImporter:
       name: ITEM0070_BoxOfNails
       rect:
         serializedVersion: 2
-        x: 688
-        y: 662
-        width: 229
-        height: 229
+        x: 717
+        y: 691
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -333,10 +333,10 @@ TextureImporter:
       name: ITEM0071_DuctTape
       rect:
         serializedVersion: 2
-        x: 912
-        y: 659
-        width: 229
-        height: 229
+        x: 942
+        y: 687
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -355,10 +355,10 @@ TextureImporter:
       name: ITEM0072_ScrapSteelPipe
       rect:
         serializedVersion: 2
-        x: 1138
-        y: 655
-        width: 229
-        height: 229
+        x: 1156
+        y: 686
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -377,10 +377,10 @@ TextureImporter:
       name: ITEM0073_CharcoalLump
       rect:
         serializedVersion: 2
-        x: 8
-        y: 454
-        width: 229
-        height: 229
+        x: 49
+        y: 475
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -399,10 +399,10 @@ TextureImporter:
       name: ITEM0074_GunpowderMix
       rect:
         serializedVersion: 2
-        x: 236
-        y: 457
-        width: 229
-        height: 229
+        x: 267
+        y: 471
+        width: 180
+        height: 180
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -421,10 +421,10 @@ TextureImporter:
       name: ITEM0075_CleanGlassBottle
       rect:
         serializedVersion: 2
-        x: 462
-        y: 448
-        width: 229
-        height: 229
+        x: 491
+        y: 478
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -443,10 +443,10 @@ TextureImporter:
       name: ITEM0076_HotBlackCoffee
       rect:
         serializedVersion: 2
-        x: 679
-        y: 451
-        width: 229
-        height: 229
+        x: 710
+        y: 476
+        width: 180
+        height: 180
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -465,10 +465,10 @@ TextureImporter:
       name: ITEM0077_PackOfCigarettes
       rect:
         serializedVersion: 2
-        x: 909
-        y: 451
-        width: 229
-        height: 229
+        x: 932
+        y: 480
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -487,10 +487,10 @@ TextureImporter:
       name: ITEM0078_AntiPanicSedatives
       rect:
         serializedVersion: 2
-        x: 1122
-        y: 448
-        width: 229
-        height: 229
+        x: 1161
+        y: 478
+        width: 165
+        height: 165
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -509,10 +509,10 @@ TextureImporter:
       name: ITEM0079_HerbalCalmingTea
       rect:
         serializedVersion: 2
-        x: 16
-        y: 233
-        width: 229
-        height: 229
+        x: 51
+        y: 266
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -531,10 +531,10 @@ TextureImporter:
       name: ITEM0080_NostalgicCassetteTape
       rect:
         serializedVersion: 2
-        x: 243
-        y: 232
-        width: 229
-        height: 229
+        x: 271
+        y: 262
+        width: 180
+        height: 180
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -553,10 +553,10 @@ TextureImporter:
       name: ITEM0081_ScrapLeather
       rect:
         serializedVersion: 2
-        x: 462
-        y: 228
-        width: 229
-        height: 229
+        x: 487
+        y: 261
+        width: 180
+        height: 180
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -575,10 +575,10 @@ TextureImporter:
       name: ITEM0082_CopperWireSpool
       rect:
         serializedVersion: 2
-        x: 684
-        y: 232
-        width: 229
-        height: 229
+        x: 716
+        y: 263
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -597,10 +597,10 @@ TextureImporter:
       name: ITEM0083_IndustrialGlue
       rect:
         serializedVersion: 2
-        x: 902
-        y: 229
-        width: 229
-        height: 229
+        x: 936
+        y: 267
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -619,10 +619,10 @@ TextureImporter:
       name: ITEM0084_RubberStrips
       rect:
         serializedVersion: 2
-        x: 1118
-        y: 232
-        width: 229
-        height: 229
+        x: 1154
+        y: 264
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -641,10 +641,10 @@ TextureImporter:
       name: ITEM0085_SulfurPowder
       rect:
         serializedVersion: 2
-        x: 21
-        y: 25
-        width: 229
-        height: 229
+        x: 58
+        y: 59
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -663,10 +663,10 @@ TextureImporter:
       name: ITEM0086_RefinedFuelCan
       rect:
         serializedVersion: 2
-        x: 235
-        y: 27
-        width: 229
-        height: 229
+        x: 277
+        y: 54
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -685,10 +685,10 @@ TextureImporter:
       name: ITEM0087_SpringSteelCoil
       rect:
         serializedVersion: 2
-        x: 456
-        y: 31
-        width: 229
-        height: 229
+        x: 491
+        y: 49
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -707,10 +707,10 @@ TextureImporter:
       name: ITEM0088_HardenedResin
       rect:
         serializedVersion: 2
-        x: 679
-        y: 25
-        width: 229
-        height: 229
+        x: 703
+        y: 52
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -729,10 +729,10 @@ TextureImporter:
       name: ITEM0089_CeramicShard
       rect:
         serializedVersion: 2
-        x: 896
-        y: 17
-        width: 229
-        height: 229
+        x: 934
+        y: 56
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -751,10 +751,10 @@ TextureImporter:
       name: ITEM0090_CleanWaterFilter
       rect:
         serializedVersion: 2
-        x: 1117
-        y: 18
-        width: 229
-        height: 229
+        x: 1151
+        y: 53
+        width: 170
+        height: 170
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}

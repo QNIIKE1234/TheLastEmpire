@@ -67,7 +67,19 @@ MonoBehaviour:
   itemNameText: {fileID: 6092760822642424531}
   itemQuantityText: {fileID: 5641050577549301578}
   itemTypeBadgeText: {fileID: 0}
-  badgeBackground: {fileID: 0}
+  badgeBackground: {fileID: 3463223807342323889}
+  weaponBadgeIcon: {fileID: -1381026401, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  artifactBadgeIcon: {fileID: -316508820, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  consumableBadgeIcon: {fileID: -975413317, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  materialBadgeIcon: {fileID: 1181076175, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  ammoBadgeIcon: {fileID: -269134249, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  moneyBadgeIcon: {fileID: 21300004, guid: 1a0d3e65f356b4c45a47efb79d0d6895, type: 3}
+  etcBadgeIcon: {fileID: -1609920213, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  meleeWeaponBadgeIcon: {fileID: -1381026401, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  throwingWeaponBadgeIcon: {fileID: -1381026401, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  medicineBadgeIcon: {fileID: 221432271, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  foodBadgeIcon: {fileID: 916440320, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  waterBadgeIcon: {fileID: -1755011708, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
   equippedHighlight: {fileID: 6677225907429051342}
   useButton: {fileID: 7847739680585763660}
   useButtonLabel: {fileID: 5885899513553935017}
@@ -100,13 +112,14 @@ RectTransform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 2291790585301882940}
   m_Father: {fileID: 5953026062061682832}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 90, y: 0}
-  m_SizeDelta: {x: 80, y: 80}
+  m_AnchoredPosition: {x: 90, y: -10}
+  m_SizeDelta: {x: 70, y: 70}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1653749114305885975
 CanvasRenderer:
@@ -136,7 +149,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300086, guid: f2056d7bac6c5924185ef5ba29212f07, type: 3}
+  m_Sprite: {fileID: 21300064, guid: f2056d7bac6c5924185ef5ba29212f07, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -495,6 +508,81 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!1 &6592142163663433318
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2291790585301882940}
+  - component: {fileID: 2021364670844482060}
+  - component: {fileID: 3463223807342323889}
+  m_Layer: 5
+  m_Name: Cat_Image
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2291790585301882940
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6592142163663433318}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1885266889168272956}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 25, y: -25}
+  m_SizeDelta: {x: 30, y: 30}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &2021364670844482060
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6592142163663433318}
+  m_CullTransparentMesh: 1
+--- !u!114 &3463223807342323889
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6592142163663433318}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: -1381026401, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 1
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
 --- !u!1 &6677225907429051342
 GameObject:
   m_ObjectHideFlags: 0
