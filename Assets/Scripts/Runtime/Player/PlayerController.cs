@@ -20,6 +20,9 @@ namespace TheLastEmpire
     [RequireComponent(typeof(Rigidbody))]
     public partial class PlayerController : MonoBehaviour
     {
+        // Halves survival drain rates while leaving damage-triggered Sanity loss unchanged.
+        private const float SurvivalDrainBalanceMultiplier = 0.5f;
+
         public static PlayerController Instance { get; private set; }
 
         [Header("Config")]
@@ -1025,7 +1028,7 @@ namespace TheLastEmpire
         public void DrainHunger(float amount)
         {
             float weatherMult = WeatherManager.Instance != null ? WeatherManager.Instance.SurvivalDrainMultiplier : 1f;
-            currentHunger = Mathf.Max(0f, currentHunger - amount * hungerDepletionMultiplier * weatherMult);
+            currentHunger = Mathf.Max(0f, currentHunger - amount * hungerDepletionMultiplier * SurvivalDrainBalanceMultiplier * weatherMult);
             OnHungerChanged?.Invoke();
         }
 
@@ -6314,7 +6317,7 @@ namespace TheLastEmpire
             float sprintMult = activeCharacterData != null ? activeCharacterData.sprintHungerMultiplier : 4.0f;
             float charMult = activeCharacterData != null ? activeCharacterData.hungerConsumptionMultiplier : 1.0f;
             float weatherMult = WeatherManager.Instance != null ? WeatherManager.Instance.SurvivalDrainMultiplier : 1.0f;
-            float depletionRate = (_isSprinting ? (baseRate * sprintMult) : baseRate) * charMult * hungerDepletionMultiplier * weatherMult;
+            float depletionRate = (_isSprinting ? (baseRate * sprintMult) : baseRate) * charMult * hungerDepletionMultiplier * SurvivalDrainBalanceMultiplier * weatherMult;
             currentHunger = Mathf.Max(0f, currentHunger - Time.deltaTime * depletionRate);
             OnHungerChanged?.Invoke();
 
@@ -6349,7 +6352,7 @@ namespace TheLastEmpire
             float sprintMult = activeCharacterData != null ? activeCharacterData.sprintHungerMultiplier : 4.0f;
             float charMult = activeCharacterData != null ? activeCharacterData.waterConsumptionMultiplier : 1.0f;
             float weatherMult = WeatherManager.Instance != null ? WeatherManager.Instance.SurvivalDrainMultiplier : 1.0f;
-            float depletionRate = (_isSprinting ? (baseWaterRate * sprintMult) : baseWaterRate) * charMult * waterDepletionMultiplier * weatherMult;
+            float depletionRate = (_isSprinting ? (baseWaterRate * sprintMult) : baseWaterRate) * charMult * waterDepletionMultiplier * SurvivalDrainBalanceMultiplier * weatherMult;
             currentWater = Mathf.Max(0f, currentWater - Time.deltaTime * depletionRate);
             OnWaterChanged?.Invoke();
 
@@ -6424,14 +6427,14 @@ namespace TheLastEmpire
                 float nightLightMult = NightCombatItemManager.Instance != null
                     ? NightCombatItemManager.Instance.GetNightSanityDrainMultiplier()
                     : 1f;
-                float delta = rate * sanityDepletionMultiplier * nightLightMult * weatherMult * Time.deltaTime;
+                float delta = rate * sanityDepletionMultiplier * nightLightMult * weatherMult * SurvivalDrainBalanceMultiplier * Time.deltaTime;
                 currentSanity = Mathf.Max(0f, currentSanity - delta);
                 OnSanityChanged?.Invoke();
             }
             else if (inCombat)
             {
                 // กลางวันแต่ติด Combat (ตากฝน/พายุ/หิมะนอกบ้านลดเร็วขึ้นตามตัวคูณอากาศ)
-                float delta = combatDaySanityDepletionRate * sanityDepletionMultiplier * weatherMult * Time.deltaTime;
+                float delta = combatDaySanityDepletionRate * sanityDepletionMultiplier * weatherMult * SurvivalDrainBalanceMultiplier * Time.deltaTime;
                 currentSanity = Mathf.Max(0f, currentSanity - delta);
                 OnSanityChanged?.Invoke();
             }
@@ -6439,7 +6442,7 @@ namespace TheLastEmpire
             {
                 // ตากฝน/พายุ/หิมะกลางแจ้งตอนกลางวัน: ค่าสติลดลง (หลบเข้าบ้านหรือยืนใกล้กองไฟเพื่อป้องกัน)
                 float weatherSanityRate = Mathf.Max(0.25f, nightSanityDepletionRate);
-                float delta = weatherSanityRate * sanityDepletionMultiplier * weatherMult * Time.deltaTime;
+                float delta = weatherSanityRate * sanityDepletionMultiplier * weatherMult * SurvivalDrainBalanceMultiplier * Time.deltaTime;
                 currentSanity = Mathf.Max(0f, currentSanity - delta);
                 OnSanityChanged?.Invoke();
             }
