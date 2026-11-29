@@ -46,9 +46,11 @@ namespace TheLastEmpire
         public System.Collections.Generic.List<ShopItemConfig> ShopItems => shopItems;
         public NPCType NpcType => npcType;
         public string NpcName => npcName;
+        public float InteractRange => interactRange;
         public string DialogueId => dialogueId;
         public Sprite NpcPortrait => npcPortrait;
         public NPCDataSO NPCData => npcData;
+        public Sprite DisplayPortraitSprite => CharacterImage != null ? CharacterImage : (npcPortrait != null ? npcPortrait : NpcIcon);
         public bool CanInteract { get => canInteract && isActiveAndEnabled; set => canInteract = value; }
 
         private void Awake()
@@ -788,32 +790,78 @@ namespace TheLastEmpire
             }
         }
 
-        public void Interact()
+        public string GetHubGreetingLine()
         {
-            // If the NPC has a shop, open the shop menu with [E]
+            if (approachSpeechLines != null && approachSpeechLines.Length > 0)
+            {
+                string raw = approachSpeechLines[0];
+                if (!string.IsNullOrWhiteSpace(raw))
+                {
+                    return StripLeadingSpeakerPrefix(raw);
+                }
+            }
+
             if (HasShop)
             {
-                EnsureWaterBottleInShop();
-                if (ShopUI.Instance != null)
-                {
-                    Sprite shopNpcSprite = CharacterImage != null
-                        ? CharacterImage
-                        : (npcPortrait != null ? npcPortrait : NpcIcon);
-                    ShopUI.Instance.OpenShopMenu(shopItems, isFree, shopNpcSprite, npcName);
-                }
-                else
-                {
-                    Debug.LogWarning("[NPCController] ShopUI instance is null in the scene!");
-                }
+                return "Need supplies, weapons, or just want to chat?";
+            }
+            if (HasDialogue)
+            {
+                return "Hey there, survivor. Got a minute to talk?";
+            }
+            return "Stay safe out there, survivor.";
+        }
+
+        public string GetTalkFallbackLine()
+        {
+            string raw = GetRandomApproachLine();
+            return StripLeadingSpeakerPrefix(raw);
+        }
+
+        private string StripLeadingSpeakerPrefix(string line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) return "Stay safe out there.";
+            string prefix = $"{npcName}:";
+            if (!string.IsNullOrWhiteSpace(npcName) && line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return line.Substring(prefix.Length).Trim();
+            }
+            return line.Trim();
+        }
+
+        public void Interact()
+        {
+            // Pressing [E] opens the NPC Interaction Hub Panel (Dialog_HUD/Panel)
+            // Inside the panel: [E] opens Shop, [Q] talks to the NPC.
+            if (TheLastEmpire.UI.DialogueUI.Instance != null)
+            {
+                TheLastEmpire.UI.DialogueUI.Instance.OpenNpcInteractionHub(this);
+            }
+            else if (HasShop)
+            {
+                OpenShop();
             }
             else if (HasDialogue)
             {
-                // If it doesn't have a shop, [E] also talks to the NPC
                 Talk();
             }
             else
             {
                 Speak(GetRandomApproachLine(), 3.6f);
+            }
+        }
+
+        public void OpenShop()
+        {
+            if (!HasShop) return;
+            EnsureWaterBottleInShop();
+            if (ShopUI.Instance != null)
+            {
+                ShopUI.Instance.OpenShopMenu(shopItems, isFree, DisplayPortraitSprite, npcName);
+            }
+            else
+            {
+                Debug.LogWarning("[NPCController] ShopUI instance is null in the scene!");
             }
         }
 
@@ -824,7 +872,7 @@ namespace TheLastEmpire
             {
                 if (TheLastEmpire.UI.DialogueUI.Instance != null)
                 {
-                    TheLastEmpire.UI.DialogueUI.Instance.StartDialogue(treeToPlay, npcPortrait);
+                    TheLastEmpire.UI.DialogueUI.Instance.StartDialogue(treeToPlay, DisplayPortraitSprite);
                 }
                 else
                 {

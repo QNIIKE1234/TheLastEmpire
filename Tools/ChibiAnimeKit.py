@@ -186,6 +186,124 @@ def create_loft_object(name, rings, mat, cap_start=True, cap_end=True, segments=
     return assign_single_material(o, mat)
 
 
+def feminine_bust_offset(x, z, uy, bust_z=1.10, bust_proj=0.058, bust_spread=0.086, bust_h=0.086, bust_w=0.106, cleft_depth=0.30):
+    """
+    Computes a full, soft, ROUND semicircular clothed chibi-anime bust curve (-Y = Forward):
+      - Smooth rounded upper slope curving smoothly into a full circular front arc
+      - Clean round underbust arc returning smoothly to the straight vertical torso/midriff line
+      - Zero pointy cone peak!
+    """
+    if uy >= -0.05:
+        return 0.0, 0.0, 0.0
+    front_t = max(0.0, min(1.0, (-uy - 0.05) / 0.50))
+    front_w = front_t * front_t * (3.0 - 2.0 * front_t)
+
+    # Full rounded semicircle vertical arc (exponent ~0.52 = smooth round dome, NOT a pointy cone!)
+    h_span = (bust_h * 1.14) if z >= bust_z else (bust_h * 0.92)
+    dz_n = (z - bust_z) / max(1e-5, h_span)
+    if abs(dz_n) >= 1.0:
+        return 0.0, 0.0, 0.0
+    u2 = 1.0 - dz_n * dz_n
+    fz = (u2 ** 0.62) if z >= bust_z else (u2 ** 0.48)
+
+    # Smooth rounded dual lobes (circular dome cross-section) + continuous clothed sternum bridge
+    dl = abs(x + bust_spread) / max(1e-5, bust_w)
+    dr = abs(x - bust_spread) / max(1e-5, bust_w)
+    lobe_l = (max(0.0, 1.0 - dl * dl) ** 0.55) if dl < 1.0 else 0.0
+    lobe_r = (max(0.0, 1.0 - dr * dr) ** 0.55) if dr < 1.0 else 0.0
+    dc = abs(x) / max(1e-5, bust_spread * 1.28)
+    bridge = (1.0 - cleft_depth) * 0.72 * ((max(0.0, 1.0 - dc * dc) ** 0.75) if dc < 1.0 else 0.0)
+    base_lobe = max(lobe_l, lobe_r)
+    fx = min(1.04, max(base_lobe, bridge) + 0.14 * min(base_lobe, bridge))
+
+    amp = bust_proj * fz * fx * front_w
+    dy = -amp
+    dx = (1.0 if x >= 0.0 else -1.0) * 0.06 * amp * min(1.0, abs(x) / max(1e-4, bust_spread))
+    return dx, dy, 0.0
+
+
+def create_feminine_torso_loft(
+    name,
+    rings,
+    mat,
+    bust_z=1.10,
+    bust_proj=0.058,
+    bust_spread=0.086,
+    bust_h=0.086,
+    bust_w=0.106,
+    cleft_depth=0.30,
+    cap_start=True,
+    cap_end=True,
+    segments=48,
+    v_subdivs=10,
+):
+    """
+    Dense subdivided torso loft with seamless sculpted feminine bust contour integrated directly into the outfit mesh.
+    Zero floating spheres or harsh seams!
+    """
+    dense_rings = []
+    K = len(rings)
+    for idx in range(K - 1):
+        c0, u0, v0 = rings[idx]
+        c1, u1, v1 = rings[idx + 1]
+        steps = v_subdivs if idx < K - 2 else v_subdivs + 1
+        for s in range(steps):
+            t = s / v_subdivs
+            dense_rings.append((
+                c0.lerp(c1, t),
+                u0.lerp(u1, t),
+                v0.lerp(v1, t),
+            ))
+
+    bm = bmesh.new()
+    N = segments
+    vert_rings = []
+    for center, vec_u, vec_v in dense_rings:
+        ring = []
+        for i in range(N):
+            ang = (2.0 * math.pi * i) / N
+            ca, sa = math.cos(ang), math.sin(ang)
+            pt = center + vec_u * ca + vec_v * sa
+            # Compute front-facing direction uy (-1 = straight forward -Y)
+            local_xy = pt - center
+            r_xy = math.hypot(local_xy.x, local_xy.y)
+            uy = (local_xy.y / r_xy) if r_xy > 1e-6 else 0.0
+            dx, dy, dz = feminine_bust_offset(
+                pt.x, pt.z, uy,
+                bust_z=bust_z, bust_proj=bust_proj, bust_spread=bust_spread,
+                bust_h=bust_h, bust_w=bust_w, cleft_depth=cleft_depth,
+            )
+            ring.append(bm.verts.new(Vector((pt.x + dx, pt.y + dy, pt.z + dz))))
+        vert_rings.append(ring)
+
+    for r_idx in range(len(vert_rings) - 1):
+        r0 = vert_rings[r_idx]
+        r1 = vert_rings[r_idx + 1]
+        for i in range(N):
+            ni = (i + 1) % N
+            bm.faces.new((r0[i], r0[ni], r1[ni], r1[i]))
+
+    if cap_start:
+        r0 = vert_rings[0]
+        c0 = bm.verts.new(sum((v.co for v in r0), Vector((0, 0, 0))) / N)
+        for i in range(N):
+            bm.faces.new((r0[(i + 1) % N], r0[i], c0))
+
+    if cap_end:
+        rl = vert_rings[-1]
+        cl = bm.verts.new(sum((v.co for v in rl), Vector((0, 0, 0))) / N)
+        for i in range(N):
+            bm.faces.new((rl[i], rl[(i + 1) % N], cl))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    m = bpy.data.meshes.new(name)
+    bm.to_mesh(m)
+    bm.free()
+    o = bpy.data.objects.new(name, m)
+    bpy.context.collection.objects.link(o)
+    return assign_single_material(o, mat)
+
+
 def create_rounded_box(name, center, size, mat, rot_euler=(0.0, 0.0, 0.0), bevel_width=0.014, segments=3):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
@@ -406,9 +524,9 @@ def create_stylized_ear(name, side, base_pos, mat_skin):
 
 def create_anime_head_shell(hz, mat_face_tex, mat_skin, style="female_v"):
     """
-    Creates a profile-driven sculpted Chibi Anime head mesh matching the user's exact side profile
-    + clean Fantasy-RPG front silhouette:
-      - Smooth sloped forehead -> cute soft-rounded anime button nose -> subtle mouth indent
+    Creates a profile-driven sculpted Chibi Anime head mesh matching the user's side profile
+    + clean smooth nose-less Fantasy-RPG front silhouette:
+      - Smooth sloped forehead -> clean flat-curved anime face plane (no 3D nose protrusion)
       - Full vertical lower cheek/chin puff -> crisp FLAT jaw underside meeting a back-set neck
       - Generous rounded back cranium + gently rounded-V front jaw (not a round balloon!)
     """
@@ -420,16 +538,16 @@ def create_anime_head_shell(hz, mat_face_tex, mat_skin, style="female_v"):
     is_strong = (style == "male_strong")
     is_cute = (style == "cute_round")
 
-    # Side-profile front curve y_front(z) (-Y = Forward), tuned cleanly so glasses/visors sit right on nose bridge
+    # Silky-smooth monotonic front curve y_front(z) (-Y = Forward), zero 3D nose bump or notch!
     FRONT_PROFILE = [
-        (-1.00, -0.02),
+        (-1.00, -0.020),
         (-0.92, -0.235),
         (-0.78, -0.328),
         (-0.54, -0.354),
-        (-0.34, -0.335),
-        (-0.18, -0.344),
-        ( 0.05, -0.330),
-        ( 0.36, -0.298),
+        (-0.30, -0.350),
+        (-0.08, -0.338),
+        ( 0.15, -0.320),
+        ( 0.40, -0.290),
         ( 0.68, -0.224),
         ( 0.90, -0.102),
         ( 1.00,  0.040),
@@ -503,18 +621,6 @@ def create_anime_head_shell(hz, mat_face_tex, mat_skin, style="female_v"):
             x_curve_up = (0.038 if is_strong else 0.046) * ((vx / 0.36) ** 2)
             flat_z = (hz - 0.336) + 0.028 * max(0.0, y_norm) + x_curve_up
             vz = vz * (1.0 - t_flat * 0.90) + flat_z * (t_flat * 0.90)
-
-        # Cute soft-rounded anime button nose on the center silhouette
-        if uy < -0.35 and r_xy > 0.2:
-            nx = vx / 0.056
-            nz = (sz + 0.145) / 0.122
-            if nz < 0.0:
-                nz *= 1.18
-            d_nose = math.hypot(nx, nz)
-            if d_nose < 1.0:
-                nose_len = 0.025 if is_male else 0.022
-                nose_bump = ((1.0 - d_nose * d_nose) ** 1.45) * nose_len * max(0.0, (-uy - 0.35) / 0.65)
-                vy -= nose_bump
 
         # Gentle cute lower-cheek softness in 3/4 view
         if uy < -0.15 and -0.82 < sz < -0.30:

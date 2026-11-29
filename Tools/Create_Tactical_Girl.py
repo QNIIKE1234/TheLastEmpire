@@ -860,30 +860,47 @@ def build_tactical_girl_body():
     neck_obj = create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
 
-    # 6.2 Fitted Charcoal-Black Tactical Inner Tee (Sleeker Avatar-Star hourglass taper!)
+    # 6.2 Fitted Charcoal-Black Tactical Inner Tee (Sleeker Avatar-Star hourglass taper + sculpted feminine bust!)
     tee_rings = [
         (Vector((0.0,  0.000, 0.76)), Vector((0.205, 0.0, 0.0)), Vector((0.0, 0.156, 0.0))),
-        (Vector((0.0,  0.002, 0.89)), Vector((0.184, 0.0, 0.0)), Vector((0.0, 0.142, 0.0))),
-        (Vector((0.0, -0.010, 1.02)), Vector((0.208, 0.0, 0.0)), Vector((0.0, 0.168, 0.0))),
-        (Vector((0.0, -0.024, 1.13)), Vector((0.232, 0.0, 0.0)), Vector((0.0, 0.194, 0.0))),
-        (Vector((0.0, -0.010, 1.23)), Vector((0.214, 0.0, 0.0)), Vector((0.0, 0.164, 0.0))),
+        (Vector((0.0,  0.002, 0.89)), Vector((0.180, 0.0, 0.0)), Vector((0.0, 0.140, 0.0))),
+        (Vector((0.0, -0.008, 1.02)), Vector((0.206, 0.0, 0.0)), Vector((0.0, 0.166, 0.0))),
+        (Vector((0.0, -0.018, 1.13)), Vector((0.230, 0.0, 0.0)), Vector((0.0, 0.190, 0.0))),
+        (Vector((0.0, -0.008, 1.23)), Vector((0.212, 0.0, 0.0)), Vector((0.0, 0.162, 0.0))),
         (Vector((0.0,  0.000, 1.30)), Vector((0.145, 0.0, 0.0)), Vector((0.0, 0.128, 0.0))),
     ]
-    body_parts.append(create_loft_object("Torso_BlackTee", tee_rings, MAT_CAP_BLACK))
+    body_parts.append(kit.create_feminine_torso_loft(
+        "Torso_BlackTee", tee_rings, MAT_CAP_BLACK,
+        bust_z=1.11, bust_proj=0.056, bust_spread=0.084, bust_h=0.084, bust_w=0.104, cleft_depth=0.28,
+    ))
 
-    # 6.3 Structured Cropped Golden-Yellow Tactical Jacket (Flared open-front silhouette!)
+    # 6.3 Structured Cropped Golden-Yellow Tactical Jacket (dense vertical rings for silky round bust silhouette!)
     bm_jkt = bmesh.new()
-    z_levels = [
+    ctrl_levels = [
         (0.86, 0.218, 0.168,  0.000),
-        (0.96, 0.232, 0.180, -0.006),
-        (1.10, 0.256, 0.204, -0.016),
-        (1.22, 0.252, 0.188, -0.008),
+        (0.96, 0.234, 0.182, -0.008),
+        (1.10, 0.260, 0.210, -0.018),
+        (1.22, 0.252, 0.192, -0.009),
         (1.29, 0.206, 0.158,  0.000),
     ]
-    ang_steps = 36
+    z_levels = []
+    for idx_z in range(len(ctrl_levels) - 1):
+        z0, rx0, ry0, yo0 = ctrl_levels[idx_z]
+        z1, rx1, ry1, yo1 = ctrl_levels[idx_z + 1]
+        subs = 4
+        steps = subs if idx_z < len(ctrl_levels) - 2 else subs + 1
+        for s in range(steps):
+            t_s = s / subs
+            z_levels.append((
+                z0 + (z1 - z0) * t_s,
+                rx0 + (rx1 - rx0) * t_s,
+                ry0 + (ry1 - ry0) * t_s,
+                yo0 + (yo1 - yo0) * t_s,
+            ))
+    ang_steps = 44
     ang_start = -0.34 * math.pi
     ang_end   =  1.34 * math.pi
-    thick = 0.030
+    thick = 0.032
 
     outer_rings, inner_rings = [], []
     for z, rx, ry, y_off in z_levels:
@@ -892,8 +909,13 @@ def build_tactical_girl_body():
             t = i / (ang_steps - 1)
             ang = ang_start + t * (ang_end - ang_start)
             ca, sa = math.cos(ang), math.sin(ang)
-            o_ring.append(bm_jkt.verts.new(Vector((ca * (rx + thick), y_off + sa * (ry + thick), z))))
-            i_ring.append(bm_jkt.verts.new(Vector((ca * (rx - 0.005), y_off + sa * (ry - 0.005), z))))
+            bx = ca * rx * 0.84
+            dx_b, dy_b, dz_b = kit.feminine_bust_offset(
+                bx, z, sa,
+                bust_z=1.11, bust_proj=0.064, bust_spread=0.086, bust_h=0.088, bust_w=0.114, cleft_depth=0.22,
+            )
+            o_ring.append(bm_jkt.verts.new(Vector((ca * (rx + thick) + dx_b, y_off + sa * (ry + thick) + dy_b, z + dz_b))))
+            i_ring.append(bm_jkt.verts.new(Vector((ca * (rx - 0.004) + dx_b * 0.96, y_off + sa * (ry - 0.004) + dy_b * 0.96, z + dz_b))))
         outer_rings.append(o_ring)
         inner_rings.append(i_ring)
 
@@ -973,39 +995,46 @@ def build_tactical_girl_body():
             rot_euler=(0.04, 0.0, side * 0.30),
             bevel_width=0.008
         )
-        # Tactical chest harness straps + angled buckles (exact portrait detail!)
+        # Tactical chest harness straps + angled buckles (fitted cleanly from collarbone over bust!)
         strap = create_rounded_box(
             f"Harness_Strap_{side}",
-            (side * 0.156, -0.196, 1.155),
-            (0.036, 0.036, 0.21),
+            (side * 0.160, -0.222, 1.150),
+            (0.036, 0.032, 0.20),
             MAT_DARK_STRAP,
-            rot_euler=(-0.14, 0.0, side * 0.24),
+            rot_euler=(-0.18, 0.0, side * 0.24),
             bevel_width=0.006
         )
         buckle = create_rounded_box(
             f"Harness_Buckle_{side}",
-            (side * 0.158, -0.210, 1.135),
+            (side * 0.162, -0.240, 1.132),
             (0.054, 0.024, 0.040),
             MAT_ARMOR_GREY,
-            rot_euler=(-0.12, 0.0, side * 0.24),
+            rot_euler=(-0.16, 0.0, side * 0.24),
             bevel_width=0.006
         )
         buckle_pin = create_rounded_box(
             f"Harness_BucklePin_{side}",
-            (side * 0.158, -0.218, 1.135),
+            (side * 0.162, -0.248, 1.132),
             (0.026, 0.014, 0.020),
             MAT_METAL_SILVER,
-            rot_euler=(-0.12, 0.0, side * 0.24),
+            rot_euler=(-0.16, 0.0, side * 0.24),
             bevel_width=0.003
         )
-        # Crisp Metallic Open-Jacket Zipper Track
-        zipper = create_rounded_box(
-            f"Zipper_{side}",
-            (side * 0.102, -0.196, 1.08),
-            (0.014, 0.020, 0.39),
-            MAT_METAL_SILVER,
-            bevel_width=0.003
-        )
+        # Crisp Metallic Open-Jacket Zipper Track hugging the exact contoured lapel curve!
+        ang_edge = ang_start if side > 0 else ang_end
+        ce, se = math.cos(ang_edge), math.sin(ang_edge)
+        zip_pts = []
+        for z_l, rx_l, ry_l, y_l in z_levels:
+            bx_e = ce * rx_l * 0.84
+            dx_b, dy_b, dz_b = kit.feminine_bust_offset(
+                bx_e, z_l, se,
+                bust_z=1.11, bust_proj=0.064, bust_spread=0.086, bust_h=0.088, bust_w=0.114, cleft_depth=0.22,
+            )
+            px = ce * (rx_l + thick * 0.55) + dx_b
+            py = y_l + se * (ry_l + thick * 0.55) + dy_b - 0.006
+            pz = z_l + dz_b
+            zip_pts.append((Vector((px, py, pz)), Vector((0.008, 0.0, 0.0)), Vector((0.0, 0.010, 0.0))))
+        zipper = create_loft_object(f"Zipper_{side}", zip_pts, MAT_METAL_SILVER, segments=10)
         # Seamless Jacket Shoulder Sphere
         sjoint = create_ellipsoid(
             f"ShoulderJoint_{side}",

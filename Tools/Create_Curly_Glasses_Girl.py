@@ -318,15 +318,49 @@ def build_curly_girl_body():
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
 
-    # Cropped Bright Aqua-Mint Zip-Up Tactical Jacket (exact portrait colors!)
+    # Cropped Bright Aqua-Mint Zip-Up Tactical Jacket (smooth rounded feminine bust contour!)
     jkt_rings = [
-        (Vector((0.0,  0.000, 0.84)), Vector((0.214, 0.0, 0.0)), Vector((0.0, 0.166, 0.0))),
-        (Vector((0.0, -0.008, 0.96)), Vector((0.228, 0.0, 0.0)), Vector((0.0, 0.178, 0.0))),
-        (Vector((0.0, -0.022, 1.12)), Vector((0.252, 0.0, 0.0)), Vector((0.0, 0.204, 0.0))),
-        (Vector((0.0, -0.010, 1.24)), Vector((0.236, 0.0, 0.0)), Vector((0.0, 0.180, 0.0))),
+        (Vector((0.0,  0.000, 0.84)), Vector((0.204, 0.0, 0.0)), Vector((0.0, 0.160, 0.0))),
+        (Vector((0.0, -0.004, 0.96)), Vector((0.214, 0.0, 0.0)), Vector((0.0, 0.168, 0.0))),
+        (Vector((0.0, -0.014, 1.11)), Vector((0.246, 0.0, 0.0)), Vector((0.0, 0.196, 0.0))),
+        (Vector((0.0, -0.008, 1.24)), Vector((0.232, 0.0, 0.0)), Vector((0.0, 0.178, 0.0))),
         (Vector((0.0,  0.000, 1.31)), Vector((0.185, 0.0, 0.0)), Vector((0.0, 0.154, 0.0))),
     ]
-    body_parts.append(kit.create_loft_object("Jacket_Aqua", jkt_rings, MAT_JACKET_AQUA))
+    body_parts.append(kit.create_feminine_torso_loft(
+        "Jacket_Aqua", jkt_rings, MAT_JACKET_AQUA,
+        bust_z=1.110, bust_proj=0.060, bust_spread=0.088, bust_h=0.088, bust_w=0.112, cleft_depth=0.22,
+    ))
+
+    # Helper to sample exact curved front surface of Jacket_Aqua at (x, z) so zipper & straps hug flush!
+    def _curly_front_surface(x_val, z_val):
+        pts = [
+            (0.84, 0.204, 0.160,  0.000),
+            (0.96, 0.214, 0.168, -0.004),
+            (1.11, 0.246, 0.196, -0.014),
+            (1.24, 0.232, 0.178, -0.008),
+            (1.31, 0.185, 0.154,  0.000),
+        ]
+        if z_val <= pts[0][0]:
+            rx_s, ry_s, yo_s = pts[0][1], pts[0][2], pts[0][3]
+        elif z_val >= pts[-1][0]:
+            rx_s, ry_s, yo_s = pts[-1][1], pts[-1][2], pts[-1][3]
+        else:
+            rx_s, ry_s, yo_s = pts[0][1], pts[0][2], pts[0][3]
+            for j in range(len(pts) - 1):
+                if pts[j][0] <= z_val <= pts[j + 1][0]:
+                    t_j = (z_val - pts[j][0]) / (pts[j + 1][0] - pts[j][0])
+                    rx_s = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t_j
+                    ry_s = pts[j][2] + (pts[j + 1][2] - pts[j][2]) * t_j
+                    yo_s = pts[j][3] + (pts[j + 1][3] - pts[j][3]) * t_j
+                    break
+        cx_n = max(-0.92, min(0.92, x_val / max(1e-4, rx_s)))
+        sy_n = -math.sqrt(max(0.04, 1.0 - cx_n * cx_n))
+        base_y = yo_s + sy_n * ry_s
+        dx_b, dy_b, dz_b = kit.feminine_bust_offset(
+            x_val, z_val, sy_n,
+            bust_z=1.110, bust_proj=0.060, bust_spread=0.088, bust_h=0.088, bust_w=0.112, cleft_depth=0.22,
+        )
+        return x_val + dx_b, base_y + dy_b, z_val + dz_b
 
     # Tall Popped Aqua Collar (open V-neck showing dark inner tee)
     bm_col = bmesh.new()
@@ -358,13 +392,25 @@ def build_curly_girl_body():
     bpy.context.collection.objects.link(oc)
     body_parts.append(kit.assign_single_material(oc, MAT_JACKET_AQUA))
 
-    # Center Dark Zipper Seam + Chunky Silver Zipper Pull + Dark Backpack Harness Straps!
-    body_parts.append(kit.create_rounded_box("CenterZipSeam", (0.0, -0.212, 1.05), (0.018, 0.018, 0.36), MAT_DARK_STRAP, bevel_width=0.004))
-    body_parts.append(kit.create_rounded_box("CenterZipPull", (0.0, -0.224, 1.18), (0.036, 0.022, 0.064), MAT_METAL_SILV, bevel_width=0.006))
+    # Contoured Center Dark Zipper Seam + Silver Zipper Pull + Curved Backpack Harness Straps!
+    zip_rings = []
+    for k in range(13):
+        z_k = 0.87 + (1.25 - 0.87) * (k / 12.0)
+        zx, zy, zz = _curly_front_surface(0.0, z_k)
+        zip_rings.append((Vector((zx, zy - 0.005, zz)), Vector((0.010, 0.0, 0.0)), Vector((0.0, 0.010, 0.0))))
+    body_parts.append(kit.create_loft_object("CenterZipSeam", zip_rings, MAT_DARK_STRAP, segments=12))
+    px_z, py_z, pz_z = _curly_front_surface(0.0, 1.185)
+    body_parts.append(kit.create_rounded_box("CenterZipPull", (px_z, py_z - 0.014, pz_z), (0.036, 0.022, 0.062), MAT_METAL_SILV, rot_euler=(0.24, 0.0, 0.0), bevel_width=0.006))
 
     for side in (1.0, -1.0):
-        body_parts.append(kit.create_rounded_box(f"PackStrapF_{side}", (side * 0.145, -0.204, 1.12), (0.052, 0.034, 0.36), MAT_DARK_STRAP, rot_euler=(-0.08, 0.0, side * 0.18), bevel_width=0.008))
-        body_parts.append(kit.create_rounded_box(f"PackBuckle_{side}", (side * 0.148, -0.220, 1.17), (0.066, 0.024, 0.056), MAT_METAL_SILV, rot_euler=(-0.08, 0.0, side * 0.18), bevel_width=0.007))
+        strap_rings = []
+        for k in range(13):
+            z_k = 0.93 + (1.29 - 0.93) * (k / 12.0)
+            sx, sy, sz = _curly_front_surface(side * 0.136, z_k)
+            strap_rings.append((Vector((sx, sy - 0.006, sz)), Vector((0.024, side * 0.007, 0.0)), Vector((side * -0.005, 0.015, 0.0))))
+        body_parts.append(kit.create_loft_object(f"PackStrapF_{side}", strap_rings, MAT_DARK_STRAP, segments=12))
+        bx_s, by_s, bz_s = _curly_front_surface(side * 0.138, 1.168)
+        body_parts.append(kit.create_rounded_box(f"PackBuckle_{side}", (bx_s, by_s - 0.018, bz_s), (0.064, 0.024, 0.054), MAT_METAL_SILV, rot_euler=(0.22, 0.0, side * 0.24), bevel_width=0.007))
         body_parts.append(kit.create_rounded_box(f"PackStrapB_{side}", (side * 0.128,  0.206, 1.10), (0.052, 0.032, 0.34), MAT_DARK_STRAP, bevel_width=0.008))
         body_parts.append(kit.create_ellipsoid(f"ShoulderJoint_{side}", (side * 0.218, 0.0, 1.23), (0.132, 0.126, 0.126), MAT_JACKET_AQUA))
 

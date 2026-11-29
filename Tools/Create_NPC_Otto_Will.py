@@ -247,17 +247,16 @@ def create_anime_rpg_v_head(hz, mat_face_tex, mat_skin):
     bmesh.ops.create_uvsphere(bm, u_segments=72, v_segments=56, radius=1.0)
     uv_layer = bm.loops.layers.uv.new("UVMap")
 
-    # Side-profile front silhouette curve y_front(z) in Blender coords (-Y = Forward!)
-    # Measured directly from the user's side-profile sketch (z in [-1.0 bottom .. +1.0 top]):
+    # Silky-smooth monotonic front silhouette curve y_front(z) (-Y = Forward), zero 3D nose bump or notch!
     FRONT_PROFILE = [
-        (-1.00, -0.02),  # Under-jaw center meeting neck
-        (-0.92, -0.24),  # Flat jaw underside stretching forward
+        (-1.00, -0.020), # Under-jaw center meeting neck
+        (-0.92, -0.240), # Flat jaw underside stretching forward
         (-0.78, -0.335), # Crisp rounded chin corner (90° turn upward!)
         (-0.54, -0.362), # Full cute chibi lower cheek / chin front (vertical, NOT receding!)
-        (-0.34, -0.342), # Gentle mouth/philtrum indent just below nose
-        (-0.18, -0.352), # Base of nose bridge
-        ( 0.05, -0.335), # Eye / brow plane (smooth clean anime slope)
-        ( 0.36, -0.302), # Forehead gently sloping backward toward crown
+        (-0.30, -0.358), # Smooth lower face curve (no nose pinch)
+        (-0.08, -0.345), # Smooth eye/mid-face plane
+        ( 0.15, -0.326), # Upper eye / brow plane (smooth clean anime slope)
+        ( 0.40, -0.295), # Forehead gently sloping backward toward crown
         ( 0.68, -0.228), # Upper hairline curve
         ( 0.90, -0.105), # Front crown curve
         ( 1.00,  0.045), # Crown apex shifted slightly toward back of skull
@@ -333,17 +332,6 @@ def create_anime_rpg_v_head(hz, mat_face_tex, mat_skin):
             x_curve_up = 0.046 * ((vx / 0.36) ** 2)
             flat_z = (hz - 0.338) + 0.028 * max(0.0, y_norm) + x_curve_up
             vz = vz * (1.0 - t_flat * 0.90) + flat_z * (t_flat * 0.90)
-
-        # Cute soft-rounded anime button nose sticking cleanly forward on the center silhouette (matches sketch!)
-        if uy < -0.35 and r_xy > 0.2:
-            nx = vx / 0.058
-            nz = (sz + 0.145) / 0.125
-            if nz < 0.0:
-                nz *= 1.18
-            d_nose = math.hypot(nx, nz)
-            if d_nose < 1.0:
-                nose_bump = ((1.0 - d_nose * d_nose) ** 1.45) * 0.025 * max(0.0, (-uy - 0.35) / 0.65)
-                vy -= nose_bump
 
         # Slight cute lower-cheek / mouth softness so the 3/4 view matches the side drawing seamlessly
         if uy < -0.15 and -0.82 < sz < -0.30:

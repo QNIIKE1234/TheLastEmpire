@@ -250,6 +250,18 @@ namespace TheLastEmpire
 
         private void Start() => FindInventory();
 
+        private void Update()
+        {
+            if (!_isOpen) return;
+
+            // Co-op Safety: auto-close Shop if local player gets downed while shopping online
+            PlayerController localPlayer = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+            if (localPlayer != null && !localPlayer.IsRemotePlayer && localPlayer.IsDowned)
+            {
+                CloseShop();
+            }
+        }
+
         private void OnDestroy()
         {
             if (_playerInventory != null)
@@ -349,7 +361,7 @@ namespace TheLastEmpire
             Sprite npcSprite = null,
             string npcDisplayName = null)
         {
-            if (_playerInventory == null) FindInventory();
+            FindInventory();
 
             if (items != null)
             {
@@ -364,6 +376,9 @@ namespace TheLastEmpire
             SwitchTab(ShopMode.Buy);
 
             if (shopPanel != null) shopPanel.SetActive(true);
+
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
 
             if (PopUpManager.Instance != null) PopUpManager.Instance.Push(this);
         }
@@ -694,16 +709,31 @@ namespace TheLastEmpire
 
         private void FindInventory()
         {
-            if (_playerInventory != null) return;
-            PlayerController player = TheLastEmpire.Network.PlayerRegistry.LocalPlayer
-                                   ?? PlayerController.Instance
-                                   ?? FindFirstObjectByType<PlayerController>();
-            if (player != null)
+            PlayerController localPlayer = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+            if (localPlayer == null || localPlayer.IsRemotePlayer)
             {
-                _playerInventory = player.GetComponent<PlayerInventory>();
-                if (_playerInventory != null)
-                    _playerInventory.OnMoneyChanged += OnWalletChanged;
+                PlayerController[] allPlayers = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+                for (int i = 0; i < allPlayers.Length; i++)
+                {
+                    if (allPlayers[i] != null && !allPlayers[i].IsRemotePlayer)
+                    {
+                        localPlayer = allPlayers[i];
+                        break;
+                    }
+                }
             }
+
+            if (localPlayer == null || localPlayer.IsRemotePlayer) return;
+
+            PlayerInventory targetInv = localPlayer.GetComponent<PlayerInventory>();
+            if (targetInv == null || targetInv == _playerInventory) return;
+
+            if (_playerInventory != null)
+            {
+                _playerInventory.OnMoneyChanged -= OnWalletChanged;
+            }
+            _playerInventory = targetInv;
+            _playerInventory.OnMoneyChanged += OnWalletChanged;
         }
 
         private void OnWalletChanged(int newAmount)

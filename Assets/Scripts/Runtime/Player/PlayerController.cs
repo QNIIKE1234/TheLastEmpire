@@ -1595,8 +1595,9 @@ namespace TheLastEmpire
             bool isSatchelRolling = _activeShiftAbility is SatchelVaultAbility satchelAbility && satchelAbility.IsVaulting;
             if (_animator.layerCount > 1)
             {
-                bool showUpperShoot = _shootAnimLayerTimer > 0f && _meleeAnimTimer <= 0f && !_isDashing && !_isVaulting && !isSatchelRolling && !_isSitting && !isFullBodyShift;
-                _animator.SetLayerWeight(1, showUpperShoot ? 1f : 0f);
+                // Layer 1 (UpperBody mask) drives BOTH ranged Shoot AND upper-body Melee attacks so legs keep walking/running on Layer 0 with zero sliding!
+                bool showUpperLayer = (_shootAnimLayerTimer > 0f || _meleeAnimTimer > 0f) && !_isDashing && !_isVaulting && !isSatchelRolling && !_isSitting && !isFullBodyShift;
+                _animator.SetLayerWeight(1, showUpperLayer ? 1f : 0f);
             }
             _animator.SetBool("IsDashing", _isDashing || isSatchelRolling);
         }
@@ -2246,10 +2247,6 @@ namespace TheLastEmpire
                 {
                     TryInteract();
                 }
-                if (Keyboard.current.qKey.wasPressedThisFrame)
-                {
-                    TryTalk();
-                }
                 if (Keyboard.current.zKey.wasPressedThisFrame && !_isDashing)
                 {
                     // Always allow pressing Z to sit/stand even when an [E] interaction hint is visible!
@@ -2303,6 +2300,7 @@ namespace TheLastEmpire
 
         private void OnInteract(InputValue value)
         {
+            if (IsRemotePlayer || IsDowned) return;
             if (IsControlLocked) return;
             if (PopUpManager.Instance != null && PopUpManager.Instance.HasActivePopUps) return;
             if (BuildingPlacer.Instance != null && BuildingPlacer.Instance.ShouldBlockCombat)
@@ -2327,6 +2325,7 @@ namespace TheLastEmpire
 
         private void TryInteract()
         {
+            if (IsRemotePlayer || IsDowned) return;
             // 1. Check if standing in any TransitionPortal trigger zone (only active if WorldMapManager exists)
             if (WorldMapManager.Instance != null)
             {
@@ -3193,7 +3192,15 @@ namespace TheLastEmpire
                             if (dTarget != null && !dTarget.IsDead)
                             {
                                 DamageResult dr = DamageCalculator.CalculateMeleeDamage(rawDamage, gameObject, weaponName);
-                                dTarget.TakeDamage(dr.FinalDamage, curPos, dr.IsCritical);
+                                BaseEnemyAI.SuppressNextDamageKnockback = IsBladedMeleeWeapon(weaponName);
+                                try
+                                {
+                                    dTarget.TakeDamage(dr.FinalDamage, curPos, dr.IsCritical);
+                                }
+                                finally
+                                {
+                                    BaseEnemyAI.SuppressNextDamageKnockback = false;
+                                }
                                 if (mods.lifestealOnHit > 0.01f && _health != null && !_health.IsDead)
                                 {
                                     _health.Heal(mods.lifestealOnHit);
@@ -3492,19 +3499,31 @@ namespace TheLastEmpire
                         TheLastEmpire.Network.NetworkPlayerBridge.TryApplyFriendlyFireDamage(gameObject, col.gameObject, res.FinalDamage, col.transform.position, res.IsCritical);
                         continue;
                     }
-                    dmgTarget.TakeDamage(res.FinalDamage, col.transform.position, res.IsCritical);
+                    bool isBladedSkillWeapon = IsBladedMeleeWeapon(weaponName);
+                    BaseEnemyAI.SuppressNextDamageKnockback = isBladedSkillWeapon;
+                    try
+                    {
+                        dmgTarget.TakeDamage(res.FinalDamage, col.transform.position, res.IsCritical);
+                    }
+                    finally
+                    {
+                        BaseEnemyAI.SuppressNextDamageKnockback = false;
+                    }
                     if (mods.lifestealOnHit > 0.01f && _health != null && !_health.IsDead)
                     {
                         _health.Heal(mods.lifestealOnHit);
                     }
 
-                    BaseEnemyAI enemy = col.GetComponent<BaseEnemyAI>() ?? col.GetComponentInParent<BaseEnemyAI>();
-                    if (enemy != null)
+                    if (!isBladedSkillWeapon)
                     {
-                        Vector3 push = (enemy.transform.position - transform.position);
-                        push.y = 0f;
-                        if (push.sqrMagnitude < 0.01f) push = curDir;
-                        enemy.ApplyMeleeKnockback(push.normalized, isFinisher ? activeKnockback * 1.4f : activeKnockback * 0.6f, activeStagger);
+                        BaseEnemyAI enemy = col.GetComponent<BaseEnemyAI>() ?? col.GetComponentInParent<BaseEnemyAI>();
+                        if (enemy != null)
+                        {
+                            Vector3 push = (enemy.transform.position - transform.position);
+                            push.y = 0f;
+                            if (push.sqrMagnitude < 0.01f) push = curDir;
+                            enemy.ApplyMeleeKnockback(push.normalized, isFinisher ? activeKnockback * 1.4f : activeKnockback * 0.6f, activeStagger);
+                        }
                     }
                 }
 
@@ -3517,11 +3536,36 @@ namespace TheLastEmpire
             }
         }
 
-        private void PlayMeleeSlashAnim(string slashState, float lockDuration)
+        public void PlayMeleeSlashAnim(string slashState, float lockDuration)
         {
             if (_animator == null) _animator = animator != null ? animator : GetComponentInChildren<Animator>();
             if (_animator == null) return;
 
+            _shootAnimLayerTimer = 0f;
+            _fireBufferTimer = 0f;
+            _animator.ResetTrigger("Shoot");
+            _animator.ResetTrigger("Slash1");
+            _animator.ResetTrigger("Slash2");
+            _animator.ResetTrigger("Slash3");
+
+            // Play on UpperBody Layer 1 (AvatarMask: Spine/Chest/Arms/Head only) so Base Layer 0 keeps Walk/Run/Idle legs smoothly with ZERO sliding!
+            if (_animator.layerCount > 1)
+            {
+                string upperState = slashState;
+                if (!_animator.HasState(1, Animator.StringToHash(upperState)))
+                {
+                    upperState = _animator.HasState(1, Animator.StringToHash("Slash1")) ? "Slash1" : null;
+                }
+                if (!string.IsNullOrEmpty(upperState))
+                {
+                    _meleeAnimTimer = Mathf.Max(0.12f, lockDuration);
+                    _animator.SetLayerWeight(1, 1f);
+                    _animator.Play(upperState, 1, 0f);
+                    return;
+                }
+            }
+
+            // Fallback to Base Layer 0 if controller has no UpperBody melee state
             int stateHash = Animator.StringToHash(slashState);
             if (!_animator.HasState(0, stateHash)) slashState = "Slash1";
 
@@ -5163,27 +5207,16 @@ namespace TheLastEmpire
             if (_animator != null)
             {
                 int stateHash = Animator.StringToHash(slashState);
-                if (!_animator.HasState(0, stateHash))
+                bool hasUpper = _animator.layerCount > 1 && _animator.HasState(1, stateHash);
+                bool hasBase = _animator.HasState(0, stateHash);
+                if (!hasUpper && !hasBase)
                 {
                     slashState = "Slash" + _meleeComboStep;
                     lockDuration = 0.40f;
                 }
 
-                _animator.ResetTrigger("Slash1");
-                _animator.ResetTrigger("Slash2");
-                _animator.ResetTrigger("Slash3");
-
-                if (_animator.layerCount > 1) _animator.Play("UpperBody_Empty", 1, 0f);
-                _shootAnimLayerTimer = 0f;
-                _meleeAnimTimer = Mathf.Min(lockDuration, Mathf.Max(0.08f, activeRate * 0.92f));
-                _fireBufferTimer = 0f;
-                _animator.ResetTrigger("Shoot");
-                if (_animator.layerCount > 1)
-                {
-                    _animator.SetLayerWeight(1, 0f);
-                    _animator.Play("UpperBody_Empty", 1, 0f);
-                }
-                _animator.Play(slashState, 0, 0f);
+                float upperDuration = Mathf.Min(lockDuration + 0.06f, Mathf.Max(0.14f, activeRate * 0.96f));
+                PlayMeleeSlashAnim(slashState, upperDuration);
             }
 
             // ⚔️ เล่นเอฟเฟกต์ฟันแบบ Sync เวลา, ทิศทาง (ซ้าย->ขวา / ขวา->ซ้าย) และแกน (แนวตั้ง/เฉียง/แนวนอน) ให้ตรงกับท่า Animation จริง
@@ -5238,7 +5271,15 @@ namespace TheLastEmpire
                     }
 
                     bool wasDeadBefore = damageable.IsDead;
-                    damageable.TakeDamage(hitDmg, col.transform.position, meleeDmgResult.IsCritical);
+                    BaseEnemyAI.SuppressNextDamageKnockback = isBladedWeapon;
+                    try
+                    {
+                        damageable.TakeDamage(hitDmg, col.transform.position, meleeDmgResult.IsCritical);
+                    }
+                    finally
+                    {
+                        BaseEnemyAI.SuppressNextDamageKnockback = false;
+                    }
                     targetsHit++;
                     if (meleeArtMods.lifestealOnHit > 0.01f && _health != null && !_health.IsDead)
                     {

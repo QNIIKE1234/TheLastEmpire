@@ -58,7 +58,7 @@ namespace TheLastEmpire.Editor
                     new DialogueNode
                     {
                         speakerName = "Merchant",
-                        dialogueText = "Press [E] to trade with me anytime. Or press [Q] if you want to chat or hear rumors about the wasteland!"
+                        dialogueText = "Press [E] near me to open my menu — then press [E] again to trade, or [Q] if you want to chat and hear rumors about the wasteland!"
                     }
                 }
             };

@@ -1,7 +1,9 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using TMPro;
 using System.Collections;
+using System.Collections.Generic;
 using TheLastEmpire.Story;
 using UnityEngine.InputSystem;
 
@@ -38,16 +40,28 @@ namespace TheLastEmpire.UI
         [SerializeField] private TMP_Text dialogueBodyText;
         [SerializeField] private GameObject portraitBox;
         [SerializeField] private Image portraitImage;
+        [SerializeField] private GameObject hintPanel;
+        [SerializeField] private Button talkChoiceButton;
+        [SerializeField] private Button shopChoiceButton;
 
         [Header("Settings")]
         [SerializeField] private float typingSpeed = 0.03f;
 
         private DialogueTreeSO _currentDialogueTree;
+        private readonly List<DialogueNode> _activeLines = new List<DialogueNode>();
         private Sprite _fallbackPortrait;
         private int _currentLineIndex = 0;
         private bool _isTyping = false;
         private string _currentFullText = "";
         private Coroutine _typewriterCoroutine;
+
+        // NPC Interaction Hub State ([E] opens panel -> [E] Shop or [Q] Talk)
+        private NPCController _activeHubNpc;
+        private bool _isHubChoiceMode = false;
+        private int _openedFrame = -1;
+        private int _modeChangedFrame = -1;
+        private bool _hubButtonsWired = false;
+        private bool _didPauseTimeScale = false;
 
         private RectTransform _bodyTextRect;
         private bool _isProceduralUI = false;
@@ -55,6 +69,7 @@ namespace TheLastEmpire.UI
         private CursorLockMode _savedCursorLockState;
 
         public bool IsDialogueActive => dialogueContainer != null && dialogueContainer.activeSelf;
+        public bool IsHubChoiceMode => IsDialogueActive && _isHubChoiceMode;
 
         private void Awake()
         {
@@ -69,6 +84,7 @@ namespace TheLastEmpire.UI
                 }
                 else
                 {
+                    ResolveHubReferences();
                     dialogueContainer.SetActive(false);
                     if (dialogueBodyText != null)
                     {
@@ -82,16 +98,233 @@ namespace TheLastEmpire.UI
             }
         }
 
+        private void ResolveHubReferences()
+        {
+            if (dialogueContainer == null) return;
+
+            if (hintPanel == null)
+            {
+                Transform hintTr = FindDescendantIgnoreCase(dialogueContainer.transform, "Hint_Panel");
+                if (hintTr != null) hintPanel = hintTr.gameObject;
+            }
+
+            Transform buttonSearchRoot = hintPanel != null ? hintPanel.transform : dialogueContainer.transform;
+
+            if (talkChoiceButton == null)
+            {
+                Transform qTr = FindDescendantIgnoreCase(buttonSearchRoot, "Q_Button");
+                if (qTr != null) talkChoiceButton = qTr.GetComponent<Button>();
+            }
+
+            if (shopChoiceButton == null)
+            {
+                Transform eTr = FindDescendantIgnoreCase(buttonSearchRoot, "E_Button");
+                if (eTr != null) shopChoiceButton = eTr.GetComponent<Button>();
+            }
+
+            if (portraitImage == null)
+            {
+                Transform pTr = FindDescendantIgnoreCase(dialogueContainer.transform, "Profiole")
+                             ?? FindDescendantIgnoreCase(dialogueContainer.transform, "Profile")
+                             ?? FindDescendantIgnoreCase(dialogueContainer.transform, "PortraitImage");
+                if (pTr != null) portraitImage = pTr.GetComponent<Image>();
+            }
+
+            if (!_hubButtonsWired)
+            {
+                if (talkChoiceButton != null)
+                {
+                    talkChoiceButton.onClick.AddListener(SelectHubTalk);
+                }
+                if (shopChoiceButton != null)
+                {
+                    shopChoiceButton.onClick.AddListener(SelectHubShop);
+                }
+                _hubButtonsWired = (talkChoiceButton != null || shopChoiceButton != null);
+            }
+        }
+
+        private static Transform FindDescendantIgnoreCase(Transform root, string targetName)
+        {
+            if (root == null || string.IsNullOrEmpty(targetName)) return null;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform child = root.GetChild(i);
+                if (string.Equals(child.name, targetName, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return child;
+                }
+                Transform nested = FindDescendantIgnoreCase(child, targetName);
+                if (nested != null) return nested;
+            }
+            return null;
+        }
+
         private void Update()
         {
             if (!IsDialogueActive) return;
 
-            // Handle Input to advance or skip dialogue (Space or Left Click)
-            if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame ||
-                Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            // Co-op / Online Safety: Auto-close if local player is downed or active NPC disappeared / moved out of range (e.g. stage warp)
+            PlayerController localPlayer = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+            if (localPlayer != null && !localPlayer.IsRemotePlayer && localPlayer.IsDowned)
+            {
+                EndDialogue();
+                return;
+            }
+            if (_activeHubNpc != null)
+            {
+                if (!_activeHubNpc.gameObject.activeInHierarchy || !_activeHubNpc.CanInteract)
+                {
+                    EndDialogue();
+                    return;
+                }
+                if (localPlayer != null && !localPlayer.IsRemotePlayer &&
+                    Vector3.Distance(localPlayer.transform.position, _activeHubNpc.transform.position) > _activeHubNpc.InteractRange + 3.0f)
+                {
+                    EndDialogue();
+                    return;
+                }
+            }
+
+            // Prevent same-frame double-trigger from the [E] press that opened this panel
+            if (Time.frameCount <= _openedFrame || Time.frameCount <= _modeChangedFrame) return;
+
+            if (_isHubChoiceMode)
+            {
+                if (Keyboard.current != null)
+                {
+                    if (Keyboard.current.eKey.wasPressedThisFrame && _activeHubNpc != null && _activeHubNpc.HasShop)
+                    {
+                        SelectHubShop();
+                        return;
+                    }
+                    if (Keyboard.current.qKey.wasPressedThisFrame)
+                    {
+                        SelectHubTalk();
+                        return;
+                    }
+                    if (Keyboard.current.spaceKey.wasPressedThisFrame && _isTyping)
+                    {
+                        FinishCurrentTyping();
+                        return;
+                    }
+                }
+                return;
+            }
+
+            // Dialogue Reading Mode: Space, Enter, or Left Click advances dialogue
+            bool pressedAdvanceKey = Keyboard.current != null &&
+                                     (Keyboard.current.spaceKey.wasPressedThisFrame ||
+                                      Keyboard.current.enterKey.wasPressedThisFrame ||
+                                      Keyboard.current.numpadEnterKey.wasPressedThisFrame);
+            bool clickedAdvance = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+
+            if (pressedAdvanceKey || clickedAdvance)
             {
                 AdvanceDialogue();
             }
+        }
+
+        /// <summary>
+        /// Opens the NPC Interaction Hub Panel (Dialog_HUD/Panel) when pressing [E] near an NPC.
+        /// Inside this panel, the player can press [E] (or click E_Button) to open Shop, or [Q] (or click Q_Button) to Talk.
+        /// </summary>
+        public void OpenNpcInteractionHub(NPCController npc)
+        {
+            if (npc == null) return;
+
+            if (dialogueContainer == null)
+            {
+                CreateProceduralUI();
+            }
+            ResolveHubReferences();
+
+            bool wasAlreadyOpen = IsDialogueActive;
+            _activeHubNpc = npc;
+            _isHubChoiceMode = true;
+            _currentDialogueTree = null;
+            _activeLines.Clear();
+            _currentLineIndex = 0;
+            _fallbackPortrait = npc.DisplayPortraitSprite;
+            _openedFrame = Time.frameCount;
+            _modeChangedFrame = Time.frameCount;
+
+            if (dialogueContainer != null)
+                dialogueContainer.SetActive(true);
+
+            if (hintPanel != null)
+                hintPanel.SetActive(true);
+
+            if (talkChoiceButton != null)
+                talkChoiceButton.gameObject.SetActive(true);
+
+            if (shopChoiceButton != null)
+                shopChoiceButton.gameObject.SetActive(npc.HasShop);
+
+            if (speakerNameText != null)
+            {
+                speakerNameText.text = string.IsNullOrWhiteSpace(npc.NpcName) ? "NPC" : npc.NpcName;
+            }
+
+            ApplyPortrait(_fallbackPortrait);
+
+            if (!wasAlreadyOpen)
+            {
+                EnterPopupState();
+            }
+
+            string greeting = npc.GetHubGreetingLine();
+            StartTypingText(greeting);
+        }
+
+        public void SelectHubShop()
+        {
+            if (!IsDialogueActive || !_isHubChoiceMode) return;
+            NPCController npc = _activeHubNpc;
+            if (npc == null || !npc.HasShop) return;
+
+            EndDialogue();
+            npc.OpenShop();
+        }
+
+        public void SelectHubTalk()
+        {
+            if (!IsDialogueActive || !_isHubChoiceMode) return;
+            NPCController npc = _activeHubNpc;
+            if (npc == null)
+            {
+                EndDialogue();
+                return;
+            }
+
+            _isHubChoiceMode = false;
+            _modeChangedFrame = Time.frameCount;
+
+            if (hintPanel != null)
+                hintPanel.SetActive(false);
+
+            DialogueTreeSO tree = npc.GetEffectiveDialogueTree();
+            _fallbackPortrait = npc.DisplayPortraitSprite;
+            _currentLineIndex = 0;
+            _activeLines.Clear();
+
+            if (tree != null && tree.dialogueLines != null && tree.dialogueLines.Count > 0)
+            {
+                _currentDialogueTree = tree;
+                _activeLines.AddRange(tree.dialogueLines);
+            }
+            else
+            {
+                _currentDialogueTree = null;
+                _activeLines.Add(new DialogueNode
+                {
+                    speakerName = string.IsNullOrWhiteSpace(npc.NpcName) ? "NPC" : npc.NpcName,
+                    dialogueText = npc.GetTalkFallbackLine(),
+                    speakerPortrait = _fallbackPortrait
+                });
+            }
+
+            PlayNextLine();
         }
 
         public void StartDialogue(string dialogueId, Sprite fallbackPortrait = null)
@@ -110,20 +343,41 @@ namespace TheLastEmpire.UI
 
         public void StartDialogue(DialogueTreeSO dialogueTree, Sprite fallbackPortrait = null)
         {
-            if (dialogueTree == null || dialogueTree.dialogueLines.Count == 0) return;
+            if (dialogueTree == null || dialogueTree.dialogueLines == null || dialogueTree.dialogueLines.Count == 0) return;
 
             if (dialogueContainer == null)
             {
                 CreateProceduralUI();
             }
+            ResolveHubReferences();
 
+            bool wasAlreadyOpen = IsDialogueActive;
+            _activeHubNpc = null;
+            _isHubChoiceMode = false;
             _currentDialogueTree = dialogueTree;
+            _activeLines.Clear();
+            _activeLines.AddRange(dialogueTree.dialogueLines);
             _fallbackPortrait = fallbackPortrait;
             _currentLineIndex = 0;
-            
+            _openedFrame = Time.frameCount;
+            _modeChangedFrame = Time.frameCount;
+
             if (dialogueContainer != null)
                 dialogueContainer.SetActive(true);
 
+            if (hintPanel != null)
+                hintPanel.SetActive(false);
+
+            if (!wasAlreadyOpen)
+            {
+                EnterPopupState();
+            }
+
+            PlayNextLine();
+        }
+
+        private void EnterPopupState()
+        {
             if (PopUpManager.Instance != null)
             {
                 PopUpManager.Instance.Push(this);
@@ -134,55 +388,90 @@ namespace TheLastEmpire.UI
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
 
-            // Pause Game
-            Time.timeScale = 0f;
+            // CRITICAL CO-OP RULE: Never freeze Time.timeScale = 0f in Multiplayer/Online mode!
+            if (!TheLastEmpire.Network.EmpireNetworkManager.IsMultiplayer)
+            {
+                Time.timeScale = 0f;
+                _didPauseTimeScale = true;
+            }
+            else
+            {
+                _didPauseTimeScale = false;
+            }
+        }
 
-            PlayNextLine();
+        private void ApplyPortrait(Sprite portraitToUse)
+        {
+            GameObject boxToToggle = portraitBox != null ? portraitBox : (portraitImage != null ? portraitImage.gameObject : null);
+
+            if (portraitImage != null && portraitToUse != null)
+            {
+                portraitImage.sprite = portraitToUse;
+                portraitImage.preserveAspect = true;
+                portraitImage.color = Color.white;
+                if (boxToToggle != null) boxToToggle.SetActive(true);
+
+                // แก้ไข: ปรับ offsetMin เฉพาะกรณี Procedural UI เท่านั้น เพื่อไม่ให้เขียนทับค่า Left/Right ที่จัดไว้ใน Inspector
+                if (_bodyTextRect != null && _isProceduralUI)
+                {
+                    _bodyTextRect.offsetMin = new Vector2(195f, 30f);
+                }
+            }
+            else
+            {
+                if (boxToToggle != null) boxToToggle.SetActive(false);
+
+                if (_bodyTextRect != null && _isProceduralUI)
+                {
+                    _bodyTextRect.offsetMin = new Vector2(35f, 30f);
+                }
+            }
+        }
+
+        private void StartTypingText(string fullText)
+        {
+            _currentFullText = fullText ?? "";
+            if (_typewriterCoroutine != null)
+            {
+                StopCoroutine(_typewriterCoroutine);
+            }
+            _typewriterCoroutine = StartCoroutine(TypewriterEffect(_currentFullText));
+        }
+
+        private void FinishCurrentTyping()
+        {
+            if (_typewriterCoroutine != null)
+            {
+                StopCoroutine(_typewriterCoroutine);
+                _typewriterCoroutine = null;
+            }
+            if (dialogueBodyText != null)
+            {
+                dialogueBodyText.text = _currentFullText;
+            }
+            _isTyping = false;
         }
 
         private void PlayNextLine()
         {
-            if (_currentDialogueTree == null || dialogueBodyText == null) return;
+            if (dialogueBodyText == null) return;
 
-            if (_currentLineIndex < _currentDialogueTree.dialogueLines.Count)
+            if (_currentLineIndex < _activeLines.Count)
             {
-                DialogueNode node = _currentDialogueTree.dialogueLines[_currentLineIndex];
+                DialogueNode node = _activeLines[_currentLineIndex];
                 if (speakerNameText != null)
                 {
-                    speakerNameText.text = string.IsNullOrEmpty(node.speakerName) ? "NPC" : node.speakerName;
+                    string fallbackName = _activeHubNpc != null && !string.IsNullOrWhiteSpace(_activeHubNpc.NpcName)
+                        ? _activeHubNpc.NpcName
+                        : "NPC";
+                    speakerNameText.text = string.IsNullOrEmpty(node.speakerName) ? fallbackName : node.speakerName;
                 }
-                _currentFullText = node.dialogueText;
 
                 // Handle Speaker Portrait
                 Sprite portraitToUse = node.speakerPortrait != null ? node.speakerPortrait : _fallbackPortrait;
-                GameObject boxToToggle = portraitBox != null ? portraitBox : (portraitImage != null ? portraitImage.gameObject : null);
+                ApplyPortrait(portraitToUse);
 
-                if (portraitImage != null && portraitToUse != null)
-                {
-                    portraitImage.sprite = portraitToUse;
-                    if (boxToToggle != null) boxToToggle.SetActive(true);
-
-                    // แก้ไข: ปรับ offsetMin เฉพาะกรณี Procedural UI เท่านั้น เพื่อไม่ให้เขียนทับค่า Left/Right ที่จัดไว้ใน Inspector
-                    if (_bodyTextRect != null && _isProceduralUI)
-                    {
-                        _bodyTextRect.offsetMin = new Vector2(195f, 30f);
-                    }
-                }
-                else
-                {
-                    if (boxToToggle != null) boxToToggle.SetActive(false);
-
-                    if (_bodyTextRect != null && _isProceduralUI)
-                    {
-                        _bodyTextRect.offsetMin = new Vector2(35f, 30f);
-                    }
-                }
-
-                if (_typewriterCoroutine != null)
-                {
-                    StopCoroutine(_typewriterCoroutine);
-                }
-                _typewriterCoroutine = StartCoroutine(TypewriterEffect(_currentFullText));
+                StartTypingText(node.dialogueText);
             }
             else
             {
@@ -194,23 +483,14 @@ namespace TheLastEmpire.UI
         {
             if (_isTyping)
             {
-                // Skip typing, show full text immediately
-                if (_typewriterCoroutine != null)
-                {
-                    StopCoroutine(_typewriterCoroutine);
-                }
-                if (dialogueBodyText != null)
-                {
-                    dialogueBodyText.text = _currentFullText;
-                }
-                _isTyping = false;
+                FinishCurrentTyping();
             }
             else
             {
                 // Trigger events from the finished line
-                if (_currentDialogueTree != null && _currentLineIndex < _currentDialogueTree.dialogueLines.Count)
+                if (_currentLineIndex < _activeLines.Count)
                 {
-                    DialogueNode currentNode = _currentDialogueTree.dialogueLines[_currentLineIndex];
+                    DialogueNode currentNode = _activeLines[_currentLineIndex];
                     currentNode.onDialogueEnd?.Invoke();
                 }
 
@@ -222,10 +502,23 @@ namespace TheLastEmpire.UI
 
         public void EndDialogue()
         {
+            if (_typewriterCoroutine != null)
+            {
+                StopCoroutine(_typewriterCoroutine);
+                _typewriterCoroutine = null;
+            }
+            _isTyping = false;
+            _isHubChoiceMode = false;
+            _activeHubNpc = null;
+
             if (dialogueContainer != null)
                 dialogueContainer.SetActive(false);
-            
+
+            if (hintPanel != null)
+                hintPanel.SetActive(false);
+
             _currentDialogueTree = null;
+            _activeLines.Clear();
             _fallbackPortrait = null;
             _currentLineIndex = 0;
 
@@ -237,8 +530,12 @@ namespace TheLastEmpire.UI
             Cursor.visible = _savedCursorVisible;
             Cursor.lockState = _savedCursorLockState;
 
-            // Resume Game
-            Time.timeScale = 1f;
+            // Resume Game only if this dialogue actually paused Time.timeScale (Solo mode)
+            if (_didPauseTimeScale)
+            {
+                Time.timeScale = 1f;
+                _didPauseTimeScale = false;
+            }
         }
 
         public void ClosePopUp()
@@ -246,6 +543,19 @@ namespace TheLastEmpire.UI
             if (IsDialogueActive)
             {
                 EndDialogue();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_didPauseTimeScale)
+            {
+                Time.timeScale = 1f;
+                _didPauseTimeScale = false;
+            }
+            if (_instance == this)
+            {
+                _instance = null;
             }
         }
 

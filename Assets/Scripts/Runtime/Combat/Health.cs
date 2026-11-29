@@ -121,7 +121,9 @@ namespace TheLastEmpire
                         }
                     }
 
-                    TheLastEmpire.Network.NetworkEnemyBridge.Instance?.SendClientDamageToHost(enemyAi.NetworkEnemyId, damageAmount, isCrit, isExplosion);
+                    bool suppressKb = BaseEnemyAI.SuppressNextDamageKnockback;
+                    BaseEnemyAI.SuppressNextDamageKnockback = false;
+                    TheLastEmpire.Network.NetworkEnemyBridge.Instance?.SendClientDamageToHost(enemyAi.NetworkEnemyId, damageAmount, isCrit, isExplosion, suppressKb);
 
                     // แสดงตัวเลขดาเมจและเอฟเฟกต์เลือดทันทีบนเครื่อง Client (0ms Visual Feedback)
                     Vector3 clientDmgPos = hitPoint ?? (transform.position + Vector3.up * 1.3f);
@@ -184,7 +186,14 @@ namespace TheLastEmpire
             }
 
             CurrentHealth -= damageAmount;
-            onDamageTaken?.Invoke(damageAmount);
+            try
+            {
+                onDamageTaken?.Invoke(damageAmount);
+            }
+            finally
+            {
+                BaseEnemyAI.SuppressNextDamageKnockback = false;
+            }
 
             // 💥 แสดงตัวเลขดาเมจลอยขึ้นเหนือเป้าหมาย (Floating Damage Text)
             Vector3 dmgNumberPos = hitPoint ?? (transform.position + Vector3.up * 1.3f);
@@ -224,12 +233,20 @@ namespace TheLastEmpire
         /// รับดาเมจที่ส่งมาจากเครื่อง Client บนฝั่ง Host โดยไม่โดนบล็อกจาก I-frame 0.25s ของ Host
         /// (ป้องกันกระสุนลูกซองหลายเม็ด ปืนกลรัว หรือการช่วยกันยิงศัตรูตัวเดียวกันถูกตัดดาเมจทิ้ง)
         /// </summary>
-        public void TakeNetworkClientDamage(float damageAmount, Vector3? hitPoint, bool isCrit, bool isExplosion = false, ulong sourceClientId = ulong.MaxValue)
+        public void TakeNetworkClientDamage(float damageAmount, Vector3? hitPoint, bool isCrit, bool isExplosion = false, ulong sourceClientId = ulong.MaxValue, bool suppressKnockback = false)
         {
             if (IsDead || damageAmount <= 0f) return;
 
             CurrentHealth -= damageAmount;
-            onDamageTaken?.Invoke(damageAmount);
+            BaseEnemyAI.SuppressNextDamageKnockback = suppressKnockback;
+            try
+            {
+                onDamageTaken?.Invoke(damageAmount);
+            }
+            finally
+            {
+                BaseEnemyAI.SuppressNextDamageKnockback = false;
+            }
 
             Vector3 dmgNumberPos = hitPoint ?? (transform.position + Vector3.up * 1.3f);
             if (DamageNumberManager.Instance != null)

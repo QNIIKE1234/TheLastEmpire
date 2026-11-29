@@ -47,6 +47,279 @@ def export_npc_with_kit(scene, head_obj, body_obj, base_name):
             _copy_with_retry(src, dst)
 
 
+def create_flat_blunt_bob_strand(
+    name,
+    points_widths,
+    mat,
+    segments=16,
+    substeps=4,
+    v_start=0.06,
+    v_end=0.96,
+    radial_center=Vector((0.0, 0.036, 1.69)),
+):
+    """
+    PunkGirl-style crown-rooted ribbon hair lock, flattened into a sleek anime ribbon
+    with a crisp straight square-cut blunt bottom edge (no pointy cone tip, no bulging tubes!).
+    """
+    dense_pts = []
+    K = len(points_widths)
+    for i in range(K - 1):
+        p0, w0, t0, r0 = points_widths[max(0, i - 1)]
+        p1, w1, t1, r1 = points_widths[i]
+        p2, w2, t2, r2 = points_widths[i + 1]
+        p3, w3, t3, r3 = points_widths[min(K - 1, i + 2)]
+        steps = substeps if i < K - 2 else substeps + 1
+        for s in range(steps):
+            u = s / substeps
+            u2 = u * u
+            u3 = u2 * u
+            pt = 0.5 * (
+                (2.0 * p1)
+                + (-p0 + p2) * u
+                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * u2
+                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * u3
+            )
+            wu = w1 + (w2 - w1) * u
+            tv = t1 + (t2 - t1) * u
+            rr = r1 + (r2 - r1) * u
+            dense_pts.append((pt, wu, tv, rr))
+
+    # Append crisp micro-beveled blunt square-cut lip at the bottom end!
+    last_pt, last_w, last_t, last_r = dense_pts[-1]
+    end_tan = (last_pt - dense_pts[-2][0]).normalized()
+    dense_pts.append((last_pt + end_tan * 0.0055, last_w * 0.96, last_t * 0.45, last_r))
+
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    N = segments
+    vert_rings = []
+    ring_vs = []
+    total_rings = len(dense_pts)
+
+    for idx, (pt, wu, tv, roll_rad) in enumerate(dense_pts):
+        if idx < total_rings - 1:
+            tangent = (dense_pts[idx + 1][0] - pt).normalized()
+        else:
+            tangent = (pt - dense_pts[idx - 1][0]).normalized()
+        radial = pt - radial_center
+        radial = radial - tangent * radial.dot(tangent)
+        if radial.length < 1e-5:
+            radial = Vector((0.0, -1.0, 0.0))
+        else:
+            radial.normalize()
+        side_vec = tangent.cross(radial).normalized()
+        ca, sa = math.cos(roll_rad), math.sin(roll_rad)
+        u_dir = side_vec * ca + radial * sa
+        v_dir = -side_vec * sa + radial * ca
+
+        ring = []
+        for i in range(N):
+            ang = (2.0 * math.pi * i) / N
+            cu = math.cos(ang)
+            sv = math.sin(ang)
+            # Sleek flattened superellipse cross-section (flat smooth outer face, crisp subtle rounded edges!)
+            p_se = 3.0
+            r_se = (abs(cu) ** p_se + abs(sv) ** p_se) ** (-1.0 / p_se)
+            u_loc = cu * r_se * wu
+            v_loc = sv * r_se * tv + (1.0 - cu * cu) * 0.12 * tv
+            ring.append(bm.verts.new(pt + u_dir * u_loc + v_dir * v_loc))
+        vert_rings.append(ring)
+        frac = idx / max(1, total_rings - 1)
+        ring_vs.append(v_start + (v_end - v_start) * frac)
+
+    for r_idx in range(len(vert_rings) - 1):
+        r0 = vert_rings[r_idx]
+        r1 = vert_rings[r_idx + 1]
+        v0 = ring_vs[r_idx]
+        v1 = ring_vs[r_idx + 1]
+        for i in range(N):
+            ni = (i + 1) % N
+            u0 = 0.08 + 0.84 * (0.5 + 0.5 * math.cos(2.0 * math.pi * i / N))
+            u1 = 0.08 + 0.84 * (0.5 + 0.5 * math.cos(2.0 * math.pi * ni / N))
+            f = bm.faces.new((r0[i], r0[ni], r1[ni], r1[i]))
+            for lp, uv in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+                lp[uv_layer].uv = uv
+
+    # Root cap (buried smoothly at top crown)
+    r_start = vert_rings[0]
+    c_start = bm.verts.new(sum((v.co for v in r_start), Vector((0, 0, 0))) / N)
+    for i in range(N):
+        f = bm.faces.new((r_start[(i + 1) % N], r_start[i], c_start))
+        for lp in f.loops:
+            lp[uv_layer].uv = (0.5, v_start)
+
+    # Crisp flat rectangular blunt end cap (horizontal quads across width — NO pointy cone tip!)
+    r_end = vert_rings[-1]
+    half_n = N // 2
+    f_r = bm.faces.new((r_end[0], r_end[1], r_end[N - 1]))
+    for lp in f_r.loops:
+        lp[uv_layer].uv = (0.5, v_end)
+    for k in range(1, half_n - 1):
+        f_q = bm.faces.new((r_end[k], r_end[k + 1], r_end[N - 1 - k], r_end[N - k]))
+        for lp in f_q.loops:
+            lp[uv_layer].uv = (0.5, v_end)
+    f_l = bm.faces.new((r_end[half_n - 1], r_end[half_n], r_end[half_n + 1]))
+    for lp in f_l.loops:
+        lp[uv_layer].uv = (0.5, v_end)
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    m = bpy.data.meshes.new(name)
+    bm.to_mesh(m)
+    bm.free()
+    o = bpy.data.objects.new(name, m)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(mat)
+    for poly in o.data.polygons:
+        poly.use_smooth = True
+    return o
+
+
+def create_sculpted_anime_bob(
+    prefix,
+    hz,
+    mat_hair,
+    bottom_z,
+    bang_bottom_z,
+    c_curl_in=0.042,
+    flare_mid=0.040,
+    flute_amp=0.0075,
+    hem_var=0.012,
+    cheek_lock_z=None,
+):
+    """
+    PunkGirl-style crown-rooted overlapping hair ribbons, flattened into sleek flat panels
+    with crisp straight square-cut blunt ends across bangs, temples, sides, and back!
+    Zero bald temple gaps, zero floating forehead worms!
+    """
+    parts = []
+    y_c = 0.036
+    rad_c = Vector((0.0, y_c, hz))
+
+    # 1. Inner dark crown dome shell tucked safely beneath the flat overlapping ribbons
+    parts.append(
+        kit.create_hair_crown_shell(
+            hz, mat_hair,
+            rx_base=0.402, ry_base=0.406, rz_base=0.392,
+            cutout_z=0.42, y_shift=0.044, z_shift=0.024,
+        )
+    )
+
+    # 2. Five Wide Overlapping Flat Blunt Bangs (rooted seamlessly at top crown -> crisp straight cut across brow!)
+    bang_specs = [
+        # (bx0, bx1, bx2, bx3, y2, y3, w_mid, w_end, z_off)
+        ( 0.000,  0.000,  0.000,  0.000, -0.372, -0.378, 0.072, 0.066,  0.000),
+        (-0.022, -0.095, -0.115, -0.118, -0.358, -0.366, 0.070, 0.064,  0.000),
+        ( 0.022,  0.095,  0.115,  0.118, -0.358, -0.366, 0.070, 0.064,  0.000),
+        (-0.050, -0.185, -0.228, -0.232, -0.315, -0.326, 0.072, 0.066, -0.004),
+        ( 0.050,  0.185,  0.228,  0.232, -0.315, -0.326, 0.072, 0.066, -0.004),
+    ]
+    for idx, (bx0, bx1, bx2, bx3, y2, y3, wm, we, z_off) in enumerate(bang_specs):
+        bz = bang_bottom_z + z_off
+        strand = [
+            (Vector((bx0,  0.00,  hz + 0.418)), 0.028, 0.009, 0.0),
+            (Vector((bx1, -0.22,  hz + 0.348)), wm * 0.96, 0.015, 0.0),
+            (Vector((bx2,  y2,    hz + 0.212)), wm,        0.015, 0.0),
+            (Vector((bx3,  y3,    bz + 0.045)), wm * 0.96, 0.013, 0.0),
+            (Vector((bx3,  y3 + 0.006, bz)),    we,        0.009, 0.0),
+        ]
+        parts.append(
+            create_flat_blunt_bob_strand(
+                f"{prefix}_FlatBang_{idx}", strand, mat_hair,
+                v_start=0.06, v_end=0.92, radial_center=rad_c,
+            )
+        )
+
+    # 3. Seamless Overlapping Flat Temple / Hime-Cut & Side Curtains (ZERO temple gap, crisp square-cut bob hem!)
+    curl_x = c_curl_in * 0.55
+    for side in (-1.0, 1.0):
+        # 3A. Temple Hime-Cut Lock (overlaps outer bangs AND cheek curtain completely -> zero gap!)
+        temple_z = bottom_z + 0.025
+        temple_lock = [
+            (Vector((side * 0.080,  0.010, hz + 0.410)), 0.032, 0.010, 0.0),
+            (Vector((side * 0.260, -0.155, hz + 0.295)), 0.080, 0.016, 0.0),
+            (Vector((side * 0.348, -0.235, hz + 0.110)), 0.084, 0.016, 0.0),
+            (Vector((side * 0.365, -0.225, hz - 0.125)), 0.082, 0.014, 0.0),
+            (Vector((side * (0.352 - curl_x * 0.6), -0.212, temple_z)), 0.076, 0.010, 0.0),
+        ]
+        parts.append(
+            create_flat_blunt_bob_strand(
+                f"{prefix}_TempleHime_{int(side)}", temple_lock, mat_hair,
+                v_start=0.06, v_end=0.96, radial_center=rad_c,
+            )
+        )
+
+        # 3B. Front-Cheek Side Curtain
+        cheek_curtain = [
+            (Vector((side * 0.105,  0.020, hz + 0.408)), 0.036, 0.010, 0.0),
+            (Vector((side * 0.325, -0.075, hz + 0.275)), 0.096, 0.017, 0.0),
+            (Vector((side * 0.412, -0.115, hz + 0.065)), 0.102, 0.017, 0.0),
+            (Vector((side * 0.422, -0.115, hz - 0.155)), 0.100, 0.015, 0.0),
+            (Vector((side * (0.412 - curl_x), -0.108, bottom_z)), 0.094, 0.010, 0.0),
+        ]
+        parts.append(
+            create_flat_blunt_bob_strand(
+                f"{prefix}_SideFront_{int(side)}", cheek_curtain, mat_hair,
+                v_start=0.06, v_end=0.96, radial_center=rad_c,
+            )
+        )
+
+        # 3C. Mid-Ear Side Curtain
+        mid_curtain = [
+            (Vector((side * 0.115,  0.035, hz + 0.408)), 0.038, 0.011, 0.0),
+            (Vector((side * 0.345,  0.040, hz + 0.270)), 0.106, 0.017, 0.0),
+            (Vector((side * 0.424,  0.045, hz + 0.055)), 0.112, 0.018, 0.0),
+            (Vector((side * 0.428,  0.045, hz - 0.160)), 0.108, 0.015, 0.0),
+            (Vector((side * (0.415 - curl_x), 0.042, bottom_z)), 0.102, 0.010, 0.0),
+        ]
+        parts.append(
+            create_flat_blunt_bob_strand(
+                f"{prefix}_SideMid_{int(side)}", mid_curtain, mat_hair,
+                v_start=0.06, v_end=0.96, radial_center=rad_c,
+            )
+        )
+
+        # 3D. Side-Back Curtain
+        sideback_curtain = [
+            (Vector((side * 0.105,  0.055, hz + 0.408)), 0.038, 0.011, 0.0),
+            (Vector((side * 0.320,  0.175, hz + 0.270)), 0.108, 0.017, 0.0),
+            (Vector((side * 0.390,  0.220, hz + 0.055)), 0.114, 0.018, 0.0),
+            (Vector((side * 0.392,  0.222, hz - 0.160)), 0.110, 0.015, 0.0),
+            (Vector((side * (0.376 - curl_x * 0.8), 0.212 - curl_x * 0.4, bottom_z)), 0.104, 0.010, 0.0),
+        ]
+        parts.append(
+            create_flat_blunt_bob_strand(
+                f"{prefix}_SideBack_{int(side)}", sideback_curtain, mat_hair,
+                v_start=0.06, v_end=0.96, radial_center=rad_c,
+            )
+        )
+
+    # 4. Five Overlapping Wide Flat Back Bob Curtains (PunkGirl crown-fan -> crisp straight square-cut bob hem!)
+    back_specs = [
+        # (x_end, y_mid, w_mid)
+        ( 0.00, 0.448, 0.120),
+        (-0.14, 0.428, 0.116),
+        ( 0.14, 0.428, 0.116),
+        (-0.27, 0.365, 0.114),
+        ( 0.27, 0.365, 0.114),
+    ]
+    for idx, (xe, ym, wm) in enumerate(back_specs):
+        back_strand = [
+            (Vector((xe * 0.14,  0.045,        hz + 0.415)), 0.036,     0.011, 0.0),
+            (Vector((xe * 0.72,  ym * 0.64,    hz + 0.305)), wm * 0.96, 0.017, 0.0),
+            (Vector((xe * 0.98,  ym,           hz + 0.080)), wm,        0.018, 0.0),
+            (Vector((xe * 1.00,  ym + 0.008,   hz - 0.155)), wm * 0.98, 0.015, 0.0),
+            (Vector((xe * 0.97,  ym - curl_x,  bottom_z)),   wm * 0.94, 0.010, 0.0),
+        ]
+        parts.append(
+            create_flat_blunt_bob_strand(
+                f"{prefix}_BackBob_{idx}", back_strand, mat_hair,
+                v_start=0.06, v_end=0.96, radial_center=rad_c,
+            )
+        )
+
+    return parts
+
+
 # ==============================================================================
 #  1. NPC_Elena_Medic — Yellow "69" Street-Tech Headphones Girl (Reference 1)
 # ==============================================================================
@@ -167,16 +440,16 @@ def build_elena_yellow69():
     img_face = generate_elena_face_texture()
     img_hair = kit.generate_hair_gradient_texture(
         os.path.join(kit.TEX_DIR, "NPC_Elena_Hair.png"), "NPC_Elena_Hair.png",
-        root_rgb=(0.04, 0.04, 0.06),
-        mid_rgb=(0.09, 0.09, 0.12),
-        tip_rgb=(0.05, 0.05, 0.07),
-        hi_rgb=(0.82, 0.84, 0.90),
-        band_v=0.42, band_strength=0.55
+        root_rgb=(0.032, 0.034, 0.052),
+        mid_rgb=(0.072, 0.076, 0.106),
+        tip_rgb=(0.038, 0.040, 0.060),
+        hi_rgb=(0.68, 0.72, 0.86),
+        band_v=0.40, band_strength=0.48
     )
 
     m_face    = kit.make_mat("Elena_Face_Tex", (1.0, 1.0, 1.0, 1.0), roughness=0.90, specular=0.03, image=img_face)
     m_skin    = kit.make_mat("Elena_Skin",     (0.985, 0.945, 0.930, 1.0), roughness=0.90, specular=0.03)
-    m_hair    = kit.make_mat("Elena_Hair",     (1.0, 1.0, 1.0, 1.0), roughness=0.78, specular=0.08, image=img_hair)
+    m_hair    = kit.make_mat("Elena_Hair",     (1.0, 1.0, 1.0, 1.0), roughness=0.58, specular=0.16, image=img_hair)
     m_yellow  = kit.make_mat("Elena_Yellow",   (0.99, 0.79, 0.06, 1.0), roughness=0.84, specular=0.05)
     m_gold    = kit.make_mat("Elena_Gold",     (0.96, 0.68, 0.04, 1.0), roughness=0.52, metallic=0.25, specular=0.18)
     m_black   = kit.make_mat("Elena_Black",    (0.08, 0.08, 0.10, 1.0), roughness=0.88, specular=0.05)
@@ -192,55 +465,41 @@ def build_elena_yellow69():
     head_parts = []
     HZ = 1.69
     head_parts.append(kit.create_anime_head_shell(HZ, m_face, m_skin, style="cute_round"))
-    head_parts.append(kit.create_hair_crown_shell(HZ, m_hair, rx_base=0.415, ry_base=0.395, rz_base=0.395, cutout_z=0.44))
 
-    # Straight Blunt Bob Bangs across forehead (curved cleanly from crown)
-    for idx, bx in enumerate((-0.23, -0.14, -0.05, 0.04, 0.13, 0.22)):
-        strand = [
-            (Vector((bx * 0.62, -0.12, HZ + 0.39)), 0.052, 0.022, bx * -0.35),
-            (Vector((bx * 0.92, -0.34, HZ + 0.26)), 0.066, 0.024, bx * -0.35),
-            (Vector((bx * 1.00, -0.39, HZ + 0.11)), 0.060, 0.020, bx * -0.35),
-            (Vector((bx * 1.00, -0.38, HZ + 0.05)), 0.046, 0.012, bx * -0.35),
-        ]
-        head_parts.append(kit.create_ribbon_hair_strand(f"BobBang_{idx}", strand, m_hair, v_start=0.10, v_end=0.92))
+    # High-Quality Continuous Sculpted Anime Chin-Length C-Curl Bob (zero temple gap, silky halo!)
+    head_parts.extend(
+        create_sculpted_anime_bob(
+            "Elena", HZ, m_hair,
+            bottom_z=HZ - 0.365,
+            bang_bottom_z=HZ + 0.076,
+            c_curl_in=0.088,
+            flare_mid=0.045,
+            flute_amp=0.0075,
+            hem_var=0.015,
+            cheek_lock_z=HZ - 0.295,
+        )
+    )
 
-    # Smooth Rounded-Dome Chin-Length Bob Side Curtains & Back Wall (no square top corners!)
-    for side in (-1.0, 1.0):
-        for j, y_off in enumerate((-0.18, -0.04, 0.11, 0.25)):
-            x_rad = 0.402 - abs(y_off) * 0.18
-            twist = side * (-0.98 + j * 0.24)
-            curtain = [
-                (Vector((side * (x_rad * 0.45), y_off * 0.55, HZ + 0.37)), 0.054, 0.022, twist),
-                (Vector((side * (x_rad + 0.00), y_off * 0.95, HZ + 0.20)), 0.092, 0.032, twist),
-                (Vector((side * (x_rad + 0.02), y_off,        HZ - 0.08)), 0.098, 0.032, twist),
-                (Vector((side * (x_rad + 0.03), y_off,        HZ - 0.35)), 0.086, 0.020, twist),
-            ]
-            head_parts.append(kit.create_ribbon_hair_strand(f"BobSide_{side}_{j}", curtain, m_hair, v_start=0.10, v_end=0.92))
-
-    for idx, x_off in enumerate((-0.26, -0.13, 0.0, 0.13, 0.26)):
-        back_s = [
-            (Vector((x_off * 0.48, 0.16, HZ + 0.36)), 0.058, 0.024, x_off * 1.1),
-            (Vector((x_off * 0.88, 0.37, HZ + 0.16)), 0.096, 0.034, x_off * 1.1),
-            (Vector((x_off * 0.98, 0.40, HZ - 0.12)), 0.100, 0.034, x_off * 1.1),
-            (Vector((x_off * 1.00, 0.39, HZ - 0.36)), 0.086, 0.020, x_off * 1.1),
-        ]
-        head_parts.append(kit.create_ribbon_hair_strand(f"BobBack_{idx}", back_s, m_hair, v_start=0.10, v_end=0.92))
-
-    # Iconic Bright Yellow Over-Ear Headphones (prominently visible on sides of bob!)
+    # Iconic Bright Yellow Over-Ear Headphones (superelliptical headband arch cleanly clears bob hair!)
     hb_rings = []
-    for k in range(17):
-        ang = math.radians(-88.0 + k * (176.0 / 16.0))
-        cx = math.sin(ang) * 0.478
-        cz = HZ + 0.02 + math.cos(ang) * 0.452
-        n_dir = Vector((math.sin(ang), 0.0, math.cos(ang))).normalized()
-        hb_rings.append((Vector((cx, -0.02, cz)), Vector((0.0, 0.056, 0.0)), n_dir * 0.028))
-    head_parts.append(kit.create_loft_object("Headphone_Band", hb_rings, m_gold, segments=16))
+    hp_y = 0.018
+    for k in range(21):
+        ang = math.radians(-88.0 + k * (176.0 / 20.0))
+        sa = math.sin(ang)
+        ca = math.cos(ang)
+        # Gentle superellipse expansion at 45-degree shoulders so ZERO black hair clips through headband!
+        se_boost = 1.0 + 0.095 * ((abs(sa) * abs(ca) * 2.0) ** 1.35)
+        cx = sa * 0.500 * se_boost
+        cz = HZ + 0.008 + ca * 0.456 * se_boost
+        n_dir = Vector((sa, 0.0, ca)).normalized()
+        hb_rings.append((Vector((cx, hp_y, cz)), Vector((0.0, 0.064, 0.0)), n_dir * 0.030))
+    head_parts.append(kit.create_loft_object("Headphone_Band", hb_rings, m_gold, segments=18))
 
     for side in (-1.0, 1.0):
-        # Cushion pad + bright yellow outer cup + black inner logo badge
-        head_parts.append(kit.create_ellipsoid(f"HP_Pad_{side}", (side * 0.448, -0.02, HZ - 0.02), (0.052, 0.122, 0.142), m_black))
-        head_parts.append(kit.create_ellipsoid(f"HP_Cup_{side}", (side * 0.498, -0.02, HZ - 0.02), (0.064, 0.114, 0.132), m_yellow))
-        head_parts.append(kit.create_ellipsoid(f"HP_Logo_{side}", (side * 0.550, -0.02, HZ - 0.02), (0.018, 0.050, 0.056), m_black))
+        # Cushion pad + bright yellow outer cup + black inner logo badge seated snugly outside bob
+        head_parts.append(kit.create_ellipsoid(f"HP_Pad_{side}", (side * 0.468, hp_y, HZ - 0.02), (0.052, 0.124, 0.144), m_black))
+        head_parts.append(kit.create_ellipsoid(f"HP_Cup_{side}", (side * 0.518, hp_y, HZ - 0.02), (0.066, 0.116, 0.134), m_yellow))
+        head_parts.append(kit.create_ellipsoid(f"HP_Logo_{side}", (side * 0.574, hp_y, HZ - 0.02), (0.018, 0.052, 0.058), m_black))
 
     head_obj = kit.join_objects_into(head_parts[0], head_parts[1:], "NPC_Elena_Head")
 
@@ -251,24 +510,51 @@ def build_elena_yellow69():
         (Vector((0.0, 0.030, 1.46)), Vector((0.092, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
     ], m_skin)
 
-    # Pale exposed midriff waist
+    # Pale exposed midriff waist (gently tapered feminine waist)
     body_parts.append(kit.create_loft_object("Midriff_Waist", [
-        (Vector((0.0, 0.002, 0.80)), Vector((0.195, 0.0, 0.0)), Vector((0.0, 0.152, 0.0))),
-        (Vector((0.0, 0.000, 0.94)), Vector((0.186, 0.0, 0.0)), Vector((0.0, 0.146, 0.0))),
+        (Vector((0.0, 0.002, 0.80)), Vector((0.188, 0.0, 0.0)), Vector((0.0, 0.148, 0.0))),
+        (Vector((0.0, 0.000, 0.94)), Vector((0.174, 0.0, 0.0)), Vector((0.0, 0.138, 0.0))),
     ], m_skin))
 
-    # Cropped Bright Yellow Puffer Street Jacket
+    # Cropped Bright Yellow Puffer Street Jacket (soft clothed feminine bust silhouette!)
     jacket_rings = [
-        (Vector((0.0, 0.000, 0.91)), Vector((0.238, 0.0, 0.0)), Vector((0.0, 0.184, 0.0))),
-        (Vector((0.0, -0.006, 1.06)), Vector((0.258, 0.0, 0.0)), Vector((0.0, 0.205, 0.0))),
-        (Vector((0.0, -0.004, 1.21)), Vector((0.262, 0.0, 0.0)), Vector((0.0, 0.202, 0.0))),
-        (Vector((0.0, 0.000, 1.30)), Vector((0.210, 0.0, 0.0)), Vector((0.0, 0.165, 0.0))),
+        (Vector((0.0, 0.000, 0.91)), Vector((0.232, 0.0, 0.0)), Vector((0.0, 0.178, 0.0))),
+        (Vector((0.0, -0.006, 1.06)), Vector((0.254, 0.0, 0.0)), Vector((0.0, 0.200, 0.0))),
+        (Vector((0.0, -0.004, 1.21)), Vector((0.258, 0.0, 0.0)), Vector((0.0, 0.198, 0.0))),
+        (Vector((0.0, 0.000, 1.30)), Vector((0.208, 0.0, 0.0)), Vector((0.0, 0.162, 0.0))),
     ]
-    body_parts.append(kit.create_loft_object("Yellow_Jacket", jacket_rings, m_yellow))
-    # Center black zipper seam + "69" chest accent block
-    body_parts.append(kit.create_rounded_box("Jacket_Zip", (0.0, -0.206, 1.11), (0.018, 0.016, 0.34), m_black, bevel_width=0.004))
-    body_parts.append(kit.create_rounded_box("Chest_69_Badge", (-0.105, -0.204, 1.17), (0.088, 0.016, 0.056), m_black, bevel_width=0.005))
-    body_parts.append(kit.create_rounded_box("Chest_69_Dot", (-0.105, -0.212, 1.17), (0.052, 0.010, 0.022), m_yellow, bevel_width=0.003))
+    body_parts.append(kit.create_feminine_torso_loft(
+        "Yellow_Jacket", jacket_rings, m_yellow,
+        bust_z=1.105, bust_proj=0.058, bust_spread=0.090, bust_h=0.090, bust_w=0.114, cleft_depth=0.14,
+    ))
+    # Contoured Center Black Zipper Seam sampling exact rounded bust curve cleanly (unbroken from collar to hem!)
+    def _elena_jkt_front_y(z_val):
+        # Piecewise linear interpolation of jacket_rings front edge (y_center - ry)
+        pts = [(0.91, -0.178), (1.06, -0.206), (1.21, -0.202), (1.30, -0.162)]
+        if z_val <= pts[0][0]:
+            y0 = pts[0][1]
+        elif z_val >= pts[-1][0]:
+            y0 = pts[-1][1]
+        else:
+            y0 = pts[0][1]
+            for j in range(len(pts) - 1):
+                if pts[j][0] <= z_val <= pts[j + 1][0]:
+                    t_j = (z_val - pts[j][0]) / (pts[j + 1][0] - pts[j][0])
+                    y0 = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t_j
+                    break
+        _, dy_z, _ = kit.feminine_bust_offset(
+            0.0, z_val, -1.0,
+            bust_z=1.105, bust_proj=0.058, bust_spread=0.090, bust_h=0.090, bust_w=0.114, cleft_depth=0.14,
+        )
+        return y0 + dy_z - 0.005
+
+    zip_rings = []
+    for k in range(13):
+        z_k = 0.925 + (1.280 - 0.925) * (k / 12.0)
+        zip_rings.append((Vector((0.0, _elena_jkt_front_y(z_k), z_k)), Vector((0.010, 0.0, 0.0)), Vector((0.0, 0.009, 0.0))))
+    body_parts.append(kit.create_loft_object("Jacket_Zip", zip_rings, m_black, segments=12))
+    body_parts.append(kit.create_rounded_box("Chest_69_Badge", (-0.106, -0.252, 1.158), (0.086, 0.016, 0.054), m_black, rot_euler=(0.24, 0.0, -0.14), bevel_width=0.005))
+    body_parts.append(kit.create_rounded_box("Chest_69_Dot", (-0.107, -0.260, 1.160), (0.050, 0.010, 0.020), m_yellow, rot_euler=(0.24, 0.0, -0.14), bevel_width=0.003))
 
     # Fluffy White Fur Collar
     for k in range(10):
@@ -488,16 +774,16 @@ def build_maya_pandora():
     img_face = generate_maya_pandora_face_texture()
     img_hair = kit.generate_hair_gradient_texture(
         os.path.join(kit.TEX_DIR, "NPC_Maya_Hair.png"), "NPC_Maya_Hair.png",
-        root_rgb=(0.03, 0.03, 0.04),
-        mid_rgb=(0.07, 0.07, 0.09),
-        tip_rgb=(0.03, 0.03, 0.04),
-        hi_rgb=(0.45, 0.48, 0.55),
-        band_v=0.45, band_strength=0.42
+        root_rgb=(0.026, 0.024, 0.038),
+        mid_rgb=(0.060, 0.058, 0.084),
+        tip_rgb=(0.028, 0.026, 0.042),
+        hi_rgb=(0.58, 0.58, 0.74),
+        band_v=0.41, band_strength=0.45
     )
 
     m_face   = kit.make_mat("Maya_Face_Tex", (1.0, 1.0, 1.0, 1.0), roughness=0.90, specular=0.03, image=img_face)
     m_skin   = kit.make_mat("Maya_Skin",     (0.992, 0.942, 0.935, 1.0), roughness=0.90, specular=0.03)
-    m_hair   = kit.make_mat("Maya_Hair",     (1.0, 1.0, 1.0, 1.0), roughness=0.72, specular=0.10, image=img_hair)
+    m_hair   = kit.make_mat("Maya_Hair",     (1.0, 1.0, 1.0, 1.0), roughness=0.54, specular=0.18, image=img_hair)
     m_dress  = kit.make_mat("Maya_Dress",    (0.055, 0.055, 0.068, 1.0), roughness=0.84, specular=0.06)
     m_lace   = kit.make_mat("Maya_Lace",     (0.095, 0.090, 0.110, 1.0), roughness=0.90, specular=0.04)
     m_silver = kit.make_mat("Maya_Silver",   (0.84, 0.86, 0.90, 1.0), roughness=0.28, metallic=0.78, specular=0.30)
@@ -508,39 +794,20 @@ def build_maya_pandora():
     head_parts = []
     HZ = 1.69
     head_parts.append(kit.create_anime_head_shell(HZ, m_face, m_skin, style="cute_round"))
-    head_parts.append(kit.create_hair_crown_shell(HZ, m_hair, rx_base=0.418, ry_base=0.398, rz_base=0.398, cutout_z=0.44))
 
-    # Sleek Straight Blunt Bangs (signature P4NDORA bob, curved smoothly from dome)
-    for idx, bx in enumerate((-0.23, -0.14, -0.05, 0.04, 0.13, 0.22)):
-        strand = [
-            (Vector((bx * 0.62, -0.12, HZ + 0.39)), 0.054, 0.022, bx * -0.35),
-            (Vector((bx * 0.92, -0.34, HZ + 0.26)), 0.068, 0.024, bx * -0.35),
-            (Vector((bx * 1.00, -0.39, HZ + 0.12)), 0.062, 0.020, bx * -0.35),
-            (Vector((bx * 1.00, -0.38, HZ + 0.06)), 0.050, 0.012, bx * -0.35),
-        ]
-        head_parts.append(kit.create_ribbon_hair_strand(f"PandoraBang_{idx}", strand, m_hair, v_start=0.08, v_end=0.92))
-
-    # Sleek Smooth Rounded-Crown Shoulder-Length Straight Bob Curtains (zero square ears!)
-    for side in (-1.0, 1.0):
-        for j, y_off in enumerate((-0.19, -0.05, 0.10, 0.24)):
-            x_rad = 0.402 - abs(y_off) * 0.18
-            twist = side * (-0.98 + j * 0.24)
-            curtain = [
-                (Vector((side * (x_rad * 0.45), y_off * 0.55, HZ + 0.37)), 0.056, 0.022, twist),
-                (Vector((side * (x_rad + 0.01), y_off * 0.95, HZ + 0.20)), 0.096, 0.032, twist),
-                (Vector((side * (x_rad + 0.03), y_off,        HZ - 0.10)), 0.102, 0.032, twist),
-                (Vector((side * (x_rad - 0.02), y_off,        HZ - 0.40)), 0.088, 0.020, twist),
-            ]
-            head_parts.append(kit.create_ribbon_hair_strand(f"PandoraSide_{side}_{j}", curtain, m_hair, v_start=0.08, v_end=0.94))
-
-    for idx, x_off in enumerate((-0.26, -0.13, 0.0, 0.13, 0.26)):
-        back_s = [
-            (Vector((x_off * 0.48, 0.16, HZ + 0.36)), 0.058, 0.024, x_off * 1.1),
-            (Vector((x_off * 0.88, 0.38, HZ + 0.16)), 0.098, 0.034, x_off * 1.1),
-            (Vector((x_off * 0.98, 0.40, HZ - 0.14)), 0.102, 0.034, x_off * 1.1),
-            (Vector((x_off * 0.94, 0.37, HZ - 0.40)), 0.086, 0.020, x_off * 1.1),
-        ]
-        head_parts.append(kit.create_ribbon_hair_strand(f"PandoraBack_{idx}", back_s, m_hair, v_start=0.08, v_end=0.94))
+    # High-Quality Continuous Sculpted Gothic Hime-Cut Shoulder-Bob (zero temple gap, silky obsidian sheen!)
+    head_parts.extend(
+        create_sculpted_anime_bob(
+            "Maya", HZ, m_hair,
+            bottom_z=HZ - 0.435,
+            bang_bottom_z=HZ + 0.086,
+            c_curl_in=0.052,
+            flare_mid=0.038,
+            flute_amp=0.0068,
+            hem_var=0.008,
+            cheek_lock_z=HZ - 0.355,
+        )
+    )
 
     head_obj = kit.join_objects_into(head_parts[0], head_parts[1:], "NPC_Maya_Head")
 
@@ -564,25 +831,32 @@ def build_maya_pandora():
         (Vector((0.0, 0.000, 1.28)), Vector((0.195, 0.0, 0.0)), Vector((0.0, 0.150, 0.0))),
     ], m_skin))
 
-    # Chic Gothic Black Sleeveless Mini Dress (fitted bodice + flared pleated mini skirt!)
+    # Chic Gothic Black Sleeveless Mini Dress (fitted sculpted bust bodice + flared mini skirt!)
     dress_rings = [
         (Vector((0.0, 0.002, 0.48)), Vector((0.315, 0.0, 0.0)), Vector((0.0, 0.265, 0.0))),
-        (Vector((0.0, 0.002, 0.62)), Vector((0.270, 0.0, 0.0)), Vector((0.0, 0.222, 0.0))),
-        (Vector((0.0, 0.000, 0.78)), Vector((0.208, 0.0, 0.0)), Vector((0.0, 0.166, 0.0))),
-        (Vector((0.0, -0.006, 0.96)), Vector((0.215, 0.0, 0.0)), Vector((0.0, 0.174, 0.0))),
-        (Vector((0.0, -0.010, 1.12)), Vector((0.228, 0.0, 0.0)), Vector((0.0, 0.184, 0.0))),
-        (Vector((0.0, -0.006, 1.18)), Vector((0.215, 0.0, 0.0)), Vector((0.0, 0.172, 0.0))),
+        (Vector((0.0, 0.002, 0.62)), Vector((0.268, 0.0, 0.0)), Vector((0.0, 0.220, 0.0))),
+        (Vector((0.0, 0.000, 0.78)), Vector((0.198, 0.0, 0.0)), Vector((0.0, 0.158, 0.0))),
+        (Vector((0.0, -0.004, 0.94)), Vector((0.196, 0.0, 0.0)), Vector((0.0, 0.158, 0.0))),
+        (Vector((0.0, -0.010, 1.09)), Vector((0.222, 0.0, 0.0)), Vector((0.0, 0.180, 0.0))),
+        (Vector((0.0, -0.006, 1.18)), Vector((0.212, 0.0, 0.0)), Vector((0.0, 0.170, 0.0))),
     ]
-    body_parts.append(kit.create_loft_object("Gothic_Dress", dress_rings, m_dress))
+    body_parts.append(kit.create_feminine_torso_loft(
+        "Gothic_Dress", dress_rings, m_dress,
+        bust_z=1.080, bust_proj=0.060, bust_spread=0.086, bust_h=0.084, bust_w=0.108, cleft_depth=0.30,
+    ))
 
-    # Ruffled Lace Neckline Trim + Delicate Spaghetti Shoulder Straps
+    # Ruffled Lace Neckline Trim hugging bust contour + Delicate Spaghetti Shoulder Straps
     for k in range(12):
         ang = math.radians(-150.0 + k * (300.0 / 11.0))
         rx = math.sin(ang) * 0.212
         ry = -math.cos(ang) * 0.172
-        body_parts.append(kit.create_ellipsoid(f"DressRuffle_{k}", (rx, ry, 1.18), (0.036, 0.030, 0.028), m_lace))
+        dx_r, dy_r, dz_r = kit.feminine_bust_offset(
+            rx, 1.175, -math.cos(ang),
+            bust_z=1.080, bust_proj=0.060, bust_spread=0.086, bust_h=0.084, bust_w=0.108, cleft_depth=0.30,
+        )
+        body_parts.append(kit.create_ellipsoid(f"DressRuffle_{k}", (rx + dx_r, ry + dy_r, 1.178 + dz_r), (0.036, 0.030, 0.028), m_lace))
     for side in (-1.0, 1.0):
-        body_parts.append(kit.create_rounded_box(f"DressStrapF_{side}", (side * 0.150, -0.140, 1.24), (0.022, 0.022, 0.16), m_dress, rot_euler=(-0.18, 0.0, side * 0.12), bevel_width=0.005))
+        body_parts.append(kit.create_rounded_box(f"DressStrapF_{side}", (side * 0.148, -0.156, 1.24), (0.022, 0.022, 0.16), m_dress, rot_euler=(-0.30, 0.0, side * 0.12), bevel_width=0.005))
         body_parts.append(kit.create_rounded_box(f"DressStrapB_{side}", (side * 0.145,  0.135, 1.24), (0.022, 0.022, 0.16), m_dress, rot_euler=( 0.18, 0.0, side * 0.12), bevel_width=0.005))
 
     # Bare Pale Arms (dense multi-ring loft for buttery-smooth elbow bend!) + Black Charm Bracelet on Right Wrist (-X)
@@ -849,22 +1123,25 @@ def build_roy_cyan69():
     body_parts.append(kit.create_rounded_box("Collar_69_Plate", (0.0, -0.134, 1.315), (0.088, 0.022, 0.050), m_yellow, bevel_width=0.005))
     body_parts.append(kit.create_rounded_box("Collar_69_Cut", (0.0, -0.142, 1.315), (0.046, 0.012, 0.022), m_black, bevel_width=0.003))
 
-    # Exposed athletic midriff waist
+    # Exposed athletic midriff waist (slimmer feminine hourglass waist)
     body_parts.append(kit.create_loft_object("Waist_Skin", [
-        (Vector((0.0, 0.002, 0.78)), Vector((0.194, 0.0, 0.0)), Vector((0.0, 0.154, 0.0))),
-        (Vector((0.0, 0.000, 0.96)), Vector((0.188, 0.0, 0.0)), Vector((0.0, 0.148, 0.0))),
+        (Vector((0.0, 0.002, 0.78)), Vector((0.188, 0.0, 0.0)), Vector((0.0, 0.148, 0.0))),
+        (Vector((0.0, 0.000, 0.96)), Vector((0.176, 0.0, 0.0)), Vector((0.0, 0.140, 0.0))),
     ], m_skin))
 
-    # Crisp White Fitted Crop Tank Top!
+    # Crisp White Fitted Crop Tank Top with sculpted feminine bust contour!
     tank_rings = [
-        (Vector((0.0, 0.000, 0.94)), Vector((0.208, 0.0, 0.0)), Vector((0.0, 0.166, 0.0))),
-        (Vector((0.0, -0.012, 1.08)), Vector((0.232, 0.0, 0.0)), Vector((0.0, 0.192, 0.0))),
-        (Vector((0.0, -0.004, 1.23)), Vector((0.214, 0.0, 0.0)), Vector((0.0, 0.172, 0.0))),
+        (Vector((0.0, 0.000, 0.94)), Vector((0.198, 0.0, 0.0)), Vector((0.0, 0.158, 0.0))),
+        (Vector((0.0, -0.010, 1.08)), Vector((0.228, 0.0, 0.0)), Vector((0.0, 0.186, 0.0))),
+        (Vector((0.0, -0.004, 1.23)), Vector((0.212, 0.0, 0.0)), Vector((0.0, 0.170, 0.0))),
     ]
-    body_parts.append(kit.create_loft_object("White_TankTop", tank_rings, m_white))
-    # Black shoulder harness straps + hip cross-straps
+    body_parts.append(kit.create_feminine_torso_loft(
+        "White_TankTop", tank_rings, m_white,
+        bust_z=1.088, bust_proj=0.060, bust_spread=0.086, bust_h=0.084, bust_w=0.108, cleft_depth=0.30,
+    ))
+    # Black shoulder harness straps contoured flush from collarbone over bust + hip cross-straps
     for side in (-1.0, 1.0):
-        body_parts.append(kit.create_rounded_box(f"CyberStrap_{side}", (side * 0.156, -0.152, 1.21), (0.040, 0.026, 0.19), m_black, rot_euler=(-0.18, 0.0, side * 0.22), bevel_width=0.006))
+        body_parts.append(kit.create_rounded_box(f"CyberStrap_{side}", (side * 0.156, -0.172, 1.198), (0.040, 0.026, 0.19), m_black, rot_euler=(-0.25, 0.0, side * 0.22), bevel_width=0.006))
         body_parts.append(kit.create_rounded_box(f"CyberStrapBack_{side}", (side * 0.152, 0.148, 1.21), (0.040, 0.026, 0.19), m_black, rot_euler=( 0.18, 0.0, side * 0.22), bevel_width=0.006))
         body_parts.append(kit.create_rounded_box(f"HipHarness_{side}", (side * 0.160, -0.156, 0.84), (0.024, 0.020, 0.14), m_black, rot_euler=(0.0, 0.0, side * -0.45), bevel_width=0.004))
 

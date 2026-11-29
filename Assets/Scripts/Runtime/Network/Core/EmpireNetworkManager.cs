@@ -2010,7 +2010,8 @@ namespace TheLastEmpire.Network
                         float dmg = reader.ReadSingle();
                         bool isCrit = reader.ReadBoolean();
                         bool isExplosion = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
-                        NetworkEnemyBridge.Instance?.HandleClientEnemyDamageOnHost(enemyNetId, dmg, isCrit, isExplosion, senderId);
+                        bool suppressKnockback = reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean();
+                        NetworkEnemyBridge.Instance?.HandleClientEnemyDamageOnHost(enemyNetId, dmg, isCrit, isExplosion, senderId, suppressKnockback);
                     }
                     break;
 

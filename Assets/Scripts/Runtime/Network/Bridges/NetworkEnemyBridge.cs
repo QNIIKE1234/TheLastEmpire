@@ -386,7 +386,7 @@ namespace TheLastEmpire.Network
             }
         }
 
-        public void SendClientDamageToHost(int enemyNetId, float damage, bool isCrit, bool isExplosion = false)
+        public void SendClientDamageToHost(int enemyNetId, float damage, bool isCrit, bool isExplosion = false, bool suppressKnockback = false)
         {
             if (!EmpireNetworkManager.IsOnlineClient || EmpireNetworkManager.Instance == null || enemyNetId <= 0) return;
 
@@ -396,10 +396,11 @@ namespace TheLastEmpire.Network
                 w.Write(damage);
                 w.Write(isCrit);
                 w.Write(isExplosion);
+                w.Write(suppressKnockback);
             });
         }
 
-        public void HandleClientEnemyDamageOnHost(int enemyNetId, float damage, bool isCrit, bool isExplosion = false, ulong sourceClientId = ulong.MaxValue)
+        public void HandleClientEnemyDamageOnHost(int enemyNetId, float damage, bool isCrit, bool isExplosion = false, ulong sourceClientId = ulong.MaxValue, bool suppressKnockback = false)
         {
             if (!EmpireNetworkManager.IsOnlineHost || GameManager.Instance == null || GameManager.Instance.ActiveEnemies == null) return;
 
@@ -415,7 +416,7 @@ namespace TheLastEmpire.Network
                     Health h = obj.GetComponent<Health>();
                     if (h != null && !h.IsDead)
                     {
-                        h.TakeNetworkClientDamage(damage, obj.transform.position + Vector3.up * 1.2f, isCrit, isExplosion, sourceClientId);
+                        h.TakeNetworkClientDamage(damage, obj.transform.position + Vector3.up * 1.2f, isCrit, isExplosion, sourceClientId, suppressKnockback);
                     }
                     return;
                 }

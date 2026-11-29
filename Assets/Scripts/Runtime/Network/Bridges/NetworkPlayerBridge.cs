@@ -331,12 +331,12 @@ namespace TheLastEmpire.Network
                 Animator anim = attacker.GetComponentInChildren<Animator>();
                 if (payload.comboStep == 101)
                 {
-                    if (anim != null) anim.Play("Slash3", 0, 0f);
+                    attacker.PlayMeleeSlashAnim("Slash3", 0.34f);
                     attacker.SpawnRemoteVisualKnifeHook(payload.attackOrigin, payload.aimDirection, payload.radius);
                 }
                 else if (payload.comboStep == 102)
                 {
-                    if (anim != null) anim.Play("Slash2", 0, 0f);
+                    attacker.PlayMeleeSlashAnim("Slash2", 0.35f);
                     attacker.SpawnRemoteVisualBatBoomerang(payload.attackOrigin, payload.aimDirection, payload.radius);
                 }
                 else if (payload.comboStep == 103)
@@ -353,26 +353,19 @@ namespace TheLastEmpire.Network
                 }
                 else if (payload.comboStep == 107)
                 {
-                    if (anim != null) anim.Play("Slash3", 0, 0f);
+                    attacker.PlayMeleeSlashAnim("Slash3", 0.32f);
                     attacker.SpawnRemoteVisualCoupDeGraceKnife(payload.attackOrigin, payload.aimDirection, payload.radius);
                 }
                 else
                 {
                     int step = Mathf.Clamp(payload.comboStep, 1, 3);
-                    string slashState = PlayerController.ResolveMeleeAttackState(payload.weaponName, step, out _);
-                    if (anim != null)
+                    string slashState = PlayerController.ResolveMeleeAttackState(payload.weaponName, step, out float lockDur);
+                    if (anim != null && !anim.HasState(1, Animator.StringToHash(slashState)) && !anim.HasState(0, Animator.StringToHash(slashState)))
                     {
-                        if (!anim.HasState(0, Animator.StringToHash(slashState)))
-                        {
-                            slashState = "Slash" + step;
-                        }
-                        if (anim.layerCount > 1)
-                        {
-                            anim.SetLayerWeight(1, 0f);
-                            anim.Play("UpperBody_Empty", 1, 0f);
-                        }
-                        anim.Play(slashState, 0, 0f);
+                        slashState = "Slash" + step;
+                        lockDur = 0.40f;
                     }
+                    attacker.PlayMeleeSlashAnim(slashState, lockDur + 0.06f);
                     // Sync melee projectile swat/parry visually across Co-op teammates in the same stage
                     PlayerController.SwatEnemyProjectilesInRadius(payload.attackOrigin, Mathf.Max(payload.radius + 0.55f, 1.85f), attacker.gameObject, broadcastNetwork: false);
                     Vector3 dir = payload.aimDirection.sqrMagnitude > 0.001f ? payload.aimDirection.normalized : attacker.transform.forward;

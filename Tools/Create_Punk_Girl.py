@@ -355,33 +355,55 @@ def build_punk_girl_body():
     body_parts.append(kit.create_loft_object("Torso_Midriff", midriff_rings, MAT_SKIN))
 
     top_rings = [
-        (Vector((0.0, -0.008, 0.96)), Vector((0.200, 0.0, 0.0)), Vector((0.0, 0.158, 0.0))),
-        (Vector((0.0, -0.024, 1.12)), Vector((0.230, 0.0, 0.0)), Vector((0.0, 0.192, 0.0))),
-        (Vector((0.0, -0.010, 1.24)), Vector((0.205, 0.0, 0.0)), Vector((0.0, 0.158, 0.0))),
+        (Vector((0.0, -0.006, 0.96)), Vector((0.194, 0.0, 0.0)), Vector((0.0, 0.154, 0.0))),
+        (Vector((0.0, -0.018, 1.11)), Vector((0.228, 0.0, 0.0)), Vector((0.0, 0.188, 0.0))),
+        (Vector((0.0, -0.008, 1.24)), Vector((0.204, 0.0, 0.0)), Vector((0.0, 0.156, 0.0))),
     ]
-    body_parts.append(kit.create_loft_object("Torso_CropTop", top_rings, MAT_PUNK_BLACK))
-    body_parts.append(kit.create_rounded_box("Top_CenterBuckle", (0.0, -0.196, 1.16), (0.052, 0.024, 0.044), MAT_METAL_SILV, bevel_width=0.006))
+    body_parts.append(kit.create_feminine_torso_loft(
+        "Torso_CropTop", top_rings, MAT_PUNK_BLACK,
+        bust_z=1.105, bust_proj=0.056, bust_spread=0.084, bust_h=0.084, bust_w=0.104, cleft_depth=0.30,
+    ))
+    body_parts.append(kit.create_rounded_box("Top_CenterBuckle", (0.0, -0.236, 1.155), (0.052, 0.024, 0.044), MAT_METAL_SILV, rot_euler=(0.20, 0.0, 0.0), bevel_width=0.006))
 
-    # Vibrant Scarlet-Red Open Cropped Biker Jacket (z = 0.91..1.30)
+    # Vibrant Scarlet-Red Open Cropped Biker Jacket (dense vertical rings for silky round bust silhouette!)
     bm_jkt = bmesh.new()
-    z_levels = [
+    ctrl_levels = [
         (0.91, 0.214, 0.165,  0.000),
-        (1.02, 0.234, 0.184, -0.008),
-        (1.14, 0.254, 0.204, -0.016),
-        (1.24, 0.244, 0.186, -0.008),
+        (1.01, 0.234, 0.184, -0.008),
+        (1.11, 0.256, 0.208, -0.018),
+        (1.22, 0.246, 0.190, -0.009),
         (1.30, 0.195, 0.154,  0.000),
     ]
-    ang_steps = 36
+    z_levels = []
+    for idx_z in range(len(ctrl_levels) - 1):
+        z0, rx0, ry0, yo0 = ctrl_levels[idx_z]
+        z1, rx1, ry1, yo1 = ctrl_levels[idx_z + 1]
+        subs = 4
+        steps = subs if idx_z < len(ctrl_levels) - 2 else subs + 1
+        for s in range(steps):
+            t_s = s / subs
+            z_levels.append((
+                z0 + (z1 - z0) * t_s,
+                rx0 + (rx1 - rx0) * t_s,
+                ry0 + (ry1 - ry0) * t_s,
+                yo0 + (yo1 - yo0) * t_s,
+            ))
+    ang_steps = 44
     ang_start, ang_end = -0.32 * math.pi, 1.32 * math.pi
-    thick = 0.030
+    thick = 0.032
     outer_r, inner_r = [], []
     for z, rx, ry, y_off in z_levels:
         or_, ir_ = [], []
         for i in range(ang_steps):
             ang = ang_start + (i / (ang_steps - 1)) * (ang_end - ang_start)
             ca, sa = math.cos(ang), math.sin(ang)
-            or_.append(bm_jkt.verts.new(Vector((ca * (rx + thick), y_off + sa * (ry + thick), z))))
-            ir_.append(bm_jkt.verts.new(Vector((ca * (rx - 0.005), y_off + sa * (ry - 0.005), z))))
+            bx = ca * rx * 0.84
+            dx_b, dy_b, dz_b = kit.feminine_bust_offset(
+                bx, z, sa,
+                bust_z=1.105, bust_proj=0.064, bust_spread=0.086, bust_h=0.088, bust_w=0.114, cleft_depth=0.22,
+            )
+            or_.append(bm_jkt.verts.new(Vector((ca * (rx + thick) + dx_b, y_off + sa * (ry + thick) + dy_b, z + dz_b))))
+            ir_.append(bm_jkt.verts.new(Vector((ca * (rx - 0.004) + dx_b * 0.96, y_off + sa * (ry - 0.004) + dy_b * 0.96, z + dz_b))))
         outer_r.append(or_)
         inner_r.append(ir_)
     for r in range(len(z_levels) - 1):
@@ -432,7 +454,21 @@ def build_punk_girl_body():
     body_parts.append(kit.assign_single_material(oc, MAT_JACKET_RED))
 
     for side in (1.0, -1.0):
-        body_parts.append(kit.create_rounded_box(f"Zipper_{side}", (side * 0.114, -0.195, 1.10), (0.018, 0.024, 0.36), MAT_METAL_SILV, bevel_width=0.004))
+        # Curved silver zipper track hugging the exact open-front contoured lapel of the biker jacket!
+        zip_pts = []
+        ang_edge = ang_start if side > 0 else ang_end
+        ce, se = math.cos(ang_edge), math.sin(ang_edge)
+        for z, rx, ry, y_off in z_levels:
+            bx_e = ce * rx * 0.84
+            dx_b, dy_b, dz_b = kit.feminine_bust_offset(
+                bx_e, z, se,
+                bust_z=1.105, bust_proj=0.064, bust_spread=0.086, bust_h=0.088, bust_w=0.114, cleft_depth=0.22,
+            )
+            px = ce * (rx + thick * 0.55) + dx_b
+            py = y_off + se * (ry + thick * 0.55) + dy_b - 0.008
+            pz = z + dz_b
+            zip_pts.append((Vector((px, py, pz)), Vector((0.010, 0.0, 0.0)), Vector((0.0, 0.012, 0.0))))
+        body_parts.append(kit.create_loft_object(f"Zipper_{side}", zip_pts, MAT_METAL_SILV, segments=10))
         body_parts.append(kit.create_ellipsoid(f"ShoulderJoint_{side}", (side * 0.215, 0.0, 1.23), (0.130, 0.124, 0.124), MAT_JACKET_RED))
 
     # Stylish black punk X-strap on back of red jacket

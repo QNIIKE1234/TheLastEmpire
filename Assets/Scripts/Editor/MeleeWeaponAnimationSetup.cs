@@ -137,7 +137,10 @@ namespace TheLastEmpire.Editor
             if (controller == null || controller.layers.Length == 0) return;
 
             AnimatorStateMachine baseSm = controller.layers[0].stateMachine;
-            bool alreadyInstalled = FindState(baseSm, "Melee_Chainsaw") != null && FindState(baseSm, "Melee_Knife") != null;
+            AnimatorStateMachine upperSm = controller.layers.Length > 1 ? controller.layers[1].stateMachine : null;
+            AnimatorState upperEmpty = upperSm != null ? (FindState(upperSm, "UpperBody_Empty") ?? upperSm.defaultState) : null;
+            bool alreadyInstalled = FindState(baseSm, "Melee_Chainsaw") != null && FindState(baseSm, "Melee_Knife") != null
+                && (upperSm == null || FindState(upperSm, "Melee_Katana") != null);
             bool fbxIsNewer = IsFbxNewerThanExtractedAnims();
             if (alreadyInstalled && !forceReinstall && !fbxIsNewer) return;
             bool shouldOverwrite = forceReinstall || fbxIsNewer;
@@ -225,7 +228,50 @@ namespace TheLastEmpire.Editor
                     tIdle.conditions = Array.Empty<AnimatorCondition>();
                 }
 
+                // Also mirror onto UpperBody Layer 1 so moving/running legs stay driven by Layer 0 (zero sliding!)
+                if (upperSm != null && upperEmpty != null)
+                {
+                    AnimatorState uState = FindState(upperSm, spec.StateName);
+                    if (uState == null)
+                    {
+                        uState = upperSm.AddState(spec.StateName, new Vector3(520f, -140f + i * 60f, 0f));
+                    }
+                    uState.motion = extractedClip;
+                    uState.speed = spec.Speed;
+                    uState.writeDefaultValues = true;
+
+                    AnimatorStateTransition tExit = FindTransitionTo(uState, upperEmpty) ?? uState.AddTransition(upperEmpty);
+                    tExit.hasExitTime = true;
+                    tExit.exitTime = 0.90f;
+                    tExit.duration = 0.08f;
+                    tExit.conditions = Array.Empty<AnimatorCondition>();
+                }
+
                 wiredCount++;
+            }
+
+            // Mirror fallback Slash1/2/3 onto UpperBody Layer 1 too
+            if (upperSm != null && upperEmpty != null)
+            {
+                string[] fallbackSlashes = { "Slash1", "Slash2", "Slash3" };
+                for (int s = 0; s < fallbackSlashes.Length; s++)
+                {
+                    AnimatorState baseSlash = FindState(baseSm, fallbackSlashes[s]);
+                    if (baseSlash == null || baseSlash.motion == null) continue;
+                    AnimatorState uSlash = FindState(upperSm, fallbackSlashes[s]);
+                    if (uSlash == null)
+                    {
+                        uSlash = upperSm.AddState(fallbackSlashes[s], new Vector3(780f, 40f + s * 60f, 0f));
+                    }
+                    uSlash.motion = baseSlash.motion;
+                    uSlash.speed = baseSlash.speed;
+                    uSlash.writeDefaultValues = true;
+                    AnimatorStateTransition tExit = FindTransitionTo(uSlash, upperEmpty) ?? uSlash.AddTransition(upperEmpty);
+                    tExit.hasExitTime = true;
+                    tExit.exitTime = 0.90f;
+                    tExit.duration = 0.08f;
+                    tExit.conditions = Array.Empty<AnimatorCondition>();
+                }
             }
 
             EditorUtility.SetDirty(controller);

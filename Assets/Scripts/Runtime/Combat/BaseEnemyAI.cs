@@ -749,12 +749,25 @@ namespace TheLastEmpire
             }
         }
 
+        /// <summary>
+        /// Temporarily set true around bladed melee TakeDamage calls (Katana, Knife, Machete, Axe, Spear, Chainsaw)
+        /// so slashing enemies deals clean damage without pushing them backward or stagger-locking them.
+        /// </summary>
+        public static bool SuppressNextDamageKnockback { get; set; }
+
         protected virtual void OnDamageTaken(float damageAmount)
         {
+            bool suppressKnockback = SuppressNextDamageKnockback;
+            SuppressNextDamageKnockback = false;
+
             if (health != null && health.IsDead) return;
 
             DisableChaserPhasing();
             hasBeenAttacked = true;
+            if (suppressKnockback)
+            {
+                return;
+            }
             isStaggered = true;
             staggerTimer = staggerDuration;
             currentState = AIState.Stagger;
