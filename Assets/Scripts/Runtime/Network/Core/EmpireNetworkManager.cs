@@ -186,6 +186,7 @@ namespace TheLastEmpire.Network
         private bool _isClientHandshakeAccepted = false;
         private float _handshakeRetryTimer = 0f;
         private ulong _localClientId = 0;
+        private int _localPartySlotIndex = 0;
         private string _activeJoinCode = "";
         private string _activeRoomName = "JUNK CYCLONE CRISIS";
         private string _activeHostIp = "127.0.0.1";
@@ -607,6 +608,15 @@ namespace TheLastEmpire.Network
             {
                 if (!local.IsRemotePlayer)
                 {
+                    // Retry reloads the gameplay scene but keeps this network manager alive.
+                    // Restore the session identity before processing packets so a new client avatar
+                    // cannot keep the default Host ID (0) and intercept Host's remote avatar.
+                    if (_isSessionActive)
+                    {
+                        local.NetworkClientId = _localClientId;
+                        local.PartySlotIndex = _localPartySlotIndex;
+                    }
+
                     local.NetworkPlayerName = GetOrInitLocalPlayerName();
                     local.RefreshOverheadNameLabel();
                 }
@@ -651,6 +661,7 @@ namespace TheLastEmpire.Network
             _isSessionActive = true;
             _isHost = true;
             _localClientId = 0;
+            _localPartySlotIndex = 0;
             _activePort = boundPort;
             _activeHostIp = LobbyRelayService.GetLocalIPv4();
             _activeJoinCode = LobbyRelayService.GenerateSixCharJoinCode(_activeHostIp, _activePort);
@@ -777,6 +788,7 @@ namespace TheLastEmpire.Network
             _isUsingSteamRelayClient = false;
             _isClientHandshakeAccepted = false;
             _handshakeRetryTimer = 1.0f;
+            _localPartySlotIndex = 0;
             _localLobbyCharacterId = ""; // เริ่มต้นเข้าห้องยังไม่ได้เลือกตัวละคร ให้แสดงรูป Default ก่อน
             _localClientId = (ulong)UnityEngine.Random.Range(100, 999);
             _activeHostIp = targetIp;
@@ -827,6 +839,7 @@ namespace TheLastEmpire.Network
             _isUsingSteamRelayClient = true;
             _isClientHandshakeAccepted = false;
             _handshakeRetryTimer = 0.6f;
+            _localPartySlotIndex = 0;
             _localLobbyCharacterId = "";
             _localClientId = (ulong)UnityEngine.Random.Range(100, 999);
             _activeHostIp = "STEAM_RELAY";
@@ -1018,6 +1031,7 @@ namespace TheLastEmpire.Network
             _isHost = true;
             _isUsingSteamRelayClient = false;
             _localClientId = 0;
+            _localPartySlotIndex = 0;
             _activeJoinCode = "";
 
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
@@ -1390,7 +1404,7 @@ namespace TheLastEmpire.Network
         public PlayerController GetOrCreateRemotePlayerAvatar(ulong clientId, int slotIndex, string playerName, string characterId)
         {
             PlayerController existing = PlayerRegistry.GetPlayerByClientId(clientId);
-            if (existing != null)
+            if (existing != null && existing.IsRemotePlayer)
             {
                 return existing;
             }
@@ -1823,6 +1837,7 @@ namespace TheLastEmpire.Network
                         string hostSceneName = reader.BaseStream.Position < reader.BaseStream.Length ? reader.ReadString() : "Gameplay_3D";
 
                         _localClientId = assignedClientId;
+                        _localPartySlotIndex = assignedSlot;
                         PlayerController local = PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
                         if (local != null)
                         {
