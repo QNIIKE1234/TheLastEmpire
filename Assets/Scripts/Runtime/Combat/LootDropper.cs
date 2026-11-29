@@ -13,6 +13,8 @@ namespace TheLastEmpire
 
     public class LootDropper : MonoBehaviour
     {
+        private const float NonBossFoodDropRateMultiplier = 0.5f;
+
         [Header("Drop Prefabs")]
         [SerializeField] private CollectibleItem itemPrefab;
         [SerializeField] private CollectibleItem moneyPrefab;
@@ -52,6 +54,7 @@ namespace TheLastEmpire
                 return;
             }
 
+            bool isZombie = GetComponent<ZombieAI>() != null;
             int dropCount = isBoss ? 5 : 1;
 
             for (int i = 0; i < dropCount; i++)
@@ -62,7 +65,15 @@ namespace TheLastEmpire
                     foreach (var entry in customLootTable)
                     {
                         if (string.IsNullOrEmpty(entry.itemName)) continue;
-                        if (Random.value <= entry.probability)
+                        float dropProbability = entry.probability;
+                        bool isFood = string.Equals(entry.itemName.Trim(), "Bread", System.StringComparison.OrdinalIgnoreCase);
+                        if (isFood && !isZombie) continue;
+                        if (isFood && !isBoss)
+                        {
+                            dropProbability *= NonBossFoodDropRateMultiplier;
+                        }
+
+                        if (Random.value <= dropProbability)
                         {
                             string dropItemName = entry.itemName;
                             int qty = Random.Range(entry.minQuantity, Mathf.Max(entry.minQuantity, entry.maxQuantity + 1));
