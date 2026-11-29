@@ -42,7 +42,7 @@ namespace TheLastEmpire.Editor
 
         private static void PopulateDefaultDialogues(DialogueDatabase db)
         {
-            // 1. Merchant Welcome & Tutorial Intro
+            // 1. Merchant Welcome & Tutorial Intro (leave speakerName empty so it uses the active NPC's real name & portrait)
             DialogueEntry merchantIntro = new DialogueEntry
             {
                 dialogueId = "Merchant_Intro",
@@ -52,13 +52,13 @@ namespace TheLastEmpire.Editor
                 {
                     new DialogueNode
                     {
-                        speakerName = "Merchant",
+                        speakerName = "",
                         dialogueText = "Welcome to the outpost, survivor! The ruins are crawling with danger, but I've got weapons and supplies if you have the cash."
                     },
                     new DialogueNode
                     {
-                        speakerName = "Merchant",
-                        dialogueText = "Press [E] near me to open my menu — then press [E] again to trade, or [Q] if you want to chat and hear rumors about the wasteland!"
+                        speakerName = "",
+                        dialogueText = "Press [E] near me to open my menu, then press [E] again to trade or [Q] if you want to chat and hear rumors about the wasteland!"
                     }
                 }
             };
@@ -73,12 +73,12 @@ namespace TheLastEmpire.Editor
                 {
                     new DialogueNode
                     {
-                        speakerName = "Merchant",
+                        speakerName = "",
                         dialogueText = "Word of advice: Watch the sky! When night falls, Aliens become much more aggressive."
                     },
                     new DialogueNode
                     {
-                        speakerName = "Merchant",
+                        speakerName = "",
                         dialogueText = "Always keep a stash of ammunition and food in your backpack before stepping through unexplored portals."
                     }
                 }
@@ -94,7 +94,7 @@ namespace TheLastEmpire.Editor
                 {
                     new DialogueNode
                     {
-                        speakerName = "Survivor",
+                        speakerName = "",
                         dialogueText = "Still alive, huh? In this wasteland, that's already a victory."
                     }
                 }

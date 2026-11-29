@@ -452,6 +452,16 @@ namespace TheLastEmpire.UI
             _isTyping = false;
         }
 
+        private static bool IsGenericSpeakerName(string speakerName)
+        {
+            if (string.IsNullOrWhiteSpace(speakerName)) return true;
+            string clean = speakerName.Trim();
+            return string.Equals(clean, "Merchant", System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(clean, "NPC", System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(clean, "Survivor", System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(clean, "Shopkeeper", System.StringComparison.OrdinalIgnoreCase);
+        }
+
         private void PlayNextLine()
         {
             if (dialogueBodyText == null) return;
@@ -461,13 +471,17 @@ namespace TheLastEmpire.UI
                 DialogueNode node = _activeLines[_currentLineIndex];
                 if (speakerNameText != null)
                 {
-                    string fallbackName = _activeHubNpc != null && !string.IsNullOrWhiteSpace(_activeHubNpc.NpcName)
+                    string npcRealName = _activeHubNpc != null && !string.IsNullOrWhiteSpace(_activeHubNpc.NpcName)
                         ? _activeHubNpc.NpcName
                         : "NPC";
-                    speakerNameText.text = string.IsNullOrEmpty(node.speakerName) ? fallbackName : node.speakerName;
+
+                    // If talking to a specific NPC and the dialogue line uses an empty or generic speaker name, keep the NPC's real name
+                    bool useNpcRealName = string.IsNullOrWhiteSpace(node.speakerName) ||
+                        (_activeHubNpc != null && IsGenericSpeakerName(node.speakerName));
+                    speakerNameText.text = useNpcRealName ? npcRealName : node.speakerName;
                 }
 
-                // Handle Speaker Portrait
+                // Handle Speaker Portrait: prefer line portrait only when explicitly set, otherwise keep the active NPC's portrait
                 Sprite portraitToUse = node.speakerPortrait != null ? node.speakerPortrait : _fallbackPortrait;
                 ApplyPortrait(portraitToUse);
 
