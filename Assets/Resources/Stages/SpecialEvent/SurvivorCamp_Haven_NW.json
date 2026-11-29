@@ -542,6 +542,272 @@
                                         "y":  1,
                                         "z":  1
                                     }
+                      },
+                      {
+                          "prefabName":  "Landmark_WarehouseHangar",
+                          "resourcePath":  "Prefabs/Environment/Building/Landmark_WarehouseHangar",
+                          "position":  {
+                                           "x":  3,
+                                           "y":  0,
+                                           "z":  6.6
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  180,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "15_Compact_Fusion_Generator",
+                          "resourcePath":  "Prefabs/Environment/Craft/15_Compact_Fusion_Generator",
+                          "position":  {
+                                           "x":  -6.2,
+                                           "y":  0,
+                                           "z":  -6.2
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Apoc_Prop_Rusty_Drum_Stack",
+                          "resourcePath":  "Prefabs/Environment/Building/Apoc_Prop_Rusty_Drum_Stack",
+                          "position":  {
+                                           "x":  7.4,
+                                           "y":  0,
+                                           "z":  -6.4
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  35,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Vehicle_Police_Motorcycle",
+                          "resourcePath":  "Prefabs/Environment/Vehicle_Police_Motorcycle",
+                          "position":  {
+                                           "x":  -5.8,
+                                           "y":  0,
+                                           "z":  5.4
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  135,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Cozy_Tree_Medium_01_MeadowOak",
+                          "resourcePath":  "Prefabs/Environment/Building/Cozy_Tree_Medium_01_MeadowOak",
+                          "position":  {
+                                           "x":  16.5,
+                                           "y":  0,
+                                           "z":  -6.6
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  80,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  0.85,
+                                        "y":  0.85,
+                                        "z":  0.85
+                                    }
+                      },
+                      {
+                          "prefabName":  "Landmark_MarketStall_Red",
+                          "resourcePath":  "Prefabs/Environment/Building/Landmark_MarketStall_Red",
+                          "position":  {
+                                           "x":  -15.8,
+                                           "y":  0,
+                                           "z":  -6.6
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "11_Wooden_Storage_Crate",
+                          "resourcePath":  "Prefabs/Environment/Craft/11_Wooden_Storage_Crate",
+                          "position":  {
+                                           "x":  7.4,
+                                           "y":  0,
+                                           "z":  5.6
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  15,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "11_Wooden_Storage_Crate",
+                          "resourcePath":  "Prefabs/Environment/Craft/11_Wooden_Storage_Crate",
+                          "position":  {
+                                           "x":  -13,
+                                           "y":  0,
+                                           "z":  5.8
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  170,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Apoc_Prop_Concrete_Barricade",
+                          "resourcePath":  "Prefabs/Environment/Building/Apoc_Prop_Concrete_Barricade",
+                          "position":  {
+                                           "x":  -5.8,
+                                           "y":  0,
+                                           "z":  2.8
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Prop_Dumpster",
+                          "resourcePath":  "Prefabs/Environment/Building/Prop_Dumpster",
+                          "position":  {
+                                           "x":  15.8,
+                                           "y":  0,
+                                           "z":  5.2
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  270,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Prop_WoodenFence",
+                          "resourcePath":  "Prefabs/Environment/Building/Prop_WoodenFence",
+                          "position":  {
+                                           "x":  2.2,
+                                           "y":  0,
+                                           "z":  -6.4
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Prop_BoulderCluster",
+                          "resourcePath":  "Prefabs/Environment/Building/Prop_BoulderCluster",
+                          "position":  {
+                                           "x":  19.4,
+                                           "y":  0,
+                                           "z":  -2.8
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  120,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  0.8,
+                                        "y":  0.8,
+                                        "z":  0.8
+                                    }
+                      },
+                      {
+                          "prefabName":  "Cozy_Tree_Medium_02_ForestPine",
+                          "resourcePath":  "Prefabs/Environment/Building/Cozy_Tree_Medium_02_ForestPine",
+                          "position":  {
+                                           "x":  18.8,
+                                           "y":  0,
+                                           "z":  6.6
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  35,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  0.85,
+                                        "y":  0.85,
+                                        "z":  0.85
+                                    }
+                      },
+                      {
+                          "prefabName":  "Cozy_Tree_Small_01_RoundSapling",
+                          "resourcePath":  "Prefabs/Environment/Building/Cozy_Tree_Small_01_RoundSapling",
+                          "position":  {
+                                           "x":  -1.4,
+                                           "y":  0,
+                                           "z":  -7.2
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  150,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  0.9,
+                                        "y":  0.9,
+                                        "z":  0.9
+                                    }
                       }
                   ],
     "decorations":  [
@@ -860,6 +1126,272 @@
                             "rotation":  {
                                              "x":  0,
                                              "y":  210,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "09_Survivor_Campfire",
+                            "resourcePath":  "Prefabs/Environment/Craft/09_Survivor_Campfire",
+                            "position":  {
+                                             "x":  12.5,
+                                             "y":  0,
+                                             "z":  2.8
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_Bench",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_Bench",
+                            "position":  {
+                                             "x":  10.2,
+                                             "y":  0,
+                                             "z":  2.8
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  90,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "13_Survivor_Sleeping_Bedroll",
+                            "resourcePath":  "Prefabs/Environment/Craft/13_Survivor_Sleeping_Bedroll",
+                            "position":  {
+                                             "x":  14.6,
+                                             "y":  0,
+                                             "z":  3.4
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  325,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "23_Wooden_Lantern_Post",
+                            "resourcePath":  "Prefabs/Environment/Craft/23_Wooden_Lantern_Post",
+                            "position":  {
+                                             "x":  -10.2,
+                                             "y":  0,
+                                             "z":  2.8
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "23_Wooden_Lantern_Post",
+                            "resourcePath":  "Prefabs/Environment/Craft/23_Wooden_Lantern_Post",
+                            "position":  {
+                                             "x":  -4.2,
+                                             "y":  0,
+                                             "z":  -3.2
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_BushBerry_New",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_BushBerry_New",
+                            "position":  {
+                                             "x":  14.8,
+                                             "y":  0,
+                                             "z":  -6.4
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  90,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "14_Sanity_Beacon_Lantern",
+                            "resourcePath":  "Prefabs/Environment/Craft/14_Sanity_Beacon_Lantern",
+                            "position":  {
+                                             "x":  4.6,
+                                             "y":  0,
+                                             "z":  -3.2
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_Bench",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_Bench",
+                            "position":  {
+                                             "x":  -2.2,
+                                             "y":  0,
+                                             "z":  -4.8
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_Streetlight",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_Streetlight",
+                            "position":  {
+                                             "x":  -0.8,
+                                             "y":  0,
+                                             "z":  2.8
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_Streetlight",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_Streetlight",
+                            "position":  {
+                                             "x":  8.2,
+                                             "y":  0,
+                                             "z":  -2.8
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  180,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_TrashCan",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_TrashCan",
+                            "position":  {
+                                             "x":  -8.2,
+                                             "y":  0,
+                                             "z":  4.6
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_BushFlowering_New",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_BushFlowering_New",
+                            "position":  {
+                                             "x":  13.2,
+                                             "y":  0,
+                                             "z":  -6.2
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  65,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_BushHedge_New",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_BushHedge_New",
+                            "position":  {
+                                             "x":  -1.8,
+                                             "y":  0,
+                                             "z":  2.8
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_BushAutumnRock_New",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_BushAutumnRock_New",
+                            "position":  {
+                                             "x":  -14.2,
+                                             "y":  0,
+                                             "z":  -2.8
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  110,
                                              "z":  0
                                          },
                             "scale":  {

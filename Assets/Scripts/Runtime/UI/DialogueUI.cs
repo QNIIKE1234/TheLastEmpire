@@ -11,24 +11,52 @@ namespace TheLastEmpire.UI
 {
     public class DialogueUI : MonoBehaviour, IPopUp
     {
+        public static bool HasInstance => _instance != null;
+
         public static DialogueUI Instance
         {
             get
             {
+                if (_instance == null || _instance._isProceduralUI)
+                {
+                    DialogueUI sceneUi = FindPreferredSceneDialogueUI();
+                    if (sceneUi != null)
+                    {
+                        if (_instance != null && _instance != sceneUi && _instance._isProceduralUI)
+                        {
+                            Destroy(_instance.gameObject);
+                        }
+                        _instance = sceneUi;
+                        return _instance;
+                    }
+                }
+
                 if (_instance == null)
                 {
-                    _instance = Object.FindFirstObjectByType<DialogueUI>();
-                    if (_instance == null)
-                    {
-                        GameObject go = new GameObject("DialogueUIManager");
-                        _instance = go.AddComponent<DialogueUI>();
-                        DontDestroyOnLoad(go);
-                    }
+                    GameObject go = new GameObject("DialogueUIManager");
+                    _instance = go.AddComponent<DialogueUI>();
                 }
                 return _instance;
             }
         }
         private static DialogueUI _instance;
+
+        private static DialogueUI FindPreferredSceneDialogueUI()
+        {
+            DialogueUI[] all = Object.FindObjectsByType<DialogueUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            DialogueUI fallback = null;
+            for (int i = 0; i < all.Length; i++)
+            {
+                DialogueUI candidate = all[i];
+                if (candidate == null) continue;
+                if (candidate.dialogueContainer != null && !candidate._isProceduralUI)
+                {
+                    return candidate;
+                }
+                if (fallback == null) fallback = candidate;
+            }
+            return fallback;
+        }
 
         [Header("UI Customization")]
         [SerializeField] private Color panelColor = new Color(0.08f, 0.08f, 0.1f, 0.95f);
@@ -61,7 +89,6 @@ namespace TheLastEmpire.UI
         private int _openedFrame = -1;
         private int _modeChangedFrame = -1;
         private bool _hubButtonsWired = false;
-        private bool _didPauseTimeScale = false;
 
         private RectTransform _bodyTextRect;
         private bool _isProceduralUI = false;
@@ -73,10 +100,16 @@ namespace TheLastEmpire.UI
 
         private void Awake()
         {
+            // If an old procedural fallback instance existed from another scene, replace it with the real scene Dialog_HUD!
+            if (_instance != null && _instance != this && _instance._isProceduralUI && dialogueContainer != null)
+            {
+                Destroy(_instance.gameObject);
+                _instance = null;
+            }
+
             if (_instance == null)
             {
                 _instance = this;
-                DontDestroyOnLoad(gameObject);
 
                 if (dialogueContainer == null)
                 {
@@ -84,6 +117,10 @@ namespace TheLastEmpire.UI
                 }
                 else
                 {
+                    if (transform.parent == null)
+                    {
+                        DontDestroyOnLoad(gameObject);
+                    }
                     ResolveHubReferences();
                     dialogueContainer.SetActive(false);
                     if (dialogueBodyText != null)
@@ -387,17 +424,7 @@ namespace TheLastEmpire.UI
             _savedCursorLockState = Cursor.lockState;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
-
-            // CRITICAL CO-OP RULE: Never freeze Time.timeScale = 0f in Multiplayer/Online mode!
-            if (!TheLastEmpire.Network.EmpireNetworkManager.IsMultiplayer)
-            {
-                Time.timeScale = 0f;
-                _didPauseTimeScale = true;
-            }
-            else
-            {
-                _didPauseTimeScale = false;
-            }
+            // Do not freeze Time.timeScale during NPC conversations (both Solo and Multiplayer keep world time running)
         }
 
         private void ApplyPortrait(Sprite portraitToUse)
@@ -543,13 +570,6 @@ namespace TheLastEmpire.UI
 
             Cursor.visible = _savedCursorVisible;
             Cursor.lockState = _savedCursorLockState;
-
-            // Resume Game only if this dialogue actually paused Time.timeScale (Solo mode)
-            if (_didPauseTimeScale)
-            {
-                Time.timeScale = 1f;
-                _didPauseTimeScale = false;
-            }
         }
 
         public void ClosePopUp()
@@ -562,11 +582,6 @@ namespace TheLastEmpire.UI
 
         private void OnDestroy()
         {
-            if (_didPauseTimeScale)
-            {
-                Time.timeScale = 1f;
-                _didPauseTimeScale = false;
-            }
             if (_instance == this)
             {
                 _instance = null;

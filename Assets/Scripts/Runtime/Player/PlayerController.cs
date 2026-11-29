@@ -1416,7 +1416,7 @@ namespace TheLastEmpire
                               (StorageUI.HasInstance && StorageUI.Instance.IsOpen) ||
                               (WeaponUpgradeUI.HasInstance && WeaponUpgradeUI.Instance.IsOpen) ||
                               (ShopUI.Instance != null && ShopUI.Instance.IsOpen) ||
-                              (TheLastEmpire.UI.DialogueUI.Instance != null && TheLastEmpire.UI.DialogueUI.Instance.IsDialogueActive);
+                              (TheLastEmpire.UI.DialogueUI.HasInstance && TheLastEmpire.UI.DialogueUI.Instance.IsDialogueActive);
             if (isMenuOpen)
             {
                 if (_rb != null)
@@ -2459,9 +2459,9 @@ namespace TheLastEmpire
             if (activeWeapon == null) return; // ถ้าไม่ใส่ปืน ห้ามยิง
             int magCount = activeWeapon != null ? activeWeapon.currentMagazine : _currentMagazine;
 
-            if (!isEchoBurst && magCount <= 0)
+            if (magCount <= 0)
             {
-                TryStartReload();
+                if (!isEchoBurst) TryStartReload();
                 return;
             }
 
@@ -2469,23 +2469,50 @@ namespace TheLastEmpire
                 ? WeaponArtifactManager.GetAggregatedModifiers(activeWeapon.weaponName)
                 : default;
 
+            int basePellets = (activeWeapon != null && activeWeapon.pelletsPerShot > 0) ? activeWeapon.pelletsPerShot : 1;
+            int bonusPellets = Mathf.Max(0, artifactMods.bonusPellets);
+            int desiredPellets = basePellets + bonusPellets;
+
+            // คำนวณจำนวนกระสุนที่ต้องใช้จริงตามจำนวนแฉก/ลูกที่ Artifact เพิ่ม (เช่น ยิง 2 แฉก = ใช้ 2 นัด, รวมยิงเบิ้ล 2 ที = 4 นัด)
+            // สำหรับ Shotgun (basePellets > 1 เช่น 5 เม็ดต่อปลอก) คิดเป็นจำนวนปลอกต่อชุด (เช่น 5 เม็ด = 1 ปลอก, +5 เม็ด = 2 ปลอก)
+            int desiredAmmoCost = basePellets > 1
+                ? Mathf.Max(1, Mathf.CeilToInt((float)desiredPellets / basePellets))
+                : Mathf.Max(1, desiredPellets);
+
+            int effectiveAmmoCost = Mathf.Min(desiredAmmoCost, magCount);
+            int pellets = effectiveAmmoCost < desiredAmmoCost
+                ? (basePellets > 1 ? Mathf.Max(1, Mathf.Min(desiredPellets, effectiveAmmoCost * basePellets)) : effectiveAmmoCost)
+                : desiredPellets;
+
+            // หักกระสุนทั้งนัดหลักและนัด Echo Burst (Double-Tap) ตามจำนวนที่ยิงจริง พร้อมรองรับโอกาส ammoSaveChance ต่อนัด
+            int ammoToSpend = 0;
+            if (artifactMods.ammoSaveChance > 0f)
+            {
+                for (int a = 0; a < effectiveAmmoCost; a++)
+                {
+                    if (Random.value >= artifactMods.ammoSaveChance) ammoToSpend++;
+                }
+            }
+            else
+            {
+                ammoToSpend = effectiveAmmoCost;
+            }
+
+            if (ammoToSpend > 0)
+            {
+                if (activeWeapon != null)
+                {
+                    activeWeapon.currentMagazine = Mathf.Max(0, activeWeapon.currentMagazine - ammoToSpend);
+                }
+                else
+                {
+                    _currentMagazine = Mathf.Max(0, _currentMagazine - ammoToSpend);
+                }
+            }
+            OnAmmoChanged?.Invoke();
+
             if (!isEchoBurst)
             {
-                // Decrement ammo (Artifact ammoSaveChance มีโอกาสไม่เสียกระสุน)
-                bool savedAmmo = artifactMods.ammoSaveChance > 0f && Random.value < artifactMods.ammoSaveChance;
-                if (!savedAmmo)
-                {
-                    if (activeWeapon != null)
-                    {
-                        activeWeapon.currentMagazine--;
-                    }
-                    else
-                    {
-                        _currentMagazine--;
-                    }
-                }
-                OnAmmoChanged?.Invoke();
-
                 // Set cooldown
                 float rate = activeWeapon != null ? activeWeapon.fireRate : fireRate;
                 if (artifactMods.fireRateMultiplier > 0f)
@@ -2600,7 +2627,6 @@ namespace TheLastEmpire
 
             Projectile weaponProjectilePrefab = activeWeapon != null ? activeWeapon.projectilePrefab : projectilePrefab;
 
-            int pellets = ((activeWeapon != null && activeWeapon.pelletsPerShot > 0) ? activeWeapon.pelletsPerShot : 1) + Mathf.Max(0, artifactMods.bonusPellets);
             float spread = (activeWeapon != null) ? activeWeapon.spreadAngle : 0f;
             if (isFlamethrowerWeapon)
             {
@@ -2789,8 +2815,8 @@ namespace TheLastEmpire
                 }
             }
 
-            // Double-Tap / Echo Burst Artifact: กดยิง 1 ที ยิงซ้ำตามอัตโนมัติ (เช่น Double-Tap Trigger -> ออก 2 ที)
-            if (!isEchoBurst && artifactMods.bonusBurstShots > 0 && activeWeapon != null)
+            // Double-Tap / Echo Burst Artifact: กดยิง 1 ที ยิงซ้ำตามอัตโนมัติ (หยุดอัตโนมัติถ้ากระสุนในแม็กหมดแล้ว)
+            if (!isEchoBurst && artifactMods.bonusBurstShots > 0 && activeWeapon != null && activeWeapon.currentMagazine > 0)
             {
                 StartCoroutine(FireEchoBurstRoutine(activeWeapon.weaponName, artifactMods.bonusBurstShots, 0.085f));
             }

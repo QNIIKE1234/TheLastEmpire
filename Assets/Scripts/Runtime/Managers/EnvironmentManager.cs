@@ -3588,6 +3588,63 @@ namespace TheLastEmpire
         /// (TLGround, TRGround, BLGround, BRGround, TGround, BGround, LGround, RGround) to provide an immersive
         /// background view matching the actual biomes of the neighboring stages on the World Map.
         /// </summary>
+        private List<GameObject> _cachedCampBgBuildings;
+        private List<GameObject> _cachedCampBgDecorations;
+
+        private void PopulateSurvivorCampBackgroundPools(List<GameObject> largeBuildings, List<GameObject> allDecorations)
+        {
+            if (_cachedCampBgBuildings == null)
+            {
+                _cachedCampBgBuildings = new List<GameObject>();
+                string[] bldgPaths =
+                {
+                    "Prefabs/Environment/Building/Building_CottageHouse",
+                    "Prefabs/Environment/Building/Building_AlpineChalet",
+                    "Prefabs/Environment/Building/Building_Townhouse",
+                    "Prefabs/Environment/Building/Building_CornerShop",
+                    "Prefabs/Environment/Building/Building_CanalHouse",
+                    "Prefabs/Environment/Building/House_Suburban_A",
+                    "Prefabs/Environment/Building/House_Suburban_B",
+                    "Prefabs/Environment/Building/Landmark_CampTentGreen",
+                    "Prefabs/Environment/Building/Landmark_CampTentTan",
+                    "Prefabs/Environment/Building/Landmark_GuardWatchtower",
+                    "Prefabs/Environment/Building/Landmark_WaterTower",
+                    "Prefabs/Environment/Building/Landmark_ParkGazebo"
+                };
+                for (int i = 0; i < bldgPaths.Length; i++)
+                {
+                    GameObject p = AddressableManager.LoadAsset<GameObject>(bldgPaths[i]) ?? Resources.Load<GameObject>(bldgPaths[i]);
+                    if (p != null) _cachedCampBgBuildings.Add(p);
+                }
+            }
+
+            if (_cachedCampBgDecorations == null)
+            {
+                _cachedCampBgDecorations = new List<GameObject>();
+                string[] decPaths =
+                {
+                    "Prefabs/Environment/Building/Cozy_Tree_Medium_01_MeadowOak",
+                    "Prefabs/Environment/Building/Cozy_Tree_Medium_02_ForestPine",
+                    "Prefabs/Environment/Building/Cozy_Tree_Medium_03_GoldenBirch",
+                    "Prefabs/Environment/Building/Cozy_Tree_Small_03_AutumnMini",
+                    "Prefabs/Environment/Building/Prop_BushFlowering_New",
+                    "Prefabs/Environment/Building/Prop_BushBerry_New",
+                    "Prefabs/Environment/Building/Prop_BushHedge_New",
+                    "Prefabs/Environment/Building/Prop_WoodenFence",
+                    "Prefabs/Environment/Craft/11_Wooden_Storage_Crate",
+                    "Prefabs/Environment/Craft/23_Wooden_Lantern_Post"
+                };
+                for (int i = 0; i < decPaths.Length; i++)
+                {
+                    GameObject p = AddressableManager.LoadAsset<GameObject>(decPaths[i]) ?? Resources.Load<GameObject>(decPaths[i]);
+                    if (p != null) _cachedCampBgDecorations.Add(p);
+                }
+            }
+
+            largeBuildings.AddRange(_cachedCampBgBuildings);
+            allDecorations.AddRange(_cachedCampBgDecorations);
+        }
+
         private void GenerateSurroundingBackgroundScenery(StageData stage, BiomeEnvConfig config)
         {
             if (_currentEnvContainer == null) return;
@@ -3675,7 +3732,18 @@ namespace TheLastEmpire
                 List<GameObject> largeBuildings = new List<GameObject>();
                 List<GameObject> allDecorations = new List<GameObject>();
 
-                if (zoneConfig.obstaclePrefabs != null)
+                bool isCampBackgroundZone =
+                    (neighborStage != null && !string.IsNullOrEmpty(neighborStage.assignedTemplateId) &&
+                     neighborStage.assignedTemplateId.IndexOf("SurvivorCamp", System.StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (zoneBiome == BiomeType.SpecialEvent && !string.IsNullOrEmpty(stage.assignedTemplateId) &&
+                     stage.assignedTemplateId.IndexOf("SurvivorCamp", System.StringComparison.OrdinalIgnoreCase) >= 0);
+
+                if (isCampBackgroundZone)
+                {
+                    PopulateSurvivorCampBackgroundPools(largeBuildings, allDecorations);
+                }
+
+                if (largeBuildings.Count == 0 && zoneConfig.obstaclePrefabs != null)
                 {
                     foreach (var p in zoneConfig.obstaclePrefabs)
                     {
@@ -3684,7 +3752,7 @@ namespace TheLastEmpire
                         else allDecorations.Add(p);
                     }
                 }
-                if (zoneConfig.decorationPrefabs != null)
+                if (allDecorations.Count == 0 && zoneConfig.decorationPrefabs != null)
                 {
                     foreach (var p in zoneConfig.decorationPrefabs)
                     {
