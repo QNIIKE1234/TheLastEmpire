@@ -22,7 +22,7 @@ MonoBehaviour:
   defaultQuantity: 1
   maxStackSize: 99
   themeColor: {r: 0.95, g: 0.65, b: 0.15, a: 1}
-  dropMaterial: {fileID: 2100000, guid: 20ba20516012b33707aa691d0ac26f98, type: 2}
+  dropMaterial: {fileID: 2100000, guid: df8a0b672303436db9d27aa21a688572, type: 2}
   damage: 0
   attackRadius: 0
   attackRate: 0

@@ -21,7 +21,7 @@ MonoBehaviour:
   sanityRestorationValue: 40
   defaultQuantity: 1
   themeColor: {r: 0.1, g: 1, b: 0.6, a: 1}
-  dropMaterial: {fileID: 2100000, guid: 273f3dd732b9dfa42b4a28620dd3ddab, type: 2}
+  dropMaterial: {fileID: 2100000, guid: 65a83f8ed3c5458fabedc763f696b517, type: 2}
   damage: 0
   attackRadius: 0
   attackRate: 0
