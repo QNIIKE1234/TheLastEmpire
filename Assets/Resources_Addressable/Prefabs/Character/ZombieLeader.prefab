@@ -481,6 +481,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.DamageDealer
   damageAmount: 80
   destroyOnHit: 0
+  repeatDamageInterval: 0.85
+  standingMeleeReach: 1.25
   tagToIgnore: Enemy
 --- !u!114 &7316103994302168049
 MonoBehaviour:
@@ -647,11 +649,15 @@ MonoBehaviour:
   - itemName: Rifle
     minQuantity: 1
     maxQuantity: 1
-    probability: 0.5
+    probability: 0.2
   - itemName: Money
     minQuantity: 500
     maxQuantity: 1500
     probability: 1
+  - itemName: Energy Bar
+    minQuantity: 1
+    maxQuantity: 4
+    probability: 0.1
 --- !u!136 &7490750758220301277
 CapsuleCollider:
   m_ObjectHideFlags: 0
