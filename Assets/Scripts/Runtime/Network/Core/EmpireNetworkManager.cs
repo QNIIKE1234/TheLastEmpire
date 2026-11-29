@@ -37,6 +37,7 @@ namespace TheLastEmpire.Network
         DamageNumberBroadcast = 32,
         EnemyDamageRequest = 33,
         StageEnemyProgressSync = 34,
+        InteriorClearSync = 35,
         LootSpawnBroadcast = 40,
         LootClaimRequest = 41,
         LootClaimResult = 42,
@@ -2017,6 +2018,23 @@ namespace TheLastEmpire.Network
 
                 case NetPacketType.StageEnemyProgressSync:
                     NetworkEnemyBridge.Instance?.ReceiveStageEnemyProgress(reader, isHost: _isHost, senderClientId: senderId);
+                    break;
+
+                case NetPacketType.InteriorClearSync:
+                    {
+                        string interiorKey = reader.ReadString();
+                        if (_isHost)
+                        {
+                            if (senderId == 0 || string.IsNullOrWhiteSpace(interiorKey)) break;
+
+                            BuildingInteriorManager.Instance?.ApplyNetworkInteriorCleared(interiorKey);
+                            SendPacket(NetPacketType.InteriorClearSync, w => w.Write(interiorKey));
+                        }
+                        else if (senderId == 0 && !string.IsNullOrWhiteSpace(interiorKey))
+                        {
+                            BuildingInteriorManager.Instance?.ApplyNetworkInteriorCleared(interiorKey);
+                        }
+                    }
                     break;
 
                 case NetPacketType.LootSpawnBroadcast:

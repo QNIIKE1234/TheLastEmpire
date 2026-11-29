@@ -64,6 +64,8 @@ namespace TheLastEmpire
         private bool _currentMirrorX = false;
         private bool _currentRoomIsAmbush = false;
         private bool _currentRoomClearedNotified = false;
+        private float _interiorClearSyncTimer = 0f;
+        private const float InteriorClearSyncInterval = 0.40f;
 
         private Vector3 _returnExteriorPos = Vector3.zero;
         private Vector3 _returnExteriorForward = Vector3.back;
@@ -291,6 +293,19 @@ namespace TheLastEmpire
 
             if (!_isInsideInterior || _isTransitioning) return;
 
+            // UDP packets are not reliable, so keep advertising a cleared room while the client remains inside it.
+            if (EmpireNetworkManager.IsOnlineClient &&
+                !string.IsNullOrEmpty(_currentInteriorKey) &&
+                _clearedInteriorKeys.Contains(_currentInteriorKey))
+            {
+                _interiorClearSyncTimer -= Time.unscaledDeltaTime;
+                if (_interiorClearSyncTimer <= 0f)
+                {
+                    _interiorClearSyncTimer = InteriorClearSyncInterval;
+                    ShareInteriorClearState(_currentInteriorKey);
+                }
+            }
+
             // Check if local player died while inside — restore exterior cleanly if dead & game over triggers
             PlayerController localPlayer = PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
             if (localPlayer == null) return;
@@ -340,8 +355,33 @@ namespace TheLastEmpire
                     _currentRoomClearedNotified = true;
                     _clearedInteriorKeys.Add(_currentInteriorKey);
                     PersistStateToJson();
+                    ShareInteriorClearState(_currentInteriorKey);
                     ShowBanner("BUILDING CLEARED", _currentDisplayName.ToUpperInvariant(), new Color(0.40f, 1f, 0.58f, 1f), 2.2f);
                 }
+            }
+        }
+
+        private void ShareInteriorClearState(string interiorKey)
+        {
+            if (string.IsNullOrWhiteSpace(interiorKey) || !EmpireNetworkManager.IsOnline || EmpireNetworkManager.Instance == null) return;
+
+            EmpireNetworkManager.Instance.SendPacket(NetPacketType.InteriorClearSync, w => w.Write(interiorKey));
+        }
+
+        public void ApplyNetworkInteriorCleared(string interiorKey)
+        {
+            if (string.IsNullOrWhiteSpace(interiorKey)) return;
+
+            EnsurePersistenceLoaded();
+            if (_clearedInteriorKeys.Add(interiorKey))
+            {
+                PersistStateToJson();
+            }
+
+            if (_isInsideInterior && string.Equals(interiorKey, _currentInteriorKey, StringComparison.Ordinal))
+            {
+                _currentRoomIsAmbush = true;
+                _currentRoomClearedNotified = true;
             }
         }
 
@@ -571,6 +611,11 @@ namespace TheLastEmpire
             _isTransitioning = true;
             LootUI.Instance?.HidePrompt();
 
+            if (_clearedInteriorKeys.Contains(_currentInteriorKey))
+            {
+                ShareInteriorClearState(_currentInteriorKey);
+            }
+
             if (LootUI.HasInstance && LootUI.Instance.IsOpen) LootUI.Instance.Close();
             if (StorageUI.HasInstance && StorageUI.Instance.IsOpen) StorageUI.Instance.Close();
 
@@ -617,6 +662,11 @@ namespace TheLastEmpire
         {
             _isTransitioning = true;
             LootUI.Instance?.HidePrompt();
+
+            if (_clearedInteriorKeys.Contains(_currentInteriorKey))
+            {
+                ShareInteriorClearState(_currentInteriorKey);
+            }
 
             // Close any open interior container UI cleanly before destroying room
             if (LootUI.HasInstance && LootUI.Instance.IsOpen) LootUI.Instance.Close();
@@ -1681,6 +1731,7 @@ namespace TheLastEmpire
             if (_clearedInteriorKeys.Contains(_currentInteriorKey))
             {
                 _currentRoomClearedNotified = true;
+                ShareInteriorClearState(_currentInteriorKey);
                 return;
             }
 
@@ -2781,6 +2832,7 @@ namespace TheLastEmpire
             if (_clearedInteriorKeys.Contains(_currentInteriorKey))
             {
                 _currentRoomClearedNotified = true;
+                ShareInteriorClearState(_currentInteriorKey);
                 return;
             }
 
