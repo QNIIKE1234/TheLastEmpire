@@ -451,7 +451,7 @@ namespace TheLastEmpire
                 _health = GetComponent<Health>();
                 if (_health != null)
                 {
-                    _health.SetMaxHealth(activeCharacterData.maxHealth, true);
+                    _health.SetMaxHealth(activeCharacterData.maxHealth * 2f, true);
                 }
 
                 if (_inventory != null && activeCharacterData.maxInventorySlots >= 18)
@@ -481,7 +481,7 @@ namespace TheLastEmpire
                 _health = GetComponent<Health>();
                 if (_health != null)
                 {
-                    _health.SetMaxHealth(playerConfig.maxHealth, true);
+                    _health.SetMaxHealth(playerConfig.maxHealth * 2f, true);
                 }
             }
         }

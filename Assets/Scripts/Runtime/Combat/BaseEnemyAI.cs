@@ -563,12 +563,21 @@ namespace TheLastEmpire
 
         protected virtual void FindPlayer()
         {
-            PlayerController player = TheLastEmpire.Network.PlayerRegistry.GetClosestAlivePlayer(transform.position)
-                                   ?? UnityEngine.Object.FindFirstObjectByType<PlayerController>();
+            PlayerController player = TheLastEmpire.Network.PlayerRegistry.GetClosestAlivePlayer(transform.position);
+            if (player == null && !TheLastEmpire.Network.EmpireNetworkManager.IsOnline)
+            {
+                player = PlayerController.Instance;
+            }
+
             if (player != null)
             {
                 playerTransform = player.transform;
                 playerHealth = player.PlayerHealth ?? player.GetComponent<Health>();
+            }
+            else
+            {
+                playerTransform = null;
+                playerHealth = null;
             }
         }
 
