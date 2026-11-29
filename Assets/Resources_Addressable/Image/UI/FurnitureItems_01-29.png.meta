@@ -1,4 +1,4 @@
-﻿fileFormatVersion: 2
+fileFormatVersion: 2
 guid: 6ad4c1c130e30b444a9e86aff5de6f3b
 TextureImporter:
   internalIDToNameTable: []
@@ -34,7 +34,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -113,10 +113,10 @@ TextureImporter:
       name: BUILD0024_WoodenWardrobe
       rect:
         serializedVersion: 2
-        x: 49
-        y: 901
-        width: 163
-        height: 175
+        x: 55
+        y: 912
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -135,10 +135,10 @@ TextureImporter:
       name: BUILD0025_MetalLockerCabinet
       rect:
         serializedVersion: 2
-        x: 267
-        y: 901
-        width: 169
-        height: 171
+        x: 275
+        y: 911
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -157,10 +157,10 @@ TextureImporter:
       name: BUILD0026_CarpentryCraftTable
       rect:
         serializedVersion: 2
-        x: 481
-        y: 901
-        width: 182
-        height: 168
+        x: 495
+        y: 912
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -179,10 +179,10 @@ TextureImporter:
       name: BUILD0027_ElectronicsCraftDesk
       rect:
         serializedVersion: 2
-        x: 708
-        y: 903
-        width: 176
-        height: 174
+        x: 724
+        y: 914
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -201,10 +201,10 @@ TextureImporter:
       name: BUILD0028_WoodenDiningChair
       rect:
         serializedVersion: 2
-        x: 930
-        y: 903
-        width: 173
-        height: 174
+        x: 941
+        y: 911
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -223,10 +223,10 @@ TextureImporter:
       name: BUILD0029_ComfyArmchair
       rect:
         serializedVersion: 2
-        x: 1151
-        y: 895
-        width: 183
-        height: 181
+        x: 1166
+        y: 911
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -245,10 +245,10 @@ TextureImporter:
       name: BUILD0030_WoodenSingleBed
       rect:
         serializedVersion: 2
-        x: 45
-        y: 683
-        width: 170
-        height: 173
+        x: 54
+        y: 694
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -267,10 +267,10 @@ TextureImporter:
       name: BUILD0031_AnalogRadio
       rect:
         serializedVersion: 2
-        x: 264
-        y: 683
-        width: 183
-        height: 165
+        x: 278
+        y: 690
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -289,10 +289,10 @@ TextureImporter:
       name: BUILD0032_DeskLamp
       rect:
         serializedVersion: 2
-        x: 495
-        y: 687
-        width: 157
-        height: 163
+        x: 496
+        y: 689
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -311,10 +311,10 @@ TextureImporter:
       name: BUILD0033_CookingPotStove
       rect:
         serializedVersion: 2
-        x: 710
-        y: 684
-        width: 170
-        height: 164
+        x: 720
+        y: 692
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -333,10 +333,10 @@ TextureImporter:
       name: BUILD0034_PlanterBox_Lime
       rect:
         serializedVersion: 2
-        x: 928
-        y: 684
-        width: 175
-        height: 180
+        x: 936
+        y: 692
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -355,10 +355,10 @@ TextureImporter:
       name: BUILD0035_PlanterBox_Potato
       rect:
         serializedVersion: 2
-        x: 1157
-        y: 685
-        width: 165
-        height: 179
+        x: 1167
+        y: 694
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -377,10 +377,10 @@ TextureImporter:
       name: BUILD0036_PlanterBox_Tomato
       rect:
         serializedVersion: 2
-        x: 51
-        y: 478
-        width: 165
-        height: 169
+        x: 56
+        y: 483
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -399,10 +399,10 @@ TextureImporter:
       name: BUILD0037_PlanterBox_Carrot
       rect:
         serializedVersion: 2
-        x: 271
-        y: 475
-        width: 172
-        height: 169
+        x: 280
+        y: 483
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -421,10 +421,10 @@ TextureImporter:
       name: BUILD0038_PlanterBox_Strawberry
       rect:
         serializedVersion: 2
-        x: 485
-        y: 477
-        width: 182
-        height: 172
+        x: 503
+        y: 482
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -443,10 +443,10 @@ TextureImporter:
       name: BUILD0039_VintageRefrigerator
       rect:
         serializedVersion: 2
-        x: 702
-        y: 470
-        width: 174
-        height: 173
+        x: 715
+        y: 482
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -465,10 +465,10 @@ TextureImporter:
       name: BUILD0040_MedicalWallCabinet
       rect:
         serializedVersion: 2
-        x: 923
-        y: 478
-        width: 186
-        height: 166
+        x: 938
+        y: 483
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -487,10 +487,10 @@ TextureImporter:
       name: BUILD0041_LeatherSofa
       rect:
         serializedVersion: 2
-        x: 1150
-        y: 475
-        width: 186
-        height: 174
+        x: 1162
+        y: 477
+        width: 160
+        height: 160
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -509,10 +509,10 @@ TextureImporter:
       name: BUILD0042_StandingFloorLamp
       rect:
         serializedVersion: 2
-        x: 55
-        y: 264
-        width: 161
-        height: 166
+        x: 54
+        y: 268
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -531,10 +531,10 @@ TextureImporter:
       name: BUILD0043_TallBookshelf
       rect:
         serializedVersion: 2
-        x: 255
-        y: 271
-        width: 182
-        height: 158
+        x: 277
+        y: 267
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -553,10 +553,10 @@ TextureImporter:
       name: BUILD0044_WoodenDiningTable
       rect:
         serializedVersion: 2
-        x: 481
-        y: 274
-        width: 179
-        height: 146
+        x: 497
+        y: 275
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -575,10 +575,10 @@ TextureImporter:
       name: BUILD0045_LowCoffeeTable
       rect:
         serializedVersion: 2
-        x: 709
-        y: 268
-        width: 177
-        height: 145
+        x: 725
+        y: 267
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -597,10 +597,10 @@ TextureImporter:
       name: BUILD0046_KitchenCounterSink
       rect:
         serializedVersion: 2
-        x: 917
-        y: 259
-        width: 196
-        height: 163
+        x: 942
+        y: 269
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -619,10 +619,10 @@ TextureImporter:
       name: BUILD0047_FirstAidStation
       rect:
         serializedVersion: 2
-        x: 1151
-        y: 254
-        width: 179
-        height: 172
+        x: 1168
+        y: 271
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -641,10 +641,10 @@ TextureImporter:
       name: BUILD0048_WeaponDisplayRack
       rect:
         serializedVersion: 2
-        x: 38
-        y: 51
-        width: 188
-        height: 159
+        x: 53
+        y: 57
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -663,10 +663,10 @@ TextureImporter:
       name: BUILD0049_WoodBurningStove
       rect:
         serializedVersion: 2
-        x: 264
+        x: 270
         y: 56
-        width: 173
-        height: 162
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -685,10 +685,10 @@ TextureImporter:
       name: BUILD0050_WallMountedTV
       rect:
         serializedVersion: 2
-        x: 477
-        y: 57
-        width: 178
-        height: 149
+        x: 496
+        y: 61
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -707,10 +707,10 @@ TextureImporter:
       name: BUILD0051_WovenAreaRug
       rect:
         serializedVersion: 2
-        x: 708
-        y: 58
-        width: 180
-        height: 147
+        x: 723
+        y: 61
+        width: 150
+        height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -729,9 +729,9 @@ TextureImporter:
       name: BUILD0052_PottedIndoorFern
       rect:
         serializedVersion: 2
-        x: 933
-        y: 52
-        width: 177
+        x: 945
+        y: 58
+        width: 150
         height: 150
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
@@ -763,6 +763,14 @@ TextureImporter:
     nameFileIdTable:
       BUILD0024_WoodenWardrobe: 500387367
       BUILD0025_MetalLockerCabinet: -348401184
+      BUILD0026_CarpentryCraftTable: 1955660544
+      BUILD0027_ElectronicsCraftDesk: 71197986
+      BUILD0028_WoodenDiningChair: -211525027
+      BUILD0029_ComfyArmchair: 49027044
+      BUILD0030_WoodenSingleBed: -678946584
+      BUILD0031_AnalogRadio: 2060865490
+      BUILD0032_DeskLamp: 100047828
+      BUILD0033_CookingPotStove: 1292823295
       BUILD0034_PlanterBox_Lime: -458426702
       BUILD0035_PlanterBox_Potato: 145767321
       BUILD0036_PlanterBox_Tomato: 1329634242
@@ -773,7 +781,6 @@ TextureImporter:
       BUILD0041_LeatherSofa: 73898212
       BUILD0042_StandingFloorLamp: -1652690988
       BUILD0043_TallBookshelf: 1704984994
-      BUILD0026_CarpentryCraftTable: 1955660544
       BUILD0044_WoodenDiningTable: 992991260
       BUILD0045_LowCoffeeTable: 1582533658
       BUILD0046_KitchenCounterSink: 420270284
@@ -783,13 +790,6 @@ TextureImporter:
       BUILD0050_WallMountedTV: -865620415
       BUILD0051_WovenAreaRug: 465895002
       BUILD0052_PottedIndoorFern: 725590024
-      BUILD0027_ElectronicsCraftDesk: 71197986
-      BUILD0028_WoodenDiningChair: -211525027
-      BUILD0029_ComfyArmchair: 49027044
-      BUILD0030_WoodenSingleBed: -678946584
-      BUILD0031_AnalogRadio: 2060865490
-      BUILD0032_DeskLamp: 100047828
-      BUILD0033_CookingPotStove: 1292823295
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

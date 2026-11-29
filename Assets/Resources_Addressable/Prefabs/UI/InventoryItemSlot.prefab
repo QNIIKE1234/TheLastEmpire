@@ -70,7 +70,7 @@ MonoBehaviour:
   badgeBackground: {fileID: 3463223807342323889}
   weaponBadgeIcon: {fileID: -1381026401, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
   artifactBadgeIcon: {fileID: -316508820, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
-  consumableBadgeIcon: {fileID: -975413317, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  consumableBadgeIcon: {fileID: 221432271, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
   materialBadgeIcon: {fileID: 1181076175, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
   ammoBadgeIcon: {fileID: -269134249, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
   moneyBadgeIcon: {fileID: 21300004, guid: 1a0d3e65f356b4c45a47efb79d0d6895, type: 3}
