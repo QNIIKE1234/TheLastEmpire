@@ -287,6 +287,8 @@ namespace TheLastEmpire
             _toastTimer = 2.5f;
         }
 
+        private Vector2 _panelScrollPos;
+
         private void OnGUI()
         {
             // 1. Toast Notification Banner
@@ -321,38 +323,125 @@ namespace TheLastEmpire
             if (!_showDebugGui) return;
 
             // 3. Spawner / Cheat Panel
-            float panelWidth = 350f;
-            float panelHeight = 615f;
+            float panelWidth = 360f;
+            float panelHeight = Mathf.Min(640f, Screen.height - 65f);
             float panelX = Screen.width - panelWidth - 10f;
             float panelY = 50f;
 
             GUI.backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.96f);
             GUILayout.BeginArea(new Rect(panelX, panelY, panelWidth, panelHeight), GUI.skin.box);
             {
+                // Quick Action Bar (Always visible right when pressing [F1])
+                GUILayout.BeginHorizontal();
+                {
+                    GUI.backgroundColor = new Color(0.20f, 0.78f, 0.44f);
+                    if (GUILayout.Button("Warp to Survivor Camp", GUILayout.Height(30)))
+                    {
+                        WarpToSurvivorCamp(-1);
+                    }
+                    GUI.backgroundColor = new Color(0.18f, 0.58f, 0.36f);
+                    if (GUILayout.Button("C1", GUILayout.Width(34), GUILayout.Height(30))) WarpToSurvivorCamp(0);
+                    if (GUILayout.Button("C2", GUILayout.Width(34), GUILayout.Height(30))) WarpToSurvivorCamp(1);
+                    if (GUILayout.Button("C3", GUILayout.Width(34), GUILayout.Height(30))) WarpToSurvivorCamp(2);
+                }
+                GUILayout.EndHorizontal();
+                GUI.backgroundColor = Color.white;
+                GUILayout.Space(4);
+
                 // Tab Selection Toolbar
                 string[] tabNames = new string[] { "Boss Spawner", "Time [T/N]", "Free / Shop", "Weather / Events" };
                 _selectedTab = GUILayout.Toolbar(_selectedTab, tabNames, GUILayout.Height(30));
 
                 GUILayout.Space(6);
 
-                if (_selectedTab == 0)
+                _panelScrollPos = GUILayout.BeginScrollView(_panelScrollPos);
                 {
-                    DrawBossSpawnerTab();
+                    if (_selectedTab == 0)
+                    {
+                        DrawBossSpawnerTab();
+                    }
+                    else if (_selectedTab == 1)
+                    {
+                        DrawTimeCheatTab();
+                    }
+                    else if (_selectedTab == 2)
+                    {
+                        DrawCraftCheatTab();
+                    }
+                    else
+                    {
+                        DrawEventsCheatTab();
+                    }
                 }
-                else if (_selectedTab == 1)
-                {
-                    DrawTimeCheatTab();
-                }
-                else if (_selectedTab == 2)
-                {
-                    DrawCraftCheatTab();
-                }
-                else
-                {
-                    DrawEventsCheatTab();
-                }
+                GUILayout.EndScrollView();
             }
             GUILayout.EndArea();
+        }
+
+        public void WarpToSurvivorCamp(int campIndex = -1)
+        {
+            var stm = StageTemplateManager.Instance;
+            var mapMgr = WorldMapManager.Instance;
+            if (stm == null || mapMgr == null || mapMgr.MapGenerator == null)
+            {
+                ShowToast("WorldMap / Survivor Camp not ready yet.");
+                return;
+            }
+
+            if (TheLastEmpire.Network.EmpireNetworkManager.IsOnlineClient)
+            {
+                ShowToast("Co-op: Only Host can warp party to Survivor Camp!");
+                return;
+            }
+
+            stm.StampDistrictsOntoWorldMap(mapMgr.MapGenerator);
+            var camps = stm.StampedSurvivorCampCenters;
+            if (camps == null || camps.Count == 0)
+            {
+                ShowToast("No Survivor Camp found on this world map.");
+                return;
+            }
+
+            int chosenIndex = campIndex;
+            if (chosenIndex < 0 || chosenIndex >= camps.Count)
+            {
+                // Pick nearest 3x3 Survivor Camp to current player stage coordinate
+                chosenIndex = 0;
+                int bestDistSq = int.MaxValue;
+                int px = mapMgr.CurrentPlayerX;
+                int py = mapMgr.CurrentPlayerY;
+                for (int i = 0; i < camps.Count; i++)
+                {
+                    int dx = camps[i].x - px;
+                    int dy = camps[i].y - py;
+                    int dSq = dx * dx + dy * dy;
+                    if (dSq < bestDistSq)
+                    {
+                        bestDistSq = dSq;
+                        chosenIndex = i;
+                    }
+                }
+            }
+
+            Vector2Int c = camps[chosenIndex];
+            if (TheLastEmpire.Network.EmpireNetworkManager.IsOnlineHost &&
+                TheLastEmpire.Network.NetworkStageSyncManager.Instance != null)
+            {
+                TheLastEmpire.Network.NetworkStageSyncManager.Instance.HostForceWarpPartyToStage(c.x, c.y);
+                ShowToast($"Warped Party to Survivor Camp #{chosenIndex + 1} ({c.x}, {c.y})!");
+            }
+            else
+            {
+                mapMgr.MovePlayer(c.x, c.y);
+                PlayerController lp = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+                if (lp != null)
+                {
+                    Rigidbody rb = lp.GetComponent<Rigidbody>();
+                    if (rb != null) rb.linearVelocity = Vector3.zero;
+                    lp.transform.position = new Vector3(0f, 0.5f, 0f);
+                }
+                ShowToast($"Warped to Survivor Camp #{chosenIndex + 1} ({c.x}, {c.y})!");
+            }
         }
 
         private void DrawEventsCheatTab()
@@ -521,21 +610,7 @@ namespace TheLastEmpire
                         GUI.backgroundColor = new Color(0.24f, 0.72f, 0.44f);
                         if (GUILayout.Button($"Camp {i + 1}\n({c.x},{c.y})", GUILayout.Height(36)))
                         {
-                            if (TheLastEmpire.Network.EmpireNetworkManager.IsOnlineHost &&
-                                TheLastEmpire.Network.NetworkStageSyncManager.Instance != null)
-                            {
-                                TheLastEmpire.Network.NetworkStageSyncManager.Instance.HostForceWarpPartyToStage(c.x, c.y);
-                            }
-                            else
-                            {
-                                mapMgr.MovePlayer(c.x, c.y);
-                                PlayerController lp = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
-                                if (lp != null)
-                                {
-                                    lp.transform.position = new Vector3(0f, 0.5f, 0f);
-                                }
-                            }
-                            ShowToast($"Warped to Survivor Camp #{i + 1} Center ({c.x}, {c.y})!");
+                            WarpToSurvivorCamp(i);
                         }
                     }
                     GUILayout.EndHorizontal();
