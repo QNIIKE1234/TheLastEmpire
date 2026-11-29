@@ -831,7 +831,7 @@
     "npcSpawns":  [
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_soren",
                           "npcName":  "Gate Guard Soren",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_WhiteRonin_Rigged",
                           "coolPoseState":  "Pose_09_RoninCrossed",

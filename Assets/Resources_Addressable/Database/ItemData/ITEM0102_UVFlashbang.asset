@@ -13,8 +13,10 @@ MonoBehaviour:
   m_Name: ITEM0102_UVFlashbang
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.ItemData
   itemName: UV Flashbang
-  description: "Active (Instant): Blinding UV burst lights up the night, stuns nearby enemies (8.5m) for 3.5s, reveals cloaked Aliens for 8s, and deals 180 UV damage (380 vs Aliens)."
-  icon: {fileID: 198010205, guid: 9c0b4a17e8f24d6b9a01c5e7d2f30098, type: 3}
+  description: 'Active (Instant): Blinding UV burst lights up the night, stuns nearby
+    enemies (8.5m) for 3.5s, reveals cloaked Aliens for 8s, and deals 180 UV damage
+    (380 vs Aliens).'
+  icon: {fileID: -1394529565, guid: 379edd1773da66846b54d574b832a5a0, type: 3}
   type: 3
   restorationValue: 0
   sanityRestorationValue: 0
@@ -41,3 +43,34 @@ MonoBehaviour:
     ammoType: 
     vfxPoolKey: 
     projectileVisualId: 
+  artifactConfig:
+    rarity: 0
+    compatibleWeaponNames: []
+    bonusDamage: 0
+    damageMultiplier: 0
+    bonusPelletsPerShot: 0
+    extraSpreadAngle: 0
+    fireRateMultiplier: 0
+    bonusMagazineSize: 0
+    magazineMultiplier: 1
+    dualWieldPistol: 0
+    reloadSpeedMultiplier: 0
+    bonusRange: 0
+    grantPierce: 0
+    grantAutomatic: 0
+    bonusCritChance: 0
+    bonusCritMultiplier: 0
+    bonusKnockback: 0
+    bonusStagger: 0
+    lifestealOnHit: 0
+    ammoSaveChance: 0
+    bonusBurstShots: 0
+    projectileScaleBonus: 0
+    rightClickSkillId: 
+    rightClickCooldown: 5
+    rightClickChargeDuration: 0
+    rightClickAmmoCost: 0
+    rightClickDamage: 0
+    rightClickRange: 0
+    rightClickUseFlatDamage: 0
+    shortEffectSummary: 

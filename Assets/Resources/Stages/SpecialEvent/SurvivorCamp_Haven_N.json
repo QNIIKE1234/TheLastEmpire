@@ -880,7 +880,7 @@
     "npcSpawns":  [
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_kael",
                           "npcName":  "Gate Guard Kael",
                           "modelPrefab":  "Prefabs/Character/Model/ChibiGhostOperator",
                           "coolPoseState":  "Pose_01_AssassinKnife",
@@ -902,7 +902,7 @@
                       },
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_cole",
                           "npcName":  "Gate Guard Cole",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_HeavyStriker_Rigged",
                           "coolPoseState":  "Pose_08_StrikerScan",

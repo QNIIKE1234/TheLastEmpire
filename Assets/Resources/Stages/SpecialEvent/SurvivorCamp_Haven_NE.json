@@ -831,7 +831,7 @@
     "npcSpawns":  [
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_dante",
                           "npcName":  "Gate Guard Dante",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_DreadBrawler_Rigged",
                           "coolPoseState":  "Pose_06_DreadGrab",
@@ -853,7 +853,7 @@
                       },
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_ren",
                           "npcName":  "Gate Guard Ren",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_WhiteRonin_Rigged",
                           "coolPoseState":  "Pose_09_RoninCrossed",

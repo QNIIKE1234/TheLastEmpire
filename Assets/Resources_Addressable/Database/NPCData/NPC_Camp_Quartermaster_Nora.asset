@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d6f4e3c2b1a09874e3c2b1a09874e3c, type: 3}
+  m_Name: NPC_Camp_Quartermaster_Nora
+  m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
+  npcId: camp_quartermaster_nora
+  npcName: Quartermaster Nora
+  npcTitle: Haven Quartermaster
+  npcType: 2
+  interactRange: 2.2
+  customModelPrefab: {fileID: 631766378235259773, guid: 4674af3bf8737f84abd250e7265d4a98, type: 3}
+  tintColor: {r: 1, g: 1, b: 1, a: 1}
+  characterImage: {fileID: 21300000, guid: 1c08cc755b12c0d4da40425271280e02, type: 3}
+  npcIcon: {fileID: -1193287764, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
+  npcPortrait: {fileID: 21300000, guid: 1c08cc755b12c0d4da40425271280e02, type: 3}
+  dialogueId: 
+  dialogueTree: {fileID: 0}
+  shopItems: []
+  isFree: 0

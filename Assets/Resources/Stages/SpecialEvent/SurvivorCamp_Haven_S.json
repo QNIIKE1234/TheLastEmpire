@@ -880,7 +880,7 @@
     "npcSpawns":  [
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_mercer",
                           "npcName":  "Gate Guard Mercer",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_HeavyStriker_Rigged",
                           "coolPoseState":  "Pose_08_StrikerScan",
@@ -902,7 +902,7 @@
                       },
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_kira",
                           "npcName":  "Gate Guard Kira",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_TacticalGirl_Rigged",
                           "coolPoseState":  "Pose_03_TacticalReach",

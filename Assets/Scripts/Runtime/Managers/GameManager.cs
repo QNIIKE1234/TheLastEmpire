@@ -1178,7 +1178,8 @@ namespace TheLastEmpire
 
         public void SpawnNPCInstance(NPCType type, Vector3 spawnPos, string npcId)
         {
-            SpawnNPCInstanceInternal(type, spawnPos, Quaternion.identity, npcId, allowDatabaseFallback: true);
+            // Default standalone spawns face toward the isometric camera (-Z) until a player approaches
+            SpawnNPCInstanceInternal(type, spawnPos, Quaternion.Euler(0f, 180f, 0f), npcId, allowDatabaseFallback: true);
         }
 
         private NPCController SpawnNPCInstanceInternal(NPCType type, Vector3 spawnPos, Quaternion spawnRot, string npcId, bool allowDatabaseFallback)

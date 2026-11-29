@@ -755,7 +755,7 @@
     "npcSpawns":  [
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_briggs",
                           "npcName":  "Gate Guard Briggs",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_HeavyStriker_Rigged",
                           "coolPoseState":  "Pose_08_StrikerScan",
@@ -777,7 +777,7 @@
                       },
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_jax",
                           "npcName":  "Gate Guard Jax",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_DreadBrawler_Rigged",
                           "coolPoseState":  "Pose_06_DreadGrab",

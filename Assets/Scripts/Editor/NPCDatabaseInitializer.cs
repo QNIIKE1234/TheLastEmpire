@@ -89,7 +89,18 @@ namespace TheLastEmpire.Editor
                 AssetDatabase.CreateAsset(db, dbPath);
             }
 
-            db.npcs = new List<NPCDataSO> { zack, elena, otto, maya, roy };
+            var allNpcs = new List<NPCDataSO> { zack, elena, otto, maya, roy };
+            string[] extraGuids = AssetDatabase.FindAssets("t:NPCDataSO", new[] { npcDataFolder });
+            foreach (string guid in extraGuids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                NPCDataSO extra = AssetDatabase.LoadAssetAtPath<NPCDataSO>(path);
+                if (extra != null && !allNpcs.Contains(extra))
+                {
+                    allNpcs.Add(extra);
+                }
+            }
+            db.npcs = allNpcs;
             EditorUtility.SetDirty(db);
             AssetDatabase.SaveAssets();
 

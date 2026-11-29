@@ -788,7 +788,7 @@
                       },
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_quartermaster_nora",
                           "npcName":  "Quartermaster Nora",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_CurlyGirl_Rigged",
                           "coolPoseState":  "Pose_07_CurlyHips",
@@ -810,7 +810,7 @@
                       },
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_runner_rina",
                           "npcName":  "Runner Rina",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_PunkGirl_Rigged",
                           "coolPoseState":  "Pose_02_BatShoulder",
@@ -898,7 +898,7 @@
                       },
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_tech_tessa",
                           "npcName":  "Tech Tessa",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_TacticalGirl_Rigged",
                           "coolPoseState":  "Pose_03_TacticalReach",
@@ -942,7 +942,7 @@
                       },
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_captain_kenji",
                           "npcName":  "Captain Kenji",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_WhiteRonin_Rigged",
                           "coolPoseState":  "Pose_09_RoninCrossed",

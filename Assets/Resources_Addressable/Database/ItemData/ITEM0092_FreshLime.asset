@@ -13,11 +13,14 @@ MonoBehaviour:
   m_Name: ITEM0092_FreshLime
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.ItemData
   itemName: Fresh Lime
-  description: Zesty home-grown lime harvested from a planter box. Restores 18 Hunger and 12 Sanity.
-  icon: {fileID: 21300030, guid: 1a0d3e65f356b4c45a47efb79d0d6895, type: 3}
+  description: Zesty home-grown lime harvested from a planter box. Restores 18 Hunger
+    and 12 Sanity.
+  icon: {fileID: 866963296, guid: 379edd1773da66846b54d574b832a5a0, type: 3}
   type: 2
   restorationValue: 18
   sanityRestorationValue: 12
+  waterRestorationValue: 0
+  maxStackSize: 0
   defaultQuantity: 1
   themeColor: {r: 0.55, g: 0.92, b: 0.28, a: 1}
   dropMaterial: {fileID: 2100000, guid: 4f9da2d218b027d4395a62f4b7bdb2aa, type: 2}
@@ -38,3 +41,35 @@ MonoBehaviour:
     isAutomatic: 0
     ammoType: 
     vfxPoolKey: 
+    projectileVisualId: 
+  artifactConfig:
+    rarity: 0
+    compatibleWeaponNames: []
+    bonusDamage: 0
+    damageMultiplier: 0
+    bonusPelletsPerShot: 0
+    extraSpreadAngle: 0
+    fireRateMultiplier: 0
+    bonusMagazineSize: 0
+    magazineMultiplier: 1
+    dualWieldPistol: 0
+    reloadSpeedMultiplier: 0
+    bonusRange: 0
+    grantPierce: 0
+    grantAutomatic: 0
+    bonusCritChance: 0
+    bonusCritMultiplier: 0
+    bonusKnockback: 0
+    bonusStagger: 0
+    lifestealOnHit: 0
+    ammoSaveChance: 0
+    bonusBurstShots: 0
+    projectileScaleBonus: 0
+    rightClickSkillId: 
+    rightClickCooldown: 5
+    rightClickChargeDuration: 0
+    rightClickAmmoCost: 0
+    rightClickDamage: 0
+    rightClickRange: 0
+    rightClickUseFlatDamage: 0
+    shortEffectSummary: 

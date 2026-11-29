@@ -532,20 +532,31 @@ namespace TheLastEmpire
 
         /// <summary>
         /// Applies per-spawn overrides from a JSON StageTemplateData NPC entry (name, role, model prefab, pose, speech lines).
+        /// When this NPC is backed by an NPCDataSO (via npcId), the ScriptableObject remains the source of truth for identity,
+        /// role, shop inventory, dialogue, portraits, and custom model prefab; the JSON only fills empty fields plus pose/speech.
         /// </summary>
         public void ApplyTemplateOverride(StageNPCSpawnPoint cfg)
         {
             if (cfg == null) return;
 
-            npcType = cfg.npcType;
-            if (npcType != NPCType.Shop)
+            bool hasDataSO = npcData != null;
+
+            if (!hasDataSO)
             {
-                shopItems = new System.Collections.Generic.List<ShopItemConfig>();
+                npcType = cfg.npcType;
+                if (npcType != NPCType.Shop)
+                {
+                    shopItems = new System.Collections.Generic.List<ShopItemConfig>();
+                }
             }
 
-            if (!string.IsNullOrWhiteSpace(cfg.npcName))
+            if ((!hasDataSO || string.IsNullOrWhiteSpace(npcName)) && !string.IsNullOrWhiteSpace(cfg.npcName))
             {
                 npcName = cfg.npcName.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(npcName))
+            {
                 gameObject.name = $"NPC_{npcName.Replace(" ", "_")}";
                 TMPro.TMP_Text textToUpdate = nameTextHUD != null ? nameTextHUD : GetComponentInChildren<TMPro.TMP_Text>();
                 if (textToUpdate != null)
@@ -554,7 +565,7 @@ namespace TheLastEmpire
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(cfg.dialogueId))
+            if ((!hasDataSO || (string.IsNullOrWhiteSpace(dialogueId) && dialogueTree == null)) && !string.IsNullOrWhiteSpace(cfg.dialogueId))
             {
                 dialogueId = cfg.dialogueId.Trim();
             }
@@ -571,7 +582,8 @@ namespace TheLastEmpire
 
             _initialRotation = transform.rotation;
 
-            if (!string.IsNullOrWhiteSpace(cfg.modelPrefab))
+            bool needsModelFromTemplate = (!hasDataSO || npcData.customModelPrefab == null) && !string.IsNullOrWhiteSpace(cfg.modelPrefab);
+            if (needsModelFromTemplate)
             {
                 GameObject modelPrefab = LoadCharacterModelPrefab(cfg.modelPrefab.Trim());
                 if (modelPrefab != null)
@@ -584,10 +596,14 @@ namespace TheLastEmpire
                     Debug.LogWarning($"[NPCController] Could not resolve modelPrefab '{cfg.modelPrefab}' for NPC '{npcName}'.");
                 }
             }
-            else if (_animator != null && useCoolStandPose)
+            else
             {
-                _resolvedCoolPoseState = ResolveCoolPoseStateName();
-                PlayStandingPose(false, instant: true);
+                CharacterToonOutline.AttachOrRefresh(gameObject);
+                if (_animator != null && useCoolStandPose)
+                {
+                    _resolvedCoolPoseState = ResolveCoolPoseStateName();
+                    PlayStandingPose(false, instant: true);
+                }
             }
         }
 
@@ -659,9 +675,9 @@ namespace TheLastEmpire
 
             if (targetRoot != null)
             {
-                // ตั้งค่า Transform ของ ModelRoot ตามค่ามาตรฐาน: Pos (0, -0.9, 0), Rot (0, 180, 0), Scale (0.7, 0.7, 0.7)
+                // ตั้งค่า Transform ของ ModelRoot ตามค่ามาตรฐาน: Pos (0, -0.9, 0), Rot (0, 0, 0) ให้หน้าโมเดลตรงกับ +Z ของ transform, Scale (0.7, 0.7, 0.7)
                 targetRoot.localPosition = new Vector3(0f, -0.9f, 0f);
-                targetRoot.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                targetRoot.localRotation = Quaternion.identity;
                 targetRoot.localScale = new Vector3(0.7f, 0.7f, 0.7f);
 
                 GameObject model = Instantiate(customModelPrefab, targetRoot);

@@ -899,7 +899,7 @@
     "npcSpawns":  [
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_vance",
                           "npcName":  "Gate Guard Vance",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_HeavyStriker_Rigged",
                           "coolPoseState":  "Pose_08_StrikerScan",
@@ -921,7 +921,7 @@
                       },
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_marcus",
                           "npcName":  "Gate Guard Marcus",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_BlueOperative_Rigged",
                           "coolPoseState":  "Pose_10_BlueOperative",

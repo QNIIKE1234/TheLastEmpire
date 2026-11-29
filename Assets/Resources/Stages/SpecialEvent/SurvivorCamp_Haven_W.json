@@ -755,7 +755,7 @@
     "npcSpawns":  [
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_rook",
                           "npcName":  "Gate Guard Rook",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_BlueOperative_Rigged",
                           "coolPoseState":  "Pose_10_BlueOperative",
@@ -777,7 +777,7 @@
                       },
                       {
                           "npcType":  2,
-                          "npcId":  "",
+                          "npcId":  "camp_guard_hale",
                           "npcName":  "Gate Guard Hale",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_TacticalGirl_Rigged",
                           "coolPoseState":  "Pose_03_TacticalReach",
