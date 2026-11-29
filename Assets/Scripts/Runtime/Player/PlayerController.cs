@@ -4542,11 +4542,12 @@ namespace TheLastEmpire
             if (aimDir.sqrMagnitude < 0.001f) aimDir = Vector3.forward;
             aimDir.Normalize();
 
-            // Auto-lock onto the best alive enemy (preferring enemies near aim direction, else nearest enemy in range)
-            Transform lockedTarget = FindAutoLockEnemyTarget(aimDir, maxLockRange);
-            Vector3 fallbackPos = transform.position + aimDir * 12f;
-            fallbackPos.y = 0f;
-            Vector3 initialTargetPos = lockedTarget != null ? lockedTarget.position : fallbackPos;
+            // Match lock-on target count directly to weapon projectiles-per-shot (base + bonusPellets from Artifacts e.g. Triple Salvo Rack)
+            int baseShots = (activeWeapon != null && activeWeapon.pelletsPerShot > 0) ? activeWeapon.pelletsPerShot : 1;
+            int lockCount = Mathf.Max(1, baseShots + Mathf.Max(0, mods.bonusPellets));
+
+            // Acquire lockCount targets; if fewer enemies than lockCount exist in range, round-robin stack locks across them
+            System.Collections.Generic.List<Transform> lockedTargets = FindAutoLockEnemyTargets(aimDir, maxLockRange, lockCount);
 
             float basePlayerDamage = (activeCharacterData != null && activeCharacterData.baseRangedDamage > 0) ? activeCharacterData.baseRangedDamage : 10f;
             float itemDamage = 0f;
@@ -4557,29 +4558,88 @@ namespace TheLastEmpire
             }
             float missileDmg = Mathf.Max(1f, (basePlayerDamage + itemDamage + mods.bonusDamage) * Mathf.Max(0.1f, 1f + mods.damageMultiplier) * Mathf.Max(0.5f, mods.rightClickDamage));
 
-            Vector3 launchPos = transform.position + Vector3.up * 1.15f + aimDir * 0.45f;
-            CameraFollow.TriggerShake(0.14f, 0.25f);
-            TriggerMuzzleFlashLight();
-            AlertEnemiesToGunshot();
+            Vector3 rightDir = new Vector3(aimDir.z, 0f, -aimDir.x);
+            Vector3 baseFallbackPos = transform.position + aimDir * 12f;
+            baseFallbackPos.y = 0f;
 
-            // Notify Co-op teammates to replicate the exact sky-launch homing missile visual
-            NotifyNetworkMelee(launchPos, initialTargetPos, activeWeapon.weaponName, 106, missileDmg, maxLockRange);
+            if (lockCount > 1 && lockedTargets.Count > 0 && DamageNumberManager.Instance != null)
+            {
+                DamageNumberManager.Instance.SpawnDamageNumber(
+                    transform.position + Vector3.up * 2.2f,
+                    0f,
+                    false,
+                    $"LOCK x{lockCount}"
+                );
+            }
 
-            yield return StartCoroutine(JavelinMissileFlightRoutine(
-                launchPos,
-                lockedTarget,
-                initialTargetPos,
-                missileDmg,
-                activeWeapon.weaponName,
-                mods,
-                applyDamage: true));
+            var targetStackCounts = new System.Collections.Generic.Dictionary<Transform, int>();
+            const float salvoInterval = 0.085f;
+
+            for (int i = 0; i < lockCount; i++)
+            {
+                if (!gameObject.activeInHierarchy || (_health != null && _health.IsDead))
+                    yield break;
+
+                Transform lockedTarget = (i < lockedTargets.Count) ? lockedTargets[i] : null;
+
+                // Spread missile launch & sky-arc slightly so stacked multi-locks fan out cleanly in midair
+                float centeredOffset = lockCount > 1 ? (i - (lockCount - 1) * 0.5f) : 0f;
+                Vector3 missileLaunchPos = transform.position + Vector3.up * 1.15f + aimDir * 0.45f + rightDir * (centeredOffset * 0.28f);
+
+                Vector3 initialTargetPos;
+                int stackIndex = 0;
+                if (lockedTarget != null && lockedTarget.gameObject.activeInHierarchy)
+                {
+                    initialTargetPos = lockedTarget.position;
+                    if (targetStackCounts.TryGetValue(lockedTarget, out int prevCount))
+                    {
+                        stackIndex = prevCount;
+                    }
+                    targetStackCounts[lockedTarget] = stackIndex + 1;
+                }
+                else
+                {
+                    // Blind salvo fallback spread when no enemies are within lock range
+                    float spreadAngle = centeredOffset * 11f;
+                    Vector3 spreadDir = Quaternion.Euler(0f, spreadAngle, 0f) * aimDir;
+                    initialTargetPos = transform.position + spreadDir * 12f;
+                    initialTargetPos.y = 0f;
+                }
+
+                CameraFollow.TriggerShake(0.12f, lockCount > 1 ? 0.18f : 0.25f);
+                TriggerMuzzleFlashLight();
+                if (i == 0) AlertEnemiesToGunshot();
+
+                // Notify Co-op teammates to replicate each exact sky-launch homing missile visual
+                NotifyNetworkMelee(missileLaunchPos, initialTargetPos, activeWeapon.weaponName, 106, missileDmg, maxLockRange);
+
+                StartCoroutine(JavelinMissileFlightRoutine(
+                    missileLaunchPos,
+                    lockedTarget,
+                    initialTargetPos,
+                    missileDmg,
+                    activeWeapon.weaponName,
+                    mods,
+                    applyDamage: true,
+                    applyHostKnockback: false,
+                    salvoIndex: i,
+                    salvoTotal: lockCount,
+                    targetStackIndex: stackIndex));
+
+                if (i + 1 < lockCount)
+                {
+                    yield return new WaitForSeconds(salvoInterval);
+                }
+            }
         }
 
-        private Transform FindAutoLockEnemyTarget(Vector3 aimDir, float maxRange)
+        private System.Collections.Generic.List<Transform> FindAutoLockEnemyTargets(Vector3 aimDir, float maxRange, int lockCount)
         {
+            var result = new System.Collections.Generic.List<Transform>(lockCount);
+            if (lockCount <= 0) return result;
+
             BaseEnemyAI[] enemies = Object.FindObjectsByType<BaseEnemyAI>(FindObjectsSortMode.None);
-            Transform best = null;
-            float bestScore = float.MaxValue;
+            var scored = new System.Collections.Generic.List<(Transform tr, float score)>();
 
             for (int i = 0; i < enemies.Length; i++)
             {
@@ -4597,17 +4657,33 @@ namespace TheLastEmpire
                 // Prefer targets in front of aim direction while still locking any nearby enemy automatically
                 float anglePenalty = (1f - dot) * 6.5f;
                 float score = dist + anglePenalty;
-                if (score < bestScore)
-                {
-                    bestScore = score;
-                    best = ai.transform;
-                }
+                scored.Add((ai.transform, score));
             }
-            return best;
+
+            if (scored.Count == 0) return result;
+
+            scored.Sort((a, b) => a.score.CompareTo(b.score));
+
+            // Round-robin fill: locks distinct enemies first, then stacks duplicate locks when enemies < lockCount
+            for (int i = 0; i < lockCount; i++)
+            {
+                result.Add(scored[i % scored.Count].tr);
+            }
+            return result;
         }
+
+        private float _remoteJavelinLastTime = -10f;
+        private int _remoteJavelinSalvoSeq = 0;
 
         public void SpawnRemoteVisualJavelinMissile(Vector3 launchPos, Vector3 targetPos)
         {
+            if (Time.time - _remoteJavelinLastTime > 0.35f)
+            {
+                _remoteJavelinSalvoSeq = 0;
+            }
+            int seq = _remoteJavelinSalvoSeq++;
+            _remoteJavelinLastTime = Time.time;
+
             // Find nearest enemy to targetPos on remote client/host for live tracking visual
             Transform tracked = null;
             BaseEnemyAI[] enemies = Object.FindObjectsByType<BaseEnemyAI>(FindObjectsSortMode.None);
@@ -4624,6 +4700,19 @@ namespace TheLastEmpire
             }
             bool applyHostKnockback = TheLastEmpire.Network.EmpireNetworkManager.IsOnlineHost;
             StartCoroutine(JavelinMissileFlightRoutine(launchPos, tracked, targetPos, 0f, "Rocket Launcher", default, applyDamage: false, applyHostKnockback: applyHostKnockback));
+            int fanIdx = (seq == 0) ? 0 : ((seq % 2 == 1) ? ((seq + 1) / 2) : -(seq / 2));
+            StartCoroutine(JavelinMissileFlightRoutine(
+                launchPos,
+                tracked,
+                targetPos,
+                0f,
+                "Rocket Launcher",
+                default,
+                applyDamage: false,
+                applyHostKnockback: applyHostKnockback,
+                salvoIndex: fanIdx + 2,
+                salvoTotal: 5,
+                targetStackIndex: seq));
         }
 
         private System.Collections.IEnumerator JavelinMissileFlightRoutine(
@@ -4634,16 +4723,19 @@ namespace TheLastEmpire
             string weaponName,
             WeaponArtifactModifiers mods,
             bool applyDamage,
-            bool applyHostKnockback = false)
+            bool applyHostKnockback = false,
+            int salvoIndex = 0,
+            int salvoTotal = 1,
+            int targetStackIndex = 0)
         {
-            // 1. Target-Lock Ground Reticle under the locked enemy
+            // 1. Target-Lock Ground Reticle under the locked enemy (scales slightly per stacked lock so multi-locks stay visible)
             Sprite lockSp = HitboxSpriteLibrary.CornerLockBrackets ?? HitboxSpriteLibrary.TargetBullseye;
             SpriteRenderer lockSr = lockSp != null
                 ? HitboxSpriteLibrary.CreateGroundSpriteIndicator("JavelinLockReticle", null, lockSp, new Color(1f, 0.16f, 0.12f, 0.82f), 8)
                 : null;
             if (lockSr != null)
             {
-                HitboxSpriteLibrary.SetWorldDiameter(lockSr, 2.4f);
+                HitboxSpriteLibrary.SetWorldDiameter(lockSr, 2.25f + targetStackIndex * 0.45f);
             }
 
             // 2. Procedural 3D Homing Missile + Glowing Fiery Exhaust Trail
@@ -4692,14 +4784,21 @@ namespace TheLastEmpire
                 new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.65f, 0.55f), new GradientAlphaKey(0f, 1f) });
             tr.colorGradient = grad;
 
-            // 3. Phase 1 (0.36s): Blast straight UP into the sky!
+            // 3. Phase 1 (0.36s): Blast straight UP into the sky with slight fanned salvo arc!
             //    Phase 2 (0.54s): Homing top-attack dive straight down onto the moving locked target!
             const float launchUpDur = 0.36f;
             const float diveDur = 0.54f;
             float totalDur = launchUpDur + diveDur;
             float elapsed = 0f;
-            Vector3 skyApex = launchPos + Vector3.up * 10.5f;
+            float centered = salvoTotal > 1 ? (salvoIndex - (salvoTotal - 1) * 0.5f) : 0f;
+            Vector3 toInit = lastKnownTargetPos - launchPos;
+            toInit.y = 0f;
+            Vector3 sideAxis = toInit.sqrMagnitude > 0.01f
+                ? Vector3.Cross(Vector3.up, toInit.normalized)
+                : transform.right;
+            Vector3 skyApex = launchPos + Vector3.up * (10.5f + targetStackIndex * 0.9f) + sideAxis * (centered * 1.15f);
             Vector3 prevPos = launchPos;
+            float reticleSpinSpeed = (targetStackIndex % 2 == 0) ? 160f : -190f;
 
             while (elapsed < totalDur)
             {
@@ -4715,8 +4814,8 @@ namespace TheLastEmpire
 
                 if (lockSr != null)
                 {
-                    lockSr.transform.position = new Vector3(lastKnownTargetPos.x, 0.09f, lastKnownTargetPos.z);
-                    lockSr.transform.Rotate(0f, 0f, 160f * Time.deltaTime, Space.Self);
+                    lockSr.transform.position = new Vector3(lastKnownTargetPos.x, 0.09f + targetStackIndex * 0.01f, lastKnownTargetPos.z);
+                    lockSr.transform.Rotate(0f, 0f, reticleSpinSpeed * Time.deltaTime, Space.Self);
                 }
 
                 Vector3 pos;

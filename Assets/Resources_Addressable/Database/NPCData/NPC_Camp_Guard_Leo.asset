@@ -17,7 +17,7 @@ MonoBehaviour:
   npcTitle: Southwest Barracks Guard
   npcType: 2
   interactRange: 2.2
-  customModelPrefab: {fileID: 5721804549086991470, guid: 9b40bb4bda7b13140b314669d2ffe99f, type: 3}
+  customModelPrefab: {fileID: 1081917375903015341, guid: 0522a0c809c9fad4caa342b4e339c09b, type: 3}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
   characterImage: {fileID: -1489958735, guid: efff8078cbc99484885077a0602f7c40, type: 3}
   npcIcon: {fileID: -316867237, guid: bcd2e74f786231949af299fce984e7ef, type: 3}

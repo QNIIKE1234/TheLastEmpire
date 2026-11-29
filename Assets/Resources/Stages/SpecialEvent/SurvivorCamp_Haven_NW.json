@@ -901,8 +901,8 @@
                           "npcType":  2,
                           "npcId":  "camp_guard_vance",
                           "npcName":  "Gate Guard Vance",
-                          "modelPrefab":  "Prefabs/Character/Model/Chibi_HeavyStriker_Rigged",
-                          "coolPoseState":  "Pose_08_StrikerScan",
+                          "modelPrefab":  "Prefabs/Character/Model/Chibi_DreadBrawler_Rigged",
+                          "coolPoseState":  "Pose_06_DreadGrab",
                           "dialogueId":  "",
                           "approachLines":  [
                                                 "Guard Vance: Northwest bastion is clear. Keep your gear ready.",

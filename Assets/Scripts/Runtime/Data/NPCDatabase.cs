@@ -45,8 +45,46 @@ namespace TheLastEmpire
 
         public NPCDataSO GetNPCById(string id)
         {
-            if (string.IsNullOrEmpty(id) || npcs == null) return null;
-            return npcs.Find(n => n != null && string.Equals(n.npcId, id, StringComparison.OrdinalIgnoreCase));
+            if (string.IsNullOrEmpty(id)) return null;
+
+            if (npcs != null)
+            {
+                NPCDataSO match = npcs.Find(n => n != null && string.Equals(n.npcId, id, StringComparison.OrdinalIgnoreCase));
+                if (match != null) return match;
+            }
+
+            // Runtime fallback: scan loaded NPCDataSO instances in memory
+            NPCDataSO[] loaded = Resources.FindObjectsOfTypeAll<NPCDataSO>();
+            if (loaded != null)
+            {
+                for (int i = 0; i < loaded.Length; i++)
+                {
+                    if (loaded[i] != null && string.Equals(loaded[i].npcId, id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return loaded[i];
+                    }
+                }
+            }
+
+#if UNITY_EDITOR
+            // Editor fallback: locate NPCDataSO directly from AssetDatabase even before Addressables rebuild
+            string[] guids = UnityEditor.AssetDatabase.FindAssets("t:NPCDataSO");
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guids[i]);
+                NPCDataSO asset = UnityEditor.AssetDatabase.LoadAssetAtPath<NPCDataSO>(path);
+                if (asset != null && string.Equals(asset.npcId, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (npcs != null && !npcs.Contains(asset))
+                    {
+                        npcs.Add(asset);
+                    }
+                    return asset;
+                }
+            }
+#endif
+
+            return null;
         }
 
         public NPCDataSO GetDefaultMerchant()

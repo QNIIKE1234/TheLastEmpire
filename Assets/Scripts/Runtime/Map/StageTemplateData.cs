@@ -42,6 +42,7 @@ namespace TheLastEmpire
         public string coolPoseState = "";    // Optional Animator standing pose override (e.g. "Pose_10_BlueOperative")
         public string dialogueId = "";       // Optional DialogueDatabase ID override
         public string[] approachLines;       // Optional English speech lines on approach or interaction
+        public bool startSitting = false;    // Optional: NPC sits on a bench/seat in the camp instead of standing
         public Vector3 position;
         public Vector3 rotation;
     }

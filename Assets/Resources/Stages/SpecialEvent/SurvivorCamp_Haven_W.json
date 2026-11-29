@@ -779,8 +779,8 @@
                           "npcType":  2,
                           "npcId":  "camp_guard_hale",
                           "npcName":  "Gate Guard Hale",
-                          "modelPrefab":  "Prefabs/Character/Model/Chibi_TacticalGirl_Rigged",
-                          "coolPoseState":  "Pose_03_TacticalReach",
+                          "modelPrefab":  "Prefabs/Character/Model/Chibi_CurlyGirl_Rigged",
+                          "coolPoseState":  "Pose_07_CurlyHips",
                           "dialogueId":  "",
                           "approachLines":  [
                                                 "Guard Hale: Perimeter sensors show zero hostiles near the West Gate.",

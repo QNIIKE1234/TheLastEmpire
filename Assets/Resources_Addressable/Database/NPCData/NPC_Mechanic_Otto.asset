@@ -17,7 +17,7 @@ MonoBehaviour:
   npcTitle: Imperial Gunsmith
   npcType: 0
   interactRange: 2
-  customModelPrefab: {fileID: 1301736540506580635, guid: 95e86186640ea0f45a5d0556a3083ae6, type: 3}
+  customModelPrefab: {fileID: 6737355287037854459, guid: c60a1a51c19681a4fbae5c6b077986df, type: 3}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
   characterImage: {fileID: 21300000, guid: 2ebe1dd74732d1a47a4bd4513df80583, type: 3}
   npcIcon: {fileID: -1381026401, guid: bcd2e74f786231949af299fce984e7ef, type: 3}

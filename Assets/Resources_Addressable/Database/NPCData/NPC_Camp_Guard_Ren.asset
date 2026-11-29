@@ -17,7 +17,7 @@ MonoBehaviour:
   npcTitle: Northeast Watch Guard
   npcType: 2
   interactRange: 2.2
-  customModelPrefab: {fileID: 6280629585278500868, guid: fd3d34da241efb5408b16f6b8b2ac28a, type: 3}
+  customModelPrefab: {fileID: 1081917375903015341, guid: 0522a0c809c9fad4caa342b4e339c09b, type: 3}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
   characterImage: {fileID: 21300000, guid: 192c0ce13787ed04d83ab6ae32f7e3d1, type: 3}
   npcIcon: {fileID: -316867237, guid: bcd2e74f786231949af299fce984e7ef, type: 3}

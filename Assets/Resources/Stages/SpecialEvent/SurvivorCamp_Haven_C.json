@@ -15,9 +15,9 @@
                           "prefabName":  "Landmark_MarketStall_Blue",
                           "resourcePath":  "Prefabs/Environment/Building/Landmark_MarketStall_Blue",
                           "position":  {
-                                           "x":  -17.8,
+                                           "x":  -13.6,
                                            "y":  0,
-                                           "z":  8.2
+                                           "z":  8.8
                                        },
                           "rotation":  {
                                            "x":  0,
@@ -34,9 +34,9 @@
                           "prefabName":  "Landmark_MarketStall_Red",
                           "resourcePath":  "Prefabs/Environment/Building/Landmark_MarketStall_Red",
                           "position":  {
-                                           "x":  -11.5,
+                                           "x":  -8.8,
                                            "y":  0,
-                                           "z":  9
+                                           "z":  8.8
                                        },
                           "rotation":  {
                                            "x":  0,
@@ -59,7 +59,7 @@
                                        },
                           "rotation":  {
                                            "x":  0,
-                                           "y":  200,
+                                           "y":  180,
                                            "z":  0
                                        },
                           "scale":  {
@@ -97,7 +97,7 @@
                                        },
                           "rotation":  {
                                            "x":  0,
-                                           "y":  20,
+                                           "y":  0,
                                            "z":  0
                                        },
                           "scale":  {
@@ -126,16 +126,16 @@
                                     }
                       },
                       {
-                          "prefabName":  "Landmark_CafePatio",
-                          "resourcePath":  "Prefabs/Environment/Building/Landmark_CafePatio",
+                          "prefabName":  "Building_Townhouse",
+                          "resourcePath":  "Prefabs/Environment/Building/Building_Townhouse",
                           "position":  {
-                                           "x":  17.8,
+                                           "x":  18,
                                            "y":  0,
-                                           "z":  -8
+                                           "z":  -8.4
                                        },
                           "rotation":  {
                                            "x":  0,
-                                           "y":  340,
+                                           "y":  0,
                                            "z":  0
                                        },
                           "scale":  {
@@ -167,9 +167,9 @@
                           "prefabName":  "Cozy_Tree_Small_03_AutumnMini",
                           "resourcePath":  "Prefabs/Environment/Building/Cozy_Tree_Small_03_AutumnMini",
                           "position":  {
-                                           "x":  -21.6,
+                                           "x":  -23.4,
                                            "y":  0,
-                                           "z":  9.4
+                                           "z":  9.8
                                        },
                           "rotation":  {
                                            "x":  0,
@@ -231,6 +231,25 @@
                           "rotation":  {
                                            "x":  0,
                                            "y":  310,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Building_AlpineChalet",
+                          "resourcePath":  "Prefabs/Environment/Building/Building_AlpineChalet",
+                          "position":  {
+                                           "x":  -19.5,
+                                           "y":  0,
+                                           "z":  8.2
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  180,
                                            "z":  0
                                        },
                           "scale":  {
@@ -900,8 +919,8 @@
                           "npcType":  2,
                           "npcId":  "camp_tech_tessa",
                           "npcName":  "Tech Tessa",
-                          "modelPrefab":  "Prefabs/Character/Model/Chibi_TacticalGirl_Rigged",
-                          "coolPoseState":  "Pose_03_TacticalReach",
+                          "modelPrefab":  "Prefabs/Character/Model/Chibi_DreadBrawler_Rigged",
+                          "coolPoseState":  "Pose_06_DreadGrab",
                           "dialogueId":  "",
                           "approachLines":  [
                                                 "Tessa: Helping Otto tune the perimeter turrets for the night shift.",
@@ -959,6 +978,29 @@
                           "rotation":  {
                                            "x":  0,
                                            "y":  305,
+                                           "z":  0
+                                       }
+                      },
+                      {
+                          "npcType":  2,
+                          "npcId":  "camp_sitter_liam",
+                          "npcName":  "Scout Liam",
+                          "modelPrefab":  "Prefabs/Character/Model/Chibi_BlueOperative_Rigged",
+                          "coolPoseState":  "",
+                          "dialogueId":  "",
+                          "approachLines":  [
+                                                "Liam: Pull up a seat by the fire, survivor. Nothing beats a warm break after a run.",
+                                                "Liam: Feel free to rest inside the camp houses and buildings — the walls keep the horde out."
+                                            ],
+                          "startSitting":  true,
+                          "position":  {
+                                           "x":  -5.95,
+                                           "y":  1.15,
+                                           "z":  4.2
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  90,
                                            "z":  0
                                        }
                       }

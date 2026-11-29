@@ -904,8 +904,8 @@
                           "npcType":  2,
                           "npcId":  "camp_guard_kira",
                           "npcName":  "Gate Guard Kira",
-                          "modelPrefab":  "Prefabs/Character/Model/Chibi_TacticalGirl_Rigged",
-                          "coolPoseState":  "Pose_03_TacticalReach",
+                          "modelPrefab":  "Prefabs/Character/Model/Chibi_PunkGirl_Rigged",
+                          "coolPoseState":  "Pose_02_BatShoulder",
                           "dialogueId":  "",
                           "approachLines":  [
                                                 "Guard Kira: South Gate checkpoint is locked down tight against walkers.",

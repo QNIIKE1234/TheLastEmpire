@@ -10,10 +10,55 @@ namespace TheLastEmpire.Editor
     {
         static NPCDatabaseInitializer()
         {
-            // ตรวจสอบเฉพาะตอนที่ยังไม่มีไฟล์ Database เท่านั้น จะไม่รันเขียนทับการตั้งค่า Inspector ของผู้พัฒนาทุกครั้งที่ Compile
+            // สร้างฐานข้อมูลถ้ายังไม่มี และซิงก์ NPCDataSO ใหม่ในโฟลเดอร์ NPCData เข้า NPCDatabase อัตโนมัติ (ไม่เขียนทับค่า Inspector เดิม)
             if (!System.IO.File.Exists("Assets/Resources_Addressable/Database/NPCDatabase.asset"))
             {
                 EditorApplication.delayCall += EnsureNPCDatabaseExists;
+            }
+            else
+            {
+                EditorApplication.delayCall += SyncAllNPCDataIntoDatabase;
+            }
+        }
+
+        [MenuItem("Tools/The Last Empire/Sync All NPCDataSO into NPCDatabase")]
+        public static void SyncAllNPCDataIntoDatabase()
+        {
+            string dbPath = "Assets/Resources_Addressable/Database/NPCDatabase.asset";
+            string npcDataFolder = "Assets/Resources_Addressable/Database/NPCData";
+            NPCDatabase db = AssetDatabase.LoadAssetAtPath<NPCDatabase>(dbPath);
+            if (db == null || !AssetDatabase.IsValidFolder(npcDataFolder)) return;
+
+            if (db.npcs == null) db.npcs = new List<NPCDataSO>();
+
+            bool changed = false;
+            for (int i = db.npcs.Count - 1; i >= 0; i--)
+            {
+                if (db.npcs[i] == null)
+                {
+                    db.npcs.RemoveAt(i);
+                    changed = true;
+                }
+            }
+
+            string[] guids = AssetDatabase.FindAssets("t:NPCDataSO", new[] { npcDataFolder });
+            System.Array.Sort(guids, (a, b) => string.CompareOrdinal(AssetDatabase.GUIDToAssetPath(a), AssetDatabase.GUIDToAssetPath(b)));
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                NPCDataSO asset = AssetDatabase.LoadAssetAtPath<NPCDataSO>(path);
+                if (asset != null && !db.npcs.Contains(asset))
+                {
+                    db.npcs.Add(asset);
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                EditorUtility.SetDirty(db);
+                AssetDatabase.SaveAssets();
+                Debug.Log($"<color=#50FA7B>[NPCDatabaseInitializer]</color> Synced NPCDatabase ({db.npcs.Count} NPCs registered).");
             }
         }
 

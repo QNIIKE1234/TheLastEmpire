@@ -1164,10 +1164,16 @@ namespace TheLastEmpire
         {
             if (spawnPoint == null) return;
             Quaternion rot = Quaternion.Euler(spawnPoint.rotation);
-            NPCController npc = SpawnNPCInstanceInternal(spawnPoint.npcType, spawnPoint.position, rot, spawnPoint.npcId, allowDatabaseFallback: string.IsNullOrWhiteSpace(spawnPoint.modelPrefab));
+            NPCController npc = SpawnNPCInstanceInternal(
+                spawnPoint.npcType,
+                spawnPoint.position,
+                rot,
+                spawnPoint.npcId,
+                allowDatabaseFallback: string.IsNullOrWhiteSpace(spawnPoint.modelPrefab),
+                out bool resolvedFromDatabase);
             if (npc != null)
             {
-                npc.ApplyTemplateOverride(spawnPoint);
+                npc.ApplyTemplateOverride(spawnPoint, resolvedFromDatabase);
             }
         }
 
@@ -1179,10 +1185,10 @@ namespace TheLastEmpire
         public void SpawnNPCInstance(NPCType type, Vector3 spawnPos, string npcId)
         {
             // Default standalone spawns face toward the isometric camera (-Z) until a player approaches
-            SpawnNPCInstanceInternal(type, spawnPos, Quaternion.Euler(0f, 180f, 0f), npcId, allowDatabaseFallback: true);
+            SpawnNPCInstanceInternal(type, spawnPos, Quaternion.Euler(0f, 180f, 0f), npcId, allowDatabaseFallback: true, out _);
         }
 
-        private NPCController SpawnNPCInstanceInternal(NPCType type, Vector3 spawnPos, Quaternion spawnRot, string npcId, bool allowDatabaseFallback)
+        private NPCController SpawnNPCInstanceInternal(NPCType type, Vector3 spawnPos, Quaternion spawnRot, string npcId, bool allowDatabaseFallback, out bool resolvedFromDatabase)
         {
             NPCDataSO dataToUse = null;
             if (!string.IsNullOrEmpty(npcId) && NPCDatabase.Instance != null)
@@ -1201,6 +1207,7 @@ namespace TheLastEmpire
                     if (list.Count > 0) dataToUse = list[0];
                 }
             }
+            resolvedFromDatabase = dataToUse != null;
 
             NPCController spawnedController;
             if (npcPrefab != null)
@@ -1219,6 +1226,7 @@ namespace TheLastEmpire
                 }
                 else
                 {
+                    npc.ClearBakedNpcData();
                     npc.SetNPCType(type);
                     if (type == NPCType.Shop)
                     {

@@ -118,6 +118,7 @@ namespace TheLastEmpire
 
         private Animator _animator;
         private bool _isSitting = false;
+        private bool _staySeatedOnBench = false;
         private bool _isTalkingPose = false;
         private string _resolvedCoolPoseState;
         private Quaternion _initialRotation;
@@ -150,7 +151,11 @@ namespace TheLastEmpire
             // Apply crisp cartoon ink silhouette outline to NPC characters
             CharacterToonOutline.AttachOrRefresh(gameObject);
 
-            if (useCoolStandPose)
+            if (_staySeatedOnBench)
+            {
+                SetSittingState(true, instant: true);
+            }
+            else if (useCoolStandPose)
             {
                 PlayStandingPose(false, instant: true);
             }
@@ -192,7 +197,14 @@ namespace TheLastEmpire
             float localDist = _playerTransform != null ? Vector3.Distance(transform.position, _playerTransform.position) : float.MaxValue;
             bool playerNearby = localDist <= standDetectionRadius;
 
-            if (useCoolStandPose)
+            if (_staySeatedOnBench)
+            {
+                if (!_isSitting)
+                {
+                    SetSittingState(true, instant: false);
+                }
+            }
+            else if (useCoolStandPose)
             {
                 if (anyPlayerNearby)
                 {
@@ -531,15 +543,28 @@ namespace TheLastEmpire
         }
 
         /// <summary>
-        /// Applies per-spawn overrides from a JSON StageTemplateData NPC entry (name, role, model prefab, pose, speech lines).
-        /// When this NPC is backed by an NPCDataSO (via npcId), the ScriptableObject remains the source of truth for identity,
-        /// role, shop inventory, dialogue, portraits, and custom model prefab; the JSON only fills empty fields plus pose/speech.
+        /// Clears any default NPCDataSO baked onto the base NPCPrefabs asset (e.g. Zack) before applying inline template overrides.
         /// </summary>
-        public void ApplyTemplateOverride(StageNPCSpawnPoint cfg)
+        public void ClearBakedNpcData()
+        {
+            npcData = null;
+            npcPortrait = null;
+            dialogueId = "";
+            dialogueTree = null;
+            isFree = false;
+            shopItems = new System.Collections.Generic.List<ShopItemConfig>();
+        }
+
+        /// <summary>
+        /// Applies per-spawn overrides from a JSON StageTemplateData NPC entry (name, role, model prefab, pose, speech lines).
+        /// When this NPC is backed by an NPCDataSO resolved from NPCDatabase (via npcId), the ScriptableObject remains the source
+        /// of truth for identity, role, shop inventory, dialogue, portraits, and custom model prefab; the JSON only fills empty fields plus pose/speech.
+        /// </summary>
+        public void ApplyTemplateOverride(StageNPCSpawnPoint cfg, bool resolvedFromDatabase = false)
         {
             if (cfg == null) return;
 
-            bool hasDataSO = npcData != null;
+            bool hasDataSO = resolvedFromDatabase && npcData != null;
 
             if (!hasDataSO)
             {
@@ -575,6 +600,13 @@ namespace TheLastEmpire
                 coolStandPoseState = cfg.coolPoseState.Trim();
             }
 
+            if (cfg.startSitting)
+            {
+                _staySeatedOnBench = true;
+                useCoolStandPose = false;
+                canSit = true;
+            }
+
             if (cfg.approachLines != null && cfg.approachLines.Length > 0)
             {
                 approachSpeechLines = cfg.approachLines;
@@ -599,10 +631,17 @@ namespace TheLastEmpire
             else
             {
                 CharacterToonOutline.AttachOrRefresh(gameObject);
-                if (_animator != null && useCoolStandPose)
+                if (_animator != null)
                 {
-                    _resolvedCoolPoseState = ResolveCoolPoseStateName();
-                    PlayStandingPose(false, instant: true);
+                    if (_staySeatedOnBench)
+                    {
+                        SetSittingState(true, instant: true);
+                    }
+                    else if (useCoolStandPose)
+                    {
+                        _resolvedCoolPoseState = ResolveCoolPoseStateName();
+                        PlayStandingPose(false, instant: true);
+                    }
                 }
             }
         }
@@ -713,7 +752,11 @@ namespace TheLastEmpire
                     {
                         _animator = anim;
                         _resolvedCoolPoseState = ResolveCoolPoseStateName();
-                        if (useCoolStandPose)
+                        if (_staySeatedOnBench)
+                        {
+                            SetSittingState(true, instant: true);
+                        }
+                        else if (useCoolStandPose)
                         {
                             PlayStandingPose(false, instant: true);
                         }

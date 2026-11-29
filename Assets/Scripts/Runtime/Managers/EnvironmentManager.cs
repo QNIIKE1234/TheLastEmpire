@@ -3436,7 +3436,10 @@ namespace TheLastEmpire
                 candidates[j] = tmp;
             }
 
-            int desiredCount = unlockAllEnterableBuildings
+            bool isSurvivorCampStage = !string.IsNullOrEmpty(stage.assignedTemplateId) &&
+                stage.assignedTemplateId.IndexOf("SurvivorCamp", System.StringComparison.OrdinalIgnoreCase) >= 0;
+
+            int desiredCount = (unlockAllEnterableBuildings || isSurvivorCampStage)
                 ? candidates.Count
                 : (candidates.Count <= 2 ? 1 : (rng.NextDouble() < 0.70 ? 2 : 1));
             int attachedCount = 0;
