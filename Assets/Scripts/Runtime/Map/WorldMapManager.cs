@@ -11,6 +11,10 @@ namespace TheLastEmpire
 
         public int CurrentPlayerX { get; private set; }
         public int CurrentPlayerY { get; private set; }
+        public bool IsWorldInitialized { get; private set; } = false;
+
+        private bool _hasRunInitialStart = false;
+        private bool _hasInitializedCurrentScene = false;
 
         public delegate void StageChangedHandler(int newX, int newY);
         public event StageChangedHandler OnStageChanged;
@@ -34,38 +38,106 @@ namespace TheLastEmpire
             }
         }
 
+        private void OnEnable()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        private void OnDisable()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+
+        private static bool IsGameplaySceneName(string sceneName)
+        {
+            return string.Equals(sceneName, "Gameplay_3D", System.StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(sceneName, "Gameplay", System.StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            if (Instance != this) return;
+
+            IsWorldInitialized = false;
+            _hasInitializedCurrentScene = false;
+
+            if (!IsGameplaySceneName(scene.name))
+            {
+                return;
+            }
+
+            // On a subsequent load of Gameplay_3D (e.g. returning to Lobby / Retry), DontDestroyOnLoad
+            // means Unity will NOT invoke Start() again — schedule initialization for the new scene.
+            if (_hasRunInitialStart)
+            {
+                StartCoroutine(InitializeWorldNextFrameForReloadedScene());
+            }
+        }
+
+        private System.Collections.IEnumerator InitializeWorldNextFrameForReloadedScene()
+        {
+            yield return null;
+            if (Instance == this && !_hasInitializedCurrentScene &&
+                IsGameplaySceneName(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name))
+            {
+                InitializeWorldForCurrentGameplayScene();
+            }
+        }
+
         private void Start()
         {
-            if (mapGenerator != null)
+            _hasRunInitialStart = true;
+            if (IsGameplaySceneName(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name))
             {
-                if (TheLastEmpire.Network.EmpireNetworkManager.IsOnlineClient)
+                InitializeWorldForCurrentGameplayScene();
+            }
+        }
+
+        private void InitializeWorldForCurrentGameplayScene()
+        {
+            if (_hasInitializedCurrentScene || mapGenerator == null) return;
+            _hasInitializedCurrentScene = true;
+
+            if (TheLastEmpire.Network.EmpireNetworkManager.IsOnlineClient)
+            {
+                // 1. If Host already sent authoritative Gameplay_3D world state (e.g., Late Join), apply it directly.
+                if (TheLastEmpire.Network.NetworkStageSyncManager.Instance != null &&
+                    TheLastEmpire.Network.NetworkStageSyncManager.Instance.HasPendingHostWorld)
+                {
+                    TheLastEmpire.Network.NetworkStageSyncManager.Instance.TryApplyPendingHostWorldOnSceneLoad();
+                }
+                // 2. Otherwise use the deterministic matchWorldSeed sent by HostStartGameplay / HostRetryMatch.
+                else if (TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed != 0)
                 {
                     ResetMapProgression();
-                    if (TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed != 0)
-                    {
-                        StartNewGame(TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed);
-                    }
-                    else
-                    {
-                        TheLastEmpire.Network.NetworkStageSyncManager.Instance?.TryApplyPendingHostWorldOnSceneLoad();
-                    }
+                    StartNewGame(TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed);
                 }
-                else if (MainMenuManager.ShouldLoadSave && SaveSystem.HasSaveFile())
+                // 3. If already initialized earlier during sceneLoaded by NetworkStageSyncManager, do NOT wipe progression!
+                else if (IsWorldInitialized && mapGenerator.gridData != null)
                 {
-                    MainMenuManager.ShouldLoadSave = false;
-                    LoadGame();
+                    GameManager.Instance?.EnsureCurrentStageInitialized();
                 }
                 else
                 {
-                    // Reset persistent editor memory at startup so it doesn't auto-save exploration
-                    ResetMapProgression();
-
-                    // ใช้ WorldSeed เดียวกันกับที่ส่งให้ Client ตอนกดเริ่มเกม (หรือสุ่มใหม่ถ้าเล่นออฟไลน์)
-                    int seedToUse = (TheLastEmpire.Network.EmpireNetworkManager.IsOnline && TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed != 0)
-                        ? TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed
-                        : Random.Range(1000, 99999);
-                    StartNewGame(seedToUse);
+                    // Still waiting for Host's authoritative seed broadcast — allow TryApplyPendingHostWorldOnSceneLoad to initialize when it arrives.
+                    _hasInitializedCurrentScene = false;
                 }
+            }
+            else if (MainMenuManager.ShouldLoadSave && SaveSystem.HasSaveFile())
+            {
+                MainMenuManager.ShouldLoadSave = false;
+                LoadGame();
+            }
+            else
+            {
+                // Reset persistent editor memory at startup so it doesn't auto-save exploration
+                ResetMapProgression();
+
+                // ใช้ WorldSeed เดียวกันกับที่ส่งให้ Client ตอนกดเริ่มเกม (หรือสุ่มใหม่ถ้าเล่นออฟไลน์)
+                int seedToUse = (TheLastEmpire.Network.EmpireNetworkManager.IsOnline && TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed != 0)
+                    ? TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed
+                    : Random.Range(1000, 99999);
+                StartNewGame(seedToUse);
             }
         }
 
@@ -87,6 +159,8 @@ namespace TheLastEmpire
             // Pre-roll the Roaming Alien World Boss stage (50,000 persistent HP) before first stage entry
             RoamingAlienBossManager.Instance?.InitializeForNewWorld(mapGenerator, seed);
 
+            IsWorldInitialized = true;
+            _hasInitializedCurrentScene = true;
             InitializePlayerCoordinates();
 
             if (TheLastEmpire.Network.EmpireNetworkManager.IsOnlineHost)
@@ -94,6 +168,12 @@ namespace TheLastEmpire
                 TheLastEmpire.Network.NetworkStageSyncManager.Instance?.CaptureHostStageState();
                 TheLastEmpire.Network.EmpireNetworkManager.Instance?.BroadcastHostWorldStateToAllClients();
             }
+        }
+
+        public void RefreshCurrentStage()
+        {
+            if (!IsWorldInitialized || mapGenerator == null) return;
+            OnStageChanged?.Invoke(CurrentPlayerX, CurrentPlayerY);
         }
 
         private void InitializePlayerCoordinates()
@@ -205,6 +285,8 @@ namespace TheLastEmpire
                 data.alienBossRemainingHp,
                 data.alienBossDefeated);
 
+            IsWorldInitialized = true;
+            _hasInitializedCurrentScene = true;
             Debug.Log("WorldMapManager: Game state successfully loaded and restored.");
             OnStageChanged?.Invoke(CurrentPlayerX, CurrentPlayerY);
             return true;

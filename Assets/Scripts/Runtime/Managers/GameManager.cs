@@ -197,13 +197,15 @@ namespace TheLastEmpire
             _activeNPC = null;
             _activeNPCs.Clear();
 
-            // Trigger local stage content setup for the current stage coordinates
+            // Trigger local stage content setup ONLY if WorldMapManager has initialized the current run's world
+            // (prevents spawning stale serialized gridData from disk before Host/Match WorldSeed is applied)
             if (WorldMapManager.Instance != null)
             {
                 WorldMapManager.Instance.OnStageChanged -= OnPlayerEnteredNewStage;
                 WorldMapManager.Instance.OnStageChanged += OnPlayerEnteredNewStage;
 
-                if (WorldMapManager.Instance.MapGenerator != null &&
+                if (WorldMapManager.Instance.IsWorldInitialized &&
+                    WorldMapManager.Instance.MapGenerator != null &&
                     WorldMapManager.Instance.MapGenerator.gridData != null &&
                     WorldMapManager.Instance.MapGenerator.gridData.Length > 0)
                 {
@@ -227,7 +229,10 @@ namespace TheLastEmpire
                 WorldMapManager.Instance.OnStageChanged += OnPlayerEnteredNewStage;
                 
                 // Trigger initial setup for the starting stage if not already initialized
-                if (_currentStage == null && WorldMapManager.Instance.MapGenerator != null && WorldMapManager.Instance.MapGenerator.gridData != null)
+                if (_currentStage == null &&
+                    WorldMapManager.Instance.IsWorldInitialized &&
+                    WorldMapManager.Instance.MapGenerator != null &&
+                    WorldMapManager.Instance.MapGenerator.gridData != null)
                 {
                     OnPlayerEnteredNewStage(WorldMapManager.Instance.CurrentPlayerX, WorldMapManager.Instance.CurrentPlayerY);
                 }
@@ -242,6 +247,41 @@ namespace TheLastEmpire
             {
                 DayNightManager.Instance.OnTimePhaseChanged -= OnTimePhaseChanged;
                 DayNightManager.Instance.OnTimePhaseChanged += OnTimePhaseChanged;
+            }
+        }
+
+        /// <summary>
+        /// Guarantees the active stage's environment and NPCs (including the starting stage Shop NPC)
+        /// are spawned after WorldMapManager initializes or syncs from Host in Co-op.
+        /// </summary>
+        public void EnsureCurrentStageInitialized()
+        {
+            if (WorldMapManager.Instance == null ||
+                !WorldMapManager.Instance.IsWorldInitialized ||
+                WorldMapManager.Instance.MapGenerator == null ||
+                WorldMapManager.Instance.MapGenerator.gridData == null)
+            {
+                return;
+            }
+
+            WorldMapManager.Instance.OnStageChanged -= OnPlayerEnteredNewStage;
+            WorldMapManager.Instance.OnStageChanged += OnPlayerEnteredNewStage;
+
+            int curX = WorldMapManager.Instance.CurrentPlayerX;
+            int curY = WorldMapManager.Instance.CurrentPlayerY;
+            bool missingEnvironment = EnvironmentManager.Instance != null && EnvironmentManager.Instance.CurrentEnvContainer == null;
+            if (_currentStage == null || _currentStage.x != curX || _currentStage.y != curY || missingEnvironment)
+            {
+                OnPlayerEnteredNewStage(curX, curY);
+                return;
+            }
+
+            // Safety net: if we are on the starting stage and no NPC is currently alive (e.g. startup race), spawn the starting Shop NPC.
+            int startX = WorldMapManager.Instance.MapGenerator.spawnX;
+            int startY = WorldMapManager.Instance.MapGenerator.spawnY;
+            if (curX == startX && curY == startY && _activeNPCs.Count == 0 && _activeNPC == null)
+            {
+                SpawnNPCInstance(NPCType.Shop, new Vector3(0f, 2.0f, 3f));
             }
         }
 

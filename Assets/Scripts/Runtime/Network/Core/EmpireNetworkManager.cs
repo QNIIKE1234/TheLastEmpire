@@ -1271,6 +1271,7 @@ namespace TheLastEmpire.Network
             _hasTriggeredPartyWipe = false;
             GameManager.ResetAllGameplayStateForRetry();
 
+            NetworkStageSyncManager.Instance?.ClearPendingHostWorld();
             NetworkBuildingSyncManager.Instance?.ClearRegistry();
             NetworkLootManager.Instance?.ClearMatchLootCache();
             NetworkEnemyBridge.Instance?.ClearClientPuppets();
@@ -1285,10 +1286,6 @@ namespace TheLastEmpire.Network
             if (WorldMapManager.Instance != null && WorldMapManager.Instance.MapGenerator != null)
             {
                 WorldMapManager.Instance.ResetMapProgression();
-                if (retrySeed > 0)
-                {
-                    WorldMapManager.Instance.StartNewGame(retrySeed);
-                }
             }
 
             if (string.IsNullOrEmpty(targetScene)) targetScene = "Gameplay_3D";
@@ -1303,12 +1300,18 @@ namespace TheLastEmpire.Network
         {
             if (!_isSessionActive || !_isHost) return;
 
-            int worldSeed = (WorldMapManager.Instance != null && WorldMapManager.Instance.MapGenerator != null)
-                ? WorldMapManager.Instance.MapGenerator.seed
-                : 12345;
-            int curX = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerX : 64;
-            int curY = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerY : 64;
             string activeSceneName = SceneManager.GetActiveScene().name;
+            bool hasInitializedGameplayWorld =
+                (string.Equals(activeSceneName, "Gameplay_3D", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(activeSceneName, "Gameplay", StringComparison.OrdinalIgnoreCase)) &&
+                WorldMapManager.Instance != null &&
+                WorldMapManager.Instance.IsWorldInitialized &&
+                WorldMapManager.Instance.MapGenerator != null;
+            if (!hasInitializedGameplayWorld) return;
+
+            int worldSeed = WorldMapManager.Instance.MapGenerator.seed;
+            int curX = WorldMapManager.Instance.CurrentPlayerX;
+            int curY = WorldMapManager.Instance.CurrentPlayerY;
 
             int slotCounter = 1;
             var allClientIds = new List<ulong>();
@@ -1318,7 +1321,17 @@ namespace TheLastEmpire.Network
             for (int i = 0; i < allClientIds.Count; i++)
             {
                 ulong clientId = allClientIds[i];
-                int slotIdx = Mathf.Clamp(slotCounter++, 1, MaxPlayers - 1);
+                int slotIdx = -1;
+                for (int m = 0; m < _lobbyMembers.Count; m++)
+                {
+                    if (_lobbyMembers[m].clientId == clientId)
+                    {
+                        slotIdx = _lobbyMembers[m].slotIndex;
+                        break;
+                    }
+                }
+                if (slotIdx < 1) slotIdx = Mathf.Clamp(slotCounter++, 1, MaxPlayers - 1);
+
                 SendPacket(NetPacketType.HandshakeAccept, w =>
                 {
                     w.Write(clientId);
@@ -1328,6 +1341,8 @@ namespace TheLastEmpire.Network
                     w.Write(curY);
                     w.Write(activeSceneName ?? "Gameplay_3D");
                 }, clientId);
+
+                NetworkBuildingSyncManager.Instance?.SendAllPlacedBuildingsToClient(clientId);
             }
         }
 
@@ -1687,12 +1702,16 @@ namespace TheLastEmpire.Network
 
                         GetOrCreateRemotePlayerAvatar(senderId, slotIdx, clientName, clientCharId);
 
-                        int worldSeed = (WorldMapManager.Instance != null && WorldMapManager.Instance.MapGenerator != null)
-                            ? WorldMapManager.Instance.MapGenerator.seed
-                            : 12345;
-                        int curX = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerX : 64;
-                        int curY = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerY : 64;
                         string activeSceneName = SceneManager.GetActiveScene().name;
+                        bool hasInitializedGameplayWorld =
+                            (string.Equals(activeSceneName, "Gameplay_3D", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(activeSceneName, "Gameplay", StringComparison.OrdinalIgnoreCase)) &&
+                            WorldMapManager.Instance != null &&
+                            WorldMapManager.Instance.IsWorldInitialized &&
+                            WorldMapManager.Instance.MapGenerator != null;
+                        int worldSeed = hasInitializedGameplayWorld ? WorldMapManager.Instance.MapGenerator.seed : 0;
+                        int curX = hasInitializedGameplayWorld ? WorldMapManager.Instance.CurrentPlayerX : -1;
+                        int curY = hasInitializedGameplayWorld ? WorldMapManager.Instance.CurrentPlayerY : -1;
 
                         SendPacket(NetPacketType.HandshakeAccept, w =>
                         {
@@ -1760,6 +1779,11 @@ namespace TheLastEmpire.Network
                     {
                         string targetScene = reader.ReadString();
                         int matchWorldSeed = reader.BaseStream.Position < reader.BaseStream.Length ? reader.ReadInt32() : 0;
+                        // Clear any stale Lobby handshake state & previous match caches before entering Gameplay_3D
+                        NetworkStageSyncManager.Instance?.ClearPendingHostWorld();
+                        NetworkBuildingSyncManager.Instance?.ClearRegistry();
+                        NetworkLootManager.Instance?.ClearMatchLootCache();
+                        DayNightManager.ClearPendingNetworkTimeSync();
                         if (matchWorldSeed != 0)
                         {
                             PendingMatchWorldSeed = matchWorldSeed;

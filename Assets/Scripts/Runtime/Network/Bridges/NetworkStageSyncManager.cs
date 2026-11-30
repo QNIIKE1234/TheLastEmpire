@@ -58,12 +58,24 @@ namespace TheLastEmpire.Network
 
         private bool _hasPendingHostWorld = false;
         private int _pendingHostSeed = 0;
-        private int _pendingHostStageX = 64;
-        private int _pendingHostStageY = 64;
+        private int _pendingHostStageX = -1;
+        private int _pendingHostStageY = -1;
+
+        public bool HasPendingHostWorld => _hasPendingHostWorld;
+
+        public void ClearPendingHostWorld()
+        {
+            _hasPendingHostWorld = false;
+            _pendingHostSeed = 0;
+            _pendingHostStageX = -1;
+            _pendingHostStageY = -1;
+        }
 
         public void CaptureHostStageState()
         {
-            if (WorldMapManager.Instance != null && WorldMapManager.Instance.MapGenerator != null)
+            if (WorldMapManager.Instance != null &&
+                WorldMapManager.Instance.IsWorldInitialized &&
+                WorldMapManager.Instance.MapGenerator != null)
             {
                 NetWorldSeed.Value = WorldMapManager.Instance.MapGenerator.seed;
                 NetStageX.Value = WorldMapManager.Instance.CurrentPlayerX;
@@ -73,20 +85,30 @@ namespace TheLastEmpire.Network
 
         public void ApplyHostWorldAndStageOnClient(int worldSeed, int stageX, int stageY, string hostSceneName = "Gameplay_3D")
         {
+            // Never queue stale Lobby/uninitialized handshake placeholders (e.g. seed=0 or Lobby_NetCode)
+            // as an authoritative Gameplay_3D world state!
+            bool isValidGameplayWorld = worldSeed != 0 &&
+                                        stageX >= 0 &&
+                                        stageY >= 0 &&
+                                        string.Equals(hostSceneName, "Gameplay_3D", System.StringComparison.OrdinalIgnoreCase);
+            if (!isValidGameplayWorld)
+            {
+                return;
+            }
+
             NetWorldSeed.Value = worldSeed;
             NetStageX.Value = stageX;
             NetStageY.Value = stageY;
+            EmpireNetworkManager.PendingMatchWorldSeed = worldSeed;
 
             _hasPendingHostWorld = true;
             _pendingHostSeed = worldSeed;
             _pendingHostStageX = stageX;
             _pendingHostStageY = stageY;
 
-            // หาก Client ยังอยู่หน้า MainMenu แต่ Host อยู่ในฉาก Gameplay_3D แล้ว ให้โหลดตามเข้าฉาก Gameplay_3D อัตโนมัติทันที!
+            // หาก Client ยังอยู่หน้า MainMenu/Lobby แต่ Host อยู่ในฉาก Gameplay_3D แล้ว ให้โหลดตามเข้าฉาก Gameplay_3D อัตโนมัติทันที!
             string currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-            if (!string.IsNullOrEmpty(hostSceneName) &&
-                !string.Equals(currentScene, hostSceneName, System.StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(hostSceneName, "Gameplay_3D", System.StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(currentScene, hostSceneName, System.StringComparison.OrdinalIgnoreCase))
             {
                 UnityEngine.SceneManagement.SceneManager.LoadScene("Gameplay_3D");
                 return;
@@ -98,12 +120,23 @@ namespace TheLastEmpire.Network
         public void TryApplyPendingHostWorldOnSceneLoad()
         {
             if (!_hasPendingHostWorld) return;
+
+            string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            if (!string.Equals(activeScene, "Gameplay_3D", System.StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(activeScene, "Gameplay", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
             if (WorldMapManager.Instance != null && WorldMapManager.Instance.MapGenerator != null)
             {
                 _hasPendingHostWorld = false;
-                if (WorldMapManager.Instance.MapGenerator.seed != _pendingHostSeed ||
-                    WorldMapManager.Instance.MapGenerator.gridData == null)
+                bool needsMapGeneration = !WorldMapManager.Instance.IsWorldInitialized ||
+                                          WorldMapManager.Instance.MapGenerator.seed != _pendingHostSeed ||
+                                          WorldMapManager.Instance.MapGenerator.gridData == null;
+                if (needsMapGeneration)
                 {
+                    WorldMapManager.Instance.ResetMapProgression();
                     WorldMapManager.Instance.StartNewGame(_pendingHostSeed);
                 }
                 else if (StageTemplateManager.Instance != null)
@@ -111,9 +144,17 @@ namespace TheLastEmpire.Network
                     StageTemplateManager.Instance.StampDistrictsOntoWorldMap(WorldMapManager.Instance.MapGenerator, force: true);
                 }
 
-                if (WorldMapManager.Instance.CurrentPlayerX != _pendingHostStageX || WorldMapManager.Instance.CurrentPlayerY != _pendingHostStageY)
+                if (_pendingHostStageX >= 0 && _pendingHostStageY >= 0 &&
+                    (WorldMapManager.Instance.CurrentPlayerX != _pendingHostStageX ||
+                     WorldMapManager.Instance.CurrentPlayerY != _pendingHostStageY))
                 {
                     WorldMapManager.Instance.MovePlayer(_pendingHostStageX, _pendingHostStageY);
+                }
+                else
+                {
+                    // Ensure GameManager actually generated this stage & spawned starting/stage NPCs
+                    // even if StartNewGame fired before GameManager subscribed to OnStageChanged.
+                    GameManager.Instance?.EnsureCurrentStageInitialized();
                 }
             }
         }
@@ -291,6 +332,18 @@ namespace TheLastEmpire.Network
             NetWorldSeed.Value = payload.worldSeed;
             NetStageX.Value = payload.targetStageX;
             NetStageY.Value = payload.targetStageY;
+
+            // 0. Guarantee Client has the exact same WorldSeed and stamped 3x3 districts as Host before updating portals/environment!
+            if (WorldMapManager.Instance != null &&
+                WorldMapManager.Instance.MapGenerator != null &&
+                payload.worldSeed != 0 &&
+                (!WorldMapManager.Instance.IsWorldInitialized ||
+                 WorldMapManager.Instance.MapGenerator.seed != payload.worldSeed ||
+                 WorldMapManager.Instance.MapGenerator.gridData == null))
+            {
+                WorldMapManager.Instance.ResetMapProgression();
+                WorldMapManager.Instance.StartNewGame(payload.worldSeed);
+            }
 
             // 1. ล็อกการควบคุมผู้เล่นชั่วคราวระหว่างโหลดฉากและรอเพื่อนในปาร์ตี้
             PlayerController local = PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
