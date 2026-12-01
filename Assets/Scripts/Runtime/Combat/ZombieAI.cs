@@ -1737,6 +1737,14 @@ namespace TheLastEmpire
 
             if (babyZombie != null)
             {
+                // ลงทะเบียนลูกน้องที่บอสเสกเข้า GameManager.ActiveEnemies ทันที
+                // เพื่อให้เพื่อนใน Co-op มองเห็นผ่าน NetworkEnemyBridge และถูกซ่อนเมื่อผู้เล่นเดินเข้าบ้าน (Interior) หรือเปลี่ยน Node!
+                if (GameManager.Instance != null && GameManager.Instance.ActiveEnemies != null &&
+                    !GameManager.Instance.ActiveEnemies.Contains(babyZombie))
+                {
+                    GameManager.Instance.ActiveEnemies.Add(babyZombie);
+                }
+
                 ZombieAI babyAI = babyZombie.GetComponent<ZombieAI>();
                 if (babyAI != null)
                 {

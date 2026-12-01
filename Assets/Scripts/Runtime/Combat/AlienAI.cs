@@ -396,10 +396,21 @@ namespace TheLastEmpire
 
             if (babyAlien != null)
             {
+                // ลงทะเบียนลูกน้องที่บอสเสกเข้า GameManager.ActiveEnemies เพื่อให้เพื่อนใน Co-op มองเห็นและถูกซ่อนเมื่อเข้าอาคาร (Interior)
+                if (GameManager.Instance != null && GameManager.Instance.ActiveEnemies != null &&
+                    !GameManager.Instance.ActiveEnemies.Contains(babyAlien))
+                {
+                    GameManager.Instance.ActiveEnemies.Add(babyAlien);
+                }
+
                 // Force spawned alien to be Normal type so it doesn't duplicate leaders
                 AlienAI babyAI = babyAlien.GetComponent<AlienAI>();
                 if (babyAI != null)
                 {
+                    if (!string.IsNullOrEmpty(childPoolKey))
+                    {
+                        babyAI.SetPoolKey(childPoolKey);
+                    }
                     babyAI.alienType = AlienType.Normal;
                 }
 

@@ -830,10 +830,26 @@ namespace TheLastEmpire
                     if (enemy.activeSelf)
                     {
                         enemy.SetActive(false);
-                        _suspendedExteriorEnemies.Add(enemy);
+                        if (!_suspendedExteriorEnemies.Contains(enemy))
+                        {
+                            _suspendedExteriorEnemies.Add(enemy);
+                        }
                     }
                 }
                 active.Clear();
+            }
+
+            // Safety net: ซ่อนศัตรูกลางแจ้งตัวอื่นที่อาจถูกเสกนอก ActiveEnemies ด้วย เพื่อไม่ให้ตามผู้เล่นทะลุเข้ามาในบ้านเด็ดขาด
+            BaseEnemyAI[] strayOutdoorEnemies = FindObjectsByType<BaseEnemyAI>(FindObjectsSortMode.None);
+            for (int i = 0; i < strayOutdoorEnemies.Length; i++)
+            {
+                BaseEnemyAI stray = strayOutdoorEnemies[i];
+                if (stray == null || !stray.gameObject.activeSelf) continue;
+                stray.gameObject.SetActive(false);
+                if (!_suspendedExteriorEnemies.Contains(stray.gameObject))
+                {
+                    _suspendedExteriorEnemies.Add(stray.gameObject);
+                }
             }
 
             // 6. Exterior CollectibleItems on ground
