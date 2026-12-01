@@ -75,6 +75,25 @@ namespace TheLastEmpire.Network
         }
 
         /// <summary>
+        /// Remote players occupy separate coordinate spaces when they are on another stage or
+        /// inside a different building. Local AI must not target those remote coordinates.
+        /// </summary>
+        public static bool IsPlayerInCurrentArea(PlayerController player)
+        {
+            if (player == null) return false;
+            if (!EmpireNetworkManager.IsOnline || !player.IsRemotePlayer || player.IsSimulatedCoopBot)
+            {
+                return true;
+            }
+
+            int stageX = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerX : 64;
+            int stageY = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerY : 64;
+            return player.NetworkStageX == stageX &&
+                   player.NetworkStageY == stageY &&
+                   player.NetworkInteriorId == BuildingInteriorManager.CurrentInteriorId;
+        }
+
+        /// <summary>
         /// อัปเดตการแสดงผลของเพื่อนร่วมทีมทุกคนตามช่องพิกัด (Stage X, Y) ปัจจุบันของเรา
         /// ถ้าอยู่ในช่องเดียวกันจะเปิดแสดงตัวละครให้เจอกัน ถ้าอยู่คนละช่องจะซ่อนไว้
         /// </summary>
@@ -221,6 +240,7 @@ namespace TheLastEmpire.Network
             {
                 PlayerController candidate = _allPlayers[i];
                 if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
+                if (!IsPlayerInCurrentArea(candidate)) continue;
 
                 Health h = candidate.PlayerHealth ?? candidate.GetComponent<Health>();
                 if (h != null && h.IsDead) continue;
@@ -241,6 +261,7 @@ namespace TheLastEmpire.Network
                 {
                     PlayerController candidate = _allPlayers[i];
                     if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
+                    if (!IsPlayerInCurrentArea(candidate)) continue;
                     Health h = candidate.PlayerHealth ?? candidate.GetComponent<Health>();
                     if (h == null || !h.IsDead)
                     {
@@ -249,7 +270,9 @@ namespace TheLastEmpire.Network
                 }
             }
 
-            return bestPlayer != null ? bestPlayer : (LocalPlayer != null ? LocalPlayer : PlayerController.Instance);
+            if (bestPlayer != null) return bestPlayer;
+            if (IsPlayerInCurrentArea(LocalPlayer)) return LocalPlayer;
+            return IsPlayerInCurrentArea(PlayerController.Instance) ? PlayerController.Instance : null;
         }
     }
 }

@@ -20,6 +20,9 @@ namespace TheLastEmpire
     [RequireComponent(typeof(Rigidbody))]
     public partial class PlayerController : MonoBehaviour
     {
+        // Halves survival drain rates while leaving damage-triggered Sanity loss unchanged.
+        private const float SurvivalDrainBalanceMultiplier = 0.5f;
+
         public static PlayerController Instance { get; private set; }
 
         [Header("Config")]
@@ -187,10 +190,6 @@ namespace TheLastEmpire
             if (weapons != null)
             {
                 idx = weapons.FindIndex(w => w.weaponName.Equals(weaponName, System.StringComparison.OrdinalIgnoreCase));
-                if (idx < 0)
-                {
-                    idx = weapons.FindIndex(w => w.weaponName.IndexOf(weaponName, System.StringComparison.OrdinalIgnoreCase) >= 0 || weaponName.IndexOf(w.weaponName, System.StringComparison.OrdinalIgnoreCase) >= 0);
-                }
             }
 
             // ถ้าไม่มีใน weapons ให้สร้าง Weapon object ขึ้นมาอัตโนมัติจาก ItemDatabase (เช่น Grenade หรือปืนที่เก็บได้)
@@ -219,7 +218,16 @@ namespace TheLastEmpire
 
             if (idx >= 0)
             {
-                SwitchToWeapon(idx);
+                if (IsRemotePlayer)
+                {
+                    _currentWeaponIndex = idx;
+                    ShowRangedWeaponVisual();
+                    OnAmmoChanged?.Invoke();
+                }
+                else
+                {
+                    SwitchToWeapon(idx);
+                }
             }
             else
             {
@@ -236,14 +244,29 @@ namespace TheLastEmpire
             if (meleeWeapons != null)
             {
                 idx = meleeWeapons.FindIndex(w => w.weaponName.Equals(weaponName, System.StringComparison.OrdinalIgnoreCase));
-                if (idx < 0)
+            }
+
+            if (idx < 0 && ItemDatabase.Instance != null && meleeWeapons != null)
+            {
+                ItemData data = ItemDatabase.Instance.GetItemByName(weaponName);
+                if (data != null && data.type == ItemType.MeleeWeapon)
                 {
-                    idx = meleeWeapons.FindIndex(w => w.weaponName.IndexOf(weaponName, System.StringComparison.OrdinalIgnoreCase) >= 0 || weaponName.IndexOf(w.weaponName, System.StringComparison.OrdinalIgnoreCase) >= 0);
+                    meleeWeapons.Add(new MeleeWeapon(data));
+                    idx = meleeWeapons.Count - 1;
                 }
             }
             if (idx >= 0)
             {
-                SwitchToMeleeWeapon(idx);
+                if (IsRemotePlayer)
+                {
+                    _currentMeleeWeaponIndex = idx;
+                    ShowMeleeWeaponVisual();
+                    OnAmmoChanged?.Invoke();
+                }
+                else
+                {
+                    SwitchToMeleeWeapon(idx);
+                }
             }
             else
             {
@@ -428,7 +451,7 @@ namespace TheLastEmpire
                 _health = GetComponent<Health>();
                 if (_health != null)
                 {
-                    _health.SetMaxHealth(activeCharacterData.maxHealth, true);
+                    _health.SetMaxHealth(activeCharacterData.maxHealth * 2f, true);
                 }
 
                 if (_inventory != null && activeCharacterData.maxInventorySlots >= 18)
@@ -458,7 +481,7 @@ namespace TheLastEmpire
                 _health = GetComponent<Health>();
                 if (_health != null)
                 {
-                    _health.SetMaxHealth(playerConfig.maxHealth, true);
+                    _health.SetMaxHealth(playerConfig.maxHealth * 2f, true);
                 }
             }
         }
@@ -1025,7 +1048,7 @@ namespace TheLastEmpire
         public void DrainHunger(float amount)
         {
             float weatherMult = WeatherManager.Instance != null ? WeatherManager.Instance.SurvivalDrainMultiplier : 1f;
-            currentHunger = Mathf.Max(0f, currentHunger - amount * hungerDepletionMultiplier * weatherMult);
+            currentHunger = Mathf.Max(0f, currentHunger - amount * hungerDepletionMultiplier * SurvivalDrainBalanceMultiplier * weatherMult);
             OnHungerChanged?.Invoke();
         }
 
@@ -6319,7 +6342,7 @@ namespace TheLastEmpire
             float sprintMult = activeCharacterData != null ? activeCharacterData.sprintHungerMultiplier : 4.0f;
             float charMult = activeCharacterData != null ? activeCharacterData.hungerConsumptionMultiplier : 1.0f;
             float weatherMult = WeatherManager.Instance != null ? WeatherManager.Instance.SurvivalDrainMultiplier : 1.0f;
-            float depletionRate = (_isSprinting ? (baseRate * sprintMult) : baseRate) * charMult * hungerDepletionMultiplier * weatherMult;
+            float depletionRate = (_isSprinting ? (baseRate * sprintMult) : baseRate) * charMult * hungerDepletionMultiplier * SurvivalDrainBalanceMultiplier * weatherMult;
             currentHunger = Mathf.Max(0f, currentHunger - Time.deltaTime * depletionRate);
             OnHungerChanged?.Invoke();
 
@@ -6354,7 +6377,7 @@ namespace TheLastEmpire
             float sprintMult = activeCharacterData != null ? activeCharacterData.sprintHungerMultiplier : 4.0f;
             float charMult = activeCharacterData != null ? activeCharacterData.waterConsumptionMultiplier : 1.0f;
             float weatherMult = WeatherManager.Instance != null ? WeatherManager.Instance.SurvivalDrainMultiplier : 1.0f;
-            float depletionRate = (_isSprinting ? (baseWaterRate * sprintMult) : baseWaterRate) * charMult * waterDepletionMultiplier * weatherMult;
+            float depletionRate = (_isSprinting ? (baseWaterRate * sprintMult) : baseWaterRate) * charMult * waterDepletionMultiplier * SurvivalDrainBalanceMultiplier * weatherMult;
             currentWater = Mathf.Max(0f, currentWater - Time.deltaTime * depletionRate);
             OnWaterChanged?.Invoke();
 
@@ -6429,14 +6452,14 @@ namespace TheLastEmpire
                 float nightLightMult = NightCombatItemManager.Instance != null
                     ? NightCombatItemManager.Instance.GetNightSanityDrainMultiplier()
                     : 1f;
-                float delta = rate * sanityDepletionMultiplier * nightLightMult * weatherMult * Time.deltaTime;
+                float delta = rate * sanityDepletionMultiplier * nightLightMult * weatherMult * SurvivalDrainBalanceMultiplier * Time.deltaTime;
                 currentSanity = Mathf.Max(0f, currentSanity - delta);
                 OnSanityChanged?.Invoke();
             }
             else if (inCombat)
             {
                 // กลางวันแต่ติด Combat (ตากฝน/พายุ/หิมะนอกบ้านลดเร็วขึ้นตามตัวคูณอากาศ)
-                float delta = combatDaySanityDepletionRate * sanityDepletionMultiplier * weatherMult * Time.deltaTime;
+                float delta = combatDaySanityDepletionRate * sanityDepletionMultiplier * weatherMult * SurvivalDrainBalanceMultiplier * Time.deltaTime;
                 currentSanity = Mathf.Max(0f, currentSanity - delta);
                 OnSanityChanged?.Invoke();
             }
@@ -6444,7 +6467,7 @@ namespace TheLastEmpire
             {
                 // ตากฝน/พายุ/หิมะกลางแจ้งตอนกลางวัน: ค่าสติลดลง (หลบเข้าบ้านหรือยืนใกล้กองไฟเพื่อป้องกัน)
                 float weatherSanityRate = Mathf.Max(0.25f, nightSanityDepletionRate);
-                float delta = weatherSanityRate * sanityDepletionMultiplier * weatherMult * Time.deltaTime;
+                float delta = weatherSanityRate * sanityDepletionMultiplier * weatherMult * SurvivalDrainBalanceMultiplier * Time.deltaTime;
                 currentSanity = Mathf.Max(0f, currentSanity - delta);
                 OnSanityChanged?.Invoke();
             }
@@ -6621,7 +6644,7 @@ namespace TheLastEmpire
                     {
                         foreach (var sw in activeCharacterData.startingWeapons)
                         {
-                            if (!_inventory.Items.Exists(x => IsWeaponNameMatch(x, sw)))
+                            if (!_inventory.Items.Exists(x => IsExactWeaponNameMatch(x, sw)))
                             {
                                 _inventory.AddItem(sw);
                             }
@@ -7059,44 +7082,30 @@ namespace TheLastEmpire
             return false;
         }
 
+        private static bool IsExactWeaponNameMatch(string a, string b)
+        {
+            if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b)) return false;
+            return NormalizeWeaponName(a) == NormalizeWeaponName(b);
+        }
+
+        private static string NormalizeWeaponName(string weaponName)
+        {
+            return (weaponName ?? string.Empty).Trim().Replace(" ", "").Replace("_", "").Replace("-", "").ToLowerInvariant();
+        }
+
         public bool HasRangedWeaponAccess(string weaponName)
         {
             if (string.IsNullOrEmpty(weaponName)) return false;
 
-            // Check if player has it in inventory bag (or has stack count > 0, e.g. Grenade)
-            if (_inventory != null)
-            {
-                if (_inventory.GetItemCount(weaponName) > 0) return true;
-                if (_inventory.Items != null && _inventory.Items.Exists(item => IsWeaponNameMatch(item, weaponName))) return true;
-            }
-
-            // Check if it's one of the active operative's starting weapons
-            if (activeCharacterData != null && activeCharacterData.startingWeapons != null)
-            {
-                if (activeCharacterData.startingWeapons.Exists(sw => IsWeaponNameMatch(sw, weaponName))) return true;
-            }
-
-            return false;
+            // Weapon access follows the actual bag contents; ammo names must not match weapon names by substring.
+            return _inventory != null && _inventory.GetItemCount(weaponName) > 0;
         }
 
         public bool HasMeleeWeaponAccess(string weaponName)
         {
             if (string.IsNullOrEmpty(weaponName)) return false;
 
-            // Check if player has it in inventory bag
-            if (_inventory != null)
-            {
-                if (_inventory.GetItemCount(weaponName) > 0) return true;
-                if (_inventory.Items != null && _inventory.Items.Exists(item => IsWeaponNameMatch(item, weaponName))) return true;
-            }
-
-            // Check if it's one of the active operative's starting weapons
-            if (activeCharacterData != null && activeCharacterData.startingWeapons != null)
-            {
-                if (activeCharacterData.startingWeapons.Exists(sw => IsWeaponNameMatch(sw, weaponName))) return true;
-            }
-
-            return false;
+            return _inventory != null && _inventory.GetItemCount(weaponName) > 0;
         }
 
         public void SwitchToMeleeWeapon(int index)

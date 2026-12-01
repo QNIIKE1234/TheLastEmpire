@@ -23,7 +23,13 @@ namespace TheLastEmpire
         protected void UpdateMultiplayerTargetAggro()
         {
             _multiplayerAggroRefreshTimer -= Time.fixedDeltaTime;
-            if (_multiplayerAggroRefreshTimer > 0f && playerTransform != null && !IsTargetDead())
+            PlayerController currentTarget = playerTransform != null
+                ? playerTransform.GetComponent<PlayerController>()
+                : null;
+            if (_multiplayerAggroRefreshTimer > 0f &&
+                currentTarget != null &&
+                PlayerRegistry.IsPlayerInCurrentArea(currentTarget) &&
+                !IsTargetDead())
             {
                 return;
             }
@@ -34,6 +40,11 @@ namespace TheLastEmpire
             {
                 playerTransform = closest.transform;
                 playerHealth = closest.PlayerHealth ?? closest.GetComponent<Health>();
+            }
+            else
+            {
+                playerTransform = null;
+                playerHealth = null;
             }
         }
 

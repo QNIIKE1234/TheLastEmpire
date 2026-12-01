@@ -35,6 +35,8 @@ namespace TheLastEmpire.Network
         private int _nextBuildingInstanceId = 1;
         private readonly List<PlacedBuildingNetData> _placedBuildingRegistry = new List<PlacedBuildingNetData>();
         private readonly Dictionary<string, CachedFurnitureState> _furnitureStateCache = new Dictionary<string, CachedFurnitureState>();
+        private readonly List<PlacedBuildingNetData> _pendingRemoteBuildings = new List<PlacedBuildingNetData>();
+        private readonly List<CachedFurnitureState> _pendingRemoteFurnitureStates = new List<CachedFurnitureState>();
         private static bool _isApplyingRemotePlacement = false;
         private static bool _isApplyingRemoteDestruction = false;
         private static bool _isApplyingRemoteFurnitureState = false;
@@ -43,7 +45,40 @@ namespace TheLastEmpire.Network
         {
             _placedBuildingRegistry.Clear();
             _furnitureStateCache.Clear();
+            _pendingRemoteBuildings.Clear();
+            _pendingRemoteFurnitureStates.Clear();
             _nextBuildingInstanceId = 1;
+        }
+
+        public void FlushPendingRemoteBuildings()
+        {
+            if (BuildingManager.Instance == null) return;
+
+            if (_pendingRemoteBuildings.Count > 0)
+            {
+                var queued = new List<PlacedBuildingNetData>(_pendingRemoteBuildings);
+                _pendingRemoteBuildings.Clear();
+                for (int i = 0; i < queued.Count; i++)
+                {
+                    ApplyRemotePlacedBuilding(queued[i]);
+                }
+            }
+
+            if (_pendingRemoteFurnitureStates.Count > 0)
+            {
+                var queuedFurniture = new List<CachedFurnitureState>(_pendingRemoteFurnitureStates);
+                _pendingRemoteFurnitureStates.Clear();
+                for (int i = 0; i < queuedFurniture.Count; i++)
+                {
+                    var st = queuedFurniture[i];
+                    HandleRemoteFurnitureState(st.stageX, st.stageY, st.interiorId, st.position, st.stateType, st.intValue, st.floatValue, relayIfHost: false);
+                }
+            }
+
+            if (WorldMapManager.Instance != null)
+            {
+                BuildingManager.Instance.HandleStageChanged(WorldMapManager.Instance.CurrentPlayerX, WorldMapManager.Instance.CurrentPlayerY);
+            }
         }
 
         public static void NotifyLocalBuildingDestroyed(BuildingObject buildingObj)
@@ -84,6 +119,15 @@ namespace TheLastEmpire.Network
                     w.Write(position.z);
                     w.Write(interiorId);
                 });
+            }
+
+            for (int i = _pendingRemoteBuildings.Count - 1; i >= 0; i--)
+            {
+                var p = _pendingRemoteBuildings[i];
+                if (p.stageX == stageX && p.stageY == stageY && p.interiorId == interiorId && (p.position - position).sqrMagnitude < 0.25f)
+                {
+                    _pendingRemoteBuildings.RemoveAt(i);
+                }
             }
 
             if (BuildingManager.Instance == null || BuildingManager.Instance.ActiveBuildings == null) return;
@@ -187,7 +231,24 @@ namespace TheLastEmpire.Network
 
         public void ApplyRemotePlacedBuilding(PlacedBuildingNetData data)
         {
-            if (BuildingManager.Instance == null) return;
+            if (BuildingManager.Instance == null)
+            {
+                // Client may receive synced placed buildings during Handshake before Gameplay_3D finishes loading.
+                // Queue them instead of silently dropping!
+                for (int i = 0; i < _pendingRemoteBuildings.Count; i++)
+                {
+                    var p = _pendingRemoteBuildings[i];
+                    if (p.stageX == data.stageX &&
+                        p.stageY == data.stageY &&
+                        p.interiorId == data.interiorId &&
+                        (p.position - data.position).sqrMagnitude < 0.05f)
+                    {
+                        return;
+                    }
+                }
+                _pendingRemoteBuildings.Add(data);
+                return;
+            }
 
             // ตรวจสอบว่ามีตึกชิ้นเดียวกันวางอยู่ในพิกัดนี้แล้วหรือยัง (ป้องกันการเกิดซ้ำบนเครื่องคนที่วางเอง)
             var activeBuildings = BuildingManager.Instance.ActiveBuildings;
@@ -377,7 +438,20 @@ namespace TheLastEmpire.Network
                 });
             }
 
-            if (BuildingManager.Instance == null || BuildingManager.Instance.ActiveBuildings == null) return;
+            if (BuildingManager.Instance == null || BuildingManager.Instance.ActiveBuildings == null)
+            {
+                _pendingRemoteFurnitureStates.Add(new CachedFurnitureState
+                {
+                    stageX = stageX,
+                    stageY = stageY,
+                    interiorId = interiorId,
+                    position = position,
+                    stateType = stateType,
+                    intValue = intValue,
+                    floatValue = floatValue
+                });
+                return;
+            }
 
             BuildingObject target = null;
             var list = BuildingManager.Instance.ActiveBuildings;

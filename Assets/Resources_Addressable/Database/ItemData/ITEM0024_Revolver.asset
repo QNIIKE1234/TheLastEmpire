@@ -20,7 +20,7 @@ MonoBehaviour:
   restorationValue: 0
   defaultQuantity: 1
   themeColor: {r: 0.9, g: 0.85, b: 0.7, a: 1}
-  dropMaterial: {fileID: 0}
+  dropMaterial: {fileID: 2100000, guid: f054f6800c554ab59525a89356b12450, type: 2}
   damage: 55
   attackRadius: 0
   attackRate: 0

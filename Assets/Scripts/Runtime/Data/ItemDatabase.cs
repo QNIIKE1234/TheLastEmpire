@@ -62,7 +62,9 @@ namespace TheLastEmpire
             { "Water", "Water Bottle" },
             { "Bottled Water", "Water Bottle" },
             { "Clean Water", "Water Bottle" },
-            { "ITEM0091_WaterBottle", "Water Bottle" }
+            { "ITEM0091_WaterBottle", "Water Bottle" },
+            { "Medkit", "First Aid Kit" },
+            { "Med Kit", "First Aid Kit" }
         };
 
         /// <summary>

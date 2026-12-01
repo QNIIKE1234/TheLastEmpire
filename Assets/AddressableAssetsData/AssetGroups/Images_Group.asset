@@ -333,12 +333,6 @@ MonoBehaviour:
     - Image
     - UI
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: d760af430e32cf549bd715462fcebd74
-    m_Address: Image/items/money_icon
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Image
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d7b55e23f8624c968e4b2a89d7310f52
     m_Address: Image/Animation/Chibi_ZombieBoss_Controller
     m_ReadOnly: 0
@@ -400,12 +394,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - Image
     - UI
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: fc4c66a9505e4a4438eb479230670ef6
-    m_Address: Image/items/items_icons_spritesheet
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Image
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fe343ae1546f15444b3a2233a7e77d00
     m_Address: Image/UI/ARTIFACT31-60

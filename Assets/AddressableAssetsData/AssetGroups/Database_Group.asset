@@ -1180,7 +1180,7 @@ MonoBehaviour:
     - Database
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f1a3e030f1a3e030f1a3e030f1a3e030
-    m_Address: Database/ItemData/ITEM0030_FlamethrowerGas
+    m_Address: Database/ItemData/ITEM0103_FlamethrowerGas
     m_ReadOnly: 0
     m_SerializedLabels:
     - Database

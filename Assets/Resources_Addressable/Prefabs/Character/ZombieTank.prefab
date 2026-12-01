@@ -228,6 +228,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.DamageDealer
   damageAmount: 25
   destroyOnHit: 0
+  repeatDamageInterval: 0.85
+  standingMeleeReach: 1.25
   tagToIgnore: Enemy
 --- !u!114 &7316103994302168049
 MonoBehaviour:
@@ -375,6 +377,10 @@ MonoBehaviour:
     minQuantity: 5
     maxQuantity: 25
     probability: 0.5
+  - itemName: Energy Bar
+    minQuantity: 1
+    maxQuantity: 2
+    probability: 0.1
 --- !u!54 &176974796601566714
 Rigidbody:
   m_ObjectHideFlags: 0

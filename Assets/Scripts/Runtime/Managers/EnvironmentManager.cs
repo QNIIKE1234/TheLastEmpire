@@ -326,6 +326,7 @@ namespace TheLastEmpire
                     portal.UpdatePortalVisibility(stage.x, stage.y);
                 }
             }
+            Physics.SyncTransforms();
 
             // 1. Find matching config for this biome first (used in both custom and normal spawner)
             BiomeEnvConfig config = GetConfigForBiome(stage.biome);
@@ -372,7 +373,7 @@ namespace TheLastEmpire
                 // 3a. Handcrafted JSON Stage Template Override
                 if (StageTemplateManager.Instance != null && StageTemplateManager.Instance.TryGetTemplateForStage(stage, out StageTemplateData template))
                 {
-                    GenerateEnvironmentFromTemplate(template, stage);
+                    GenerateEnvironmentFromTemplate(template, stage, playerPos);
                     EnsurePortalsClear(playerPos);
                     AttachEnterableBuildingDoors(stage);
                     if (generateBackgroundScenery)
@@ -3173,15 +3174,16 @@ namespace TheLastEmpire
             return Quaternion.Euler(eulerRotation);
         }
 
-        private void GenerateEnvironmentFromTemplate(StageTemplateData template, StageData stage)
+        private void GenerateEnvironmentFromTemplate(StageTemplateData template, StageData stage, Vector3 deterministicSafePlayerPos)
         {
             if (template == null || _currentEnvContainer == null) return;
 
             Debug.Log($"[EnvironmentManager] Building handcrafted environment from template '{template.templateName}' (ID: {template.templateId}) for Stage ({stage.x}, {stage.y})");
 
-            Vector3 playerPos = TransitionPortal.HasValidWarpHistory ? TransitionPortal.LastPlayerWarpInPos : Vector3.zero;
-            PlayerController player = Object.FindFirstObjectByType<PlayerController>();
-            if (player != null) playerPos = player.transform.position;
+            // Always use the stage-deterministic safe anchor passed from GenerateStageEnvironment
+            // (NEVER query live PlayerController.transform.position, which differs across Host & Co-op Clients
+            // and caused buildings to be skipped on one machine while spawned on another!).
+            Vector3 playerPos = deterministicSafePlayerPos;
 
             // 1. Spawn Obstacles
             if (template.obstacles != null)
@@ -3468,6 +3470,8 @@ namespace TheLastEmpire
                     if (col.transform.IsChildOf(bldg) || col.transform == bldg) continue;
                     if (IsWalkableGroundCollider(col)) continue;
                     if (col.GetComponentInParent<PlayerController>() != null) continue;
+                    if (col.GetComponentInParent<NPCController>() != null) continue;
+                    if (col.GetComponentInParent<BaseEnemyAI>() != null) continue;
                     blocked = true;
                     break;
                 }

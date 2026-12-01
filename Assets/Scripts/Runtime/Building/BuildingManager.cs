@@ -74,6 +74,8 @@ namespace TheLastEmpire
                 WorldMapManager.Instance.OnStageChanged += HandleStageChanged;
                 HandleStageChanged(WorldMapManager.Instance.CurrentPlayerX, WorldMapManager.Instance.CurrentPlayerY);
             }
+
+            TheLastEmpire.Network.NetworkBuildingSyncManager.Instance?.FlushPendingRemoteBuildings();
         }
 
         /// <summary>

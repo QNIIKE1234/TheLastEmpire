@@ -197,13 +197,15 @@ namespace TheLastEmpire
             _activeNPC = null;
             _activeNPCs.Clear();
 
-            // Trigger local stage content setup for the current stage coordinates
+            // Trigger local stage content setup ONLY if WorldMapManager has initialized the current run's world
+            // (prevents spawning stale serialized gridData from disk before Host/Match WorldSeed is applied)
             if (WorldMapManager.Instance != null)
             {
                 WorldMapManager.Instance.OnStageChanged -= OnPlayerEnteredNewStage;
                 WorldMapManager.Instance.OnStageChanged += OnPlayerEnteredNewStage;
 
-                if (WorldMapManager.Instance.MapGenerator != null &&
+                if (WorldMapManager.Instance.IsWorldInitialized &&
+                    WorldMapManager.Instance.MapGenerator != null &&
                     WorldMapManager.Instance.MapGenerator.gridData != null &&
                     WorldMapManager.Instance.MapGenerator.gridData.Length > 0)
                 {
@@ -227,7 +229,10 @@ namespace TheLastEmpire
                 WorldMapManager.Instance.OnStageChanged += OnPlayerEnteredNewStage;
                 
                 // Trigger initial setup for the starting stage if not already initialized
-                if (_currentStage == null && WorldMapManager.Instance.MapGenerator != null && WorldMapManager.Instance.MapGenerator.gridData != null)
+                if (_currentStage == null &&
+                    WorldMapManager.Instance.IsWorldInitialized &&
+                    WorldMapManager.Instance.MapGenerator != null &&
+                    WorldMapManager.Instance.MapGenerator.gridData != null)
                 {
                     OnPlayerEnteredNewStage(WorldMapManager.Instance.CurrentPlayerX, WorldMapManager.Instance.CurrentPlayerY);
                 }
@@ -242,6 +247,41 @@ namespace TheLastEmpire
             {
                 DayNightManager.Instance.OnTimePhaseChanged -= OnTimePhaseChanged;
                 DayNightManager.Instance.OnTimePhaseChanged += OnTimePhaseChanged;
+            }
+        }
+
+        /// <summary>
+        /// Guarantees the active stage's environment and NPCs (including the starting stage Shop NPC)
+        /// are spawned after WorldMapManager initializes or syncs from Host in Co-op.
+        /// </summary>
+        public void EnsureCurrentStageInitialized()
+        {
+            if (WorldMapManager.Instance == null ||
+                !WorldMapManager.Instance.IsWorldInitialized ||
+                WorldMapManager.Instance.MapGenerator == null ||
+                WorldMapManager.Instance.MapGenerator.gridData == null)
+            {
+                return;
+            }
+
+            WorldMapManager.Instance.OnStageChanged -= OnPlayerEnteredNewStage;
+            WorldMapManager.Instance.OnStageChanged += OnPlayerEnteredNewStage;
+
+            int curX = WorldMapManager.Instance.CurrentPlayerX;
+            int curY = WorldMapManager.Instance.CurrentPlayerY;
+            bool missingEnvironment = EnvironmentManager.Instance != null && EnvironmentManager.Instance.CurrentEnvContainer == null;
+            if (_currentStage == null || _currentStage.x != curX || _currentStage.y != curY || missingEnvironment)
+            {
+                OnPlayerEnteredNewStage(curX, curY);
+                return;
+            }
+
+            // Safety net: if we are on the starting stage and no NPC is currently alive (e.g. startup race), spawn the starting Shop NPC.
+            int startX = WorldMapManager.Instance.MapGenerator.spawnX;
+            int startY = WorldMapManager.Instance.MapGenerator.spawnY;
+            if (curX == startX && curY == startY && _activeNPCs.Count == 0 && _activeNPC == null)
+            {
+                SpawnNPCInstance(NPCType.Shop, new Vector3(0f, 2.0f, 3f));
             }
         }
 
@@ -413,9 +453,16 @@ namespace TheLastEmpire
                 EnvironmentManager.Instance.GenerateStageEnvironment(stage);
             }
 
+            StageTemplateData preResolvedTemplate = null;
+            bool hasPreResolvedTemplate = StageTemplateManager.Instance != null &&
+                                          StageTemplateManager.Instance.TryGetTemplateForStage(stage, out preResolvedTemplate);
+
             // In Co-op Client mode, enemies and stage events are spawned deterministically from Host packets
             if (IsNetworkClientOnly())
             {
+                // NPCs do not have a network puppet bridge. Spawn the same deterministic stage NPCs locally
+                // so clients can see and interact with the NPCs that the host has in this area.
+                SpawnClientStageNPCs(stage, hasPreResolvedTemplate ? preResolvedTemplate : null);
                 return;
             }
 
@@ -454,10 +501,6 @@ namespace TheLastEmpire
 
             // 3. SpecialEvent handling: Survivor Camp Event templates spawn curated NPCs & loot safely;
             // generic isShopStage events fallback to default merchant if no EmptyCamp/NPC template overrides them.
-            StageTemplateData preResolvedTemplate = null;
-            bool hasPreResolvedTemplate = StageTemplateManager.Instance != null &&
-                                          StageTemplateManager.Instance.TryGetTemplateForStage(stage, out preResolvedTemplate);
-
             if (stage.biome == BiomeType.SpecialEvent)
             {
                 bool isEmptyCamp = hasPreResolvedTemplate &&
@@ -822,13 +865,7 @@ namespace TheLastEmpire
             _usedSectorIndices.Clear();
 
             // 1. Spawn NPCs
-            if (template.npcSpawns != null)
-            {
-                foreach (var npc in template.npcSpawns)
-                {
-                    SpawnNPCInstance(npc);
-                }
-            }
+            SpawnStageTemplateNPCs(template);
 
             // 2. Spawn Loot
             if (template.lootSpawns != null)
@@ -1165,6 +1202,62 @@ namespace TheLastEmpire
                         stage.droppedItems.Clear(); // clear any items that were left on the ground
                     }
                 }
+            }
+        }
+
+        private void SpawnClientStageNPCs(StageData stage, StageTemplateData template)
+        {
+            if (stage == null) return;
+
+            bool hasTemplate = template != null;
+            bool isEmptyCamp = hasTemplate &&
+                               !string.IsNullOrEmpty(template.templateId) &&
+                               template.templateId.IndexOf("EmptyCamp", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isInhabitedCamp = hasTemplate && !isEmptyCamp &&
+                                   ((template.npcSpawns != null && template.npcSpawns.Count > 0) ||
+                                    (!string.IsNullOrEmpty(template.districtId) &&
+                                     template.districtId.IndexOf("SurvivorCamp", System.StringComparison.OrdinalIgnoreCase) >= 0));
+
+            if (stage.biome == BiomeType.SpecialEvent)
+            {
+                if (isInhabitedCamp)
+                {
+                    SpawnStageTemplateNPCs(template);
+                    return;
+                }
+
+                if (stage.isShopStage && !isEmptyCamp)
+                {
+                    SpawnStageTemplateNPCs(template);
+                    SpawnNPCInstance(NPCType.Shop, new Vector3(0f, 2.0f, 0f));
+                    return;
+                }
+            }
+
+            // Match the host's starting-stage test shop spawn.
+            if (WorldMapManager.Instance != null && WorldMapManager.Instance.MapGenerator != null)
+            {
+                int startX = WorldMapManager.Instance.MapGenerator.spawnX;
+                int startY = WorldMapManager.Instance.MapGenerator.spawnY;
+                if (stage.x == startX && stage.y == startY)
+                {
+                    SpawnNPCInstance(NPCType.Shop, new Vector3(0f, 2.0f, 3f));
+                }
+            }
+
+            if (!stage.isCleared && stage.remainingEnemyPrefabNames == null)
+            {
+                SpawnStageTemplateNPCs(template);
+            }
+        }
+
+        private void SpawnStageTemplateNPCs(StageTemplateData template)
+        {
+            if (template == null || template.npcSpawns == null) return;
+
+            foreach (StageNPCSpawnPoint npc in template.npcSpawns)
+            {
+                SpawnNPCInstance(npc);
             }
         }
 
