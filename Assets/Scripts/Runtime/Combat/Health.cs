@@ -223,6 +223,12 @@ namespace TheLastEmpire
             // Grant brief temporary immunity to prevent rapid multi-hits
             TriggerInvulnerability(defaultInvulnerabilityDuration);
 
+            // หาก Client กำลังยิงมอนสเตอร์ Local ใน Node แยกคนเดียว ให้รีบอัปเดตตำแหน่งและเลือดมอนให้ Host ทราบทันที
+            if (TheLastEmpire.Network.EmpireNetworkManager.IsOnlineClient && GetComponent<BaseEnemyAI>() != null)
+            {
+                TheLastEmpire.Network.NetworkEnemyBridge.Instance?.NotifyClientSoloEnemyDamaged();
+            }
+
             if (IsDead)
             {
                 onDeath?.Invoke();

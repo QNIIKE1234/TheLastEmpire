@@ -62,9 +62,38 @@ namespace TheLastEmpire
             }
         }
 
+        public void SnapNetworkPuppetPose(Vector3 pos, float rotY)
+        {
+            transform.position = pos;
+            transform.rotation = Quaternion.Euler(0f, rotY, 0f);
+            if (rb != null)
+            {
+                rb.position = pos;
+                rb.linearVelocity = Vector3.zero;
+            }
+            _puppetTargetPosition = pos;
+            _puppetTargetRotY = rotY;
+            _puppetVelocity = Vector3.zero;
+            _hasPuppetTarget = true;
+        }
+
+        public void ResetNetworkPuppetTarget()
+        {
+            _hasPuppetTarget = false;
+            _puppetVelocity = Vector3.zero;
+        }
+
+        public void ForceAggroFromNetworkSync()
+        {
+            hasBeenAttacked = true;
+            transitionDelayTimer = 0f;
+        }
+
         protected void FixedUpdateNetworkPuppet()
         {
             if (!_hasPuppetTarget) return;
+
+            UpdateMultiplayerTargetAggro();
 
             Vector3 cur = transform.position;
             Vector3 target = new Vector3(_puppetTargetPosition.x, _isChaserPhasing ? _phasingGroundY : cur.y, _puppetTargetPosition.z);

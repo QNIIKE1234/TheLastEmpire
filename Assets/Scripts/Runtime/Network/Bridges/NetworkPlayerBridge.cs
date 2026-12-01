@@ -74,7 +74,7 @@ namespace TheLastEmpire.Network
                 isSprinting = _player.IsSprinting,
                 isSitting = _player.IsSitting,
                 isSleeping = _player.IsSleeping,
-                isDashing = false,
+                isDashing = _player.IsDashing,
                 isShiftActive = _player.ActiveShiftAbility != null && _player.ActiveShiftAbility.IsActive,
                 shiftType = (byte)(_player.ActiveCharacterData != null ? (int)_player.ActiveCharacterData.shiftAbilityType : 0),
                 isDowned = _player.IsDowned,
@@ -178,6 +178,10 @@ namespace TheLastEmpire.Network
             }
 
             PlayerController shooter = PlayerRegistry.GetPlayerByClientId(payload.shooterClientId);
+            if (shooter != null)
+            {
+                shooter.PlayRemoteShootAnimation();
+            }
             int pellets = Mathf.Max(1, payload.pelletCount);
             float spread = Mathf.Max(0f, payload.spreadAngle);
             string visualId = string.IsNullOrEmpty(payload.visualId) ? "Bullet" : payload.visualId;

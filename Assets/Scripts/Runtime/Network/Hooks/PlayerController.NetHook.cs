@@ -177,6 +177,7 @@ namespace TheLastEmpire
         private Vector3 _networkTargetAimDir = Vector3.forward;
         private Vector3 _networkTargetVelocity;
         private bool _hasNetworkPose = false;
+        private bool _remoteDeathAnimPlayed = false;
 
         // AI timers for Simulated Co-op Teammate Bot (+ Manual P2 Arrow-Key Override)
         private float _botDecisionTimer = 0f;
@@ -185,6 +186,7 @@ namespace TheLastEmpire
         private Vector3 _botMoveTargetOffset = new Vector3(1.8f, 0f, -1.5f);
 
         public HeldItemType CurrentHeldItemType => _heldItemType;
+        public bool IsDashing => _isDashing;
 
         public void ConfigureAsRemotePlayer(ulong clientId, int slotIndex, string playerName, string characterId, bool isSimulatedBot)
         {
@@ -301,6 +303,7 @@ namespace TheLastEmpire
             _moveInput = new Vector2(state.velocity.x, state.velocity.z);
             if (_moveInput.sqrMagnitude > 1f) _moveInput.Normalize();
 
+            bool startedDashing = state.isDashing && !_isDashing;
             _isSprinting = state.isSprinting;
             _isDashing = state.isDashing;
             _isRemoteShiftActive = state.isShiftActive;
@@ -310,6 +313,19 @@ namespace TheLastEmpire
             DownedBleedoutTimer = state.downedRemainingSeconds;
             ReviveProgress01 = state.reviveProgress01;
             RefreshOverheadNameLabel();
+
+            if (startedDashing && _animator != null)
+            {
+                _shootAnimLayerTimer = 0f;
+                _meleeAnimTimer = 0f;
+                if (_animator.layerCount > 1)
+                {
+                    _animator.Play("UpperBody_Empty", 1, 0f);
+                    _animator.SetLayerWeight(1, 0f);
+                }
+                _animator.ResetTrigger("DashRoll");
+                _animator.SetTrigger("DashRoll");
+            }
 
             if (_isSitting != state.isSitting)
             {
@@ -329,6 +345,35 @@ namespace TheLastEmpire
             {
                 // Update remote avatar HP cleanly via SetHealthFromNetwork (no duplicate friendly-fire damage numbers and 0 HP syncs without I-frames)
                 _health.SetHealthFromNetwork(state.currentHealth, state.maxHealth);
+            }
+
+            // ซิงค์อนิเมชันตาย/ฟื้นของเพื่อนร่วมทีมเมื่อ HP หมดหรือกลับมาฟื้น
+            bool remoteIsDead = state.maxHealth > 0f && state.currentHealth <= 0f && !state.isDowned;
+            if (remoteIsDead && !_remoteDeathAnimPlayed)
+            {
+                _remoteDeathAnimPlayed = true;
+                _shootAnimLayerTimer = 0f;
+                _meleeAnimTimer = 0f;
+                if (_animator == null) _animator = animator != null ? animator : GetComponentInChildren<Animator>();
+                if (_animator != null)
+                {
+                    if (_animator.layerCount > 1)
+                    {
+                        _animator.SetLayerWeight(1, 0f);
+                        _animator.Play("UpperBody_Empty", 1, 0f);
+                    }
+                    _animator.ResetTrigger("Die");
+                    _animator.SetTrigger("Die");
+                    _animator.CrossFadeInFixedTime("Death", 0.06f, 0, 0f);
+                }
+            }
+            else if (!remoteIsDead && _remoteDeathAnimPlayed)
+            {
+                _remoteDeathAnimPlayed = false;
+                if (_animator != null)
+                {
+                    _animator.CrossFadeInFixedTime("Idle", 0.08f, 0, 0f);
+                }
             }
 
             HeldItemType remoteType = (HeldItemType)state.heldItemType;
@@ -352,6 +397,27 @@ namespace TheLastEmpire
                     SetHeldMeleeWeapon(state.activeWeaponName);
                 }
             }
+        }
+
+        public void PlayRemoteShootAnimation()
+        {
+            if (!IsRemotePlayer || _isSitting || _isSleeping || _remoteDeathAnimPlayed) return;
+            if (_animator == null)
+            {
+                _animator = animator != null ? animator : GetComponentInChildren<Animator>();
+            }
+            if (_animator == null) return;
+
+            _meleeAnimTimer = 0f;
+            _shootAnimLayerTimer = 0.42f;
+            _animator.ResetTrigger("Shoot");
+            _animator.SetTrigger("Shoot");
+            int shootLayer = _animator.layerCount > 1 ? 1 : 0;
+            if (shootLayer == 1)
+            {
+                _animator.SetLayerWeight(1, 1f);
+            }
+            _animator.Play("Shoot", shootLayer, 0f);
         }
 
         private void UpdateRemotePlayerVisuals()

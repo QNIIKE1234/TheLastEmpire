@@ -85,7 +85,8 @@ namespace TheLastEmpire.Network
         private const float EnemyBroadcastInterval = 0.065f; // ~15 Hz batch sync
 
         private float _clientSoloSyncTimer = 0f;
-        private const float ClientSoloSyncInterval = 0.40f;
+        private float _clientSoloDamageNotifyCooldown = 0f;
+        private const float ClientSoloSyncInterval = 0.15f; // ~7 Hz so Host always adopts live monster positions & HP
 
         private readonly Dictionary<int, BaseEnemyAI> _clientPuppetEnemies = new Dictionary<int, BaseEnemyAI>();
         private readonly Dictionary<long, StageEnemyProgressSnapshot> _stageProgressCache = new Dictionary<long, StageEnemyProgressSnapshot>();
@@ -118,6 +119,10 @@ namespace TheLastEmpire.Network
             // เพื่อว่าตอน Host วาร์ปเข้ามาใน Node นี้ จะเกิดเฉพาะมอนที่เหลืออยู่จริง (ไม่ Respawn กลับเป็น 5 ตัวใหม่!)
             if (EmpireNetworkManager.IsOnlineClient)
             {
+                if (_clientSoloDamageNotifyCooldown > 0f)
+                {
+                    _clientSoloDamageNotifyCooldown -= Time.unscaledDeltaTime;
+                }
                 _clientSoloSyncTimer -= Time.unscaledDeltaTime;
                 if (_clientSoloSyncTimer <= 0f)
                 {
@@ -311,6 +316,7 @@ namespace TheLastEmpire.Network
             {
                 ai.IsNetworkPuppet = true;
                 ai.NetworkEnemyId = state.enemyNetId;
+                ai.SnapNetworkPuppetPose(spawnPos, state.rotY);
                 if (isAlienWorldBoss)
                 {
                     ai.SetPoolKey("");
@@ -327,6 +333,7 @@ namespace TheLastEmpire.Network
                 if (oldPuppet == null) continue;
                 oldPuppet.IsNetworkPuppet = false;
                 oldPuppet.NetworkEnemyId = -1;
+                oldPuppet.ResetNetworkPuppetTarget();
                 if (returnToPool)
                 {
                     if (!string.IsNullOrEmpty(oldPuppet.PoolKey) && ObjectPoolManager.Instance != null)
@@ -352,6 +359,7 @@ namespace TheLastEmpire.Network
                 if (puppet == null) continue;
                 puppet.IsNetworkPuppet = false;
                 puppet.NetworkEnemyId = -1;
+                puppet.ResetNetworkPuppetTarget();
             }
             _clientPuppetEnemies.Clear();
             _clientSoloSyncTimer = 0f;
@@ -439,18 +447,37 @@ namespace TheLastEmpire.Network
             TrySendClientSoloStageProgress();
         }
 
+        public void NotifyClientSoloEnemyDamaged()
+        {
+            if (!EmpireNetworkManager.IsOnlineClient) return;
+            if (_clientSoloDamageNotifyCooldown > 0f) return;
+            _clientSoloDamageNotifyCooldown = 0.08f;
+            _clientSoloSyncTimer = ClientSoloSyncInterval;
+            TrySendClientSoloStageProgress();
+        }
+
+        public void NotifyClientSoloStageSpawned()
+        {
+            if (!EmpireNetworkManager.IsOnlineClient) return;
+            _clientSoloSyncTimer = ClientSoloSyncInterval;
+            TrySendClientSoloStageProgress();
+        }
+
         private bool IsClientInSameStageAsHost()
         {
             if (!EmpireNetworkManager.IsOnlineClient || WorldMapManager.Instance == null) return false;
             PlayerController hostAvatar = PlayerRegistry.GetPlayerByClientId(0);
             if (hostAvatar == null) return false;
             return hostAvatar.NetworkStageX == WorldMapManager.Instance.CurrentPlayerX &&
-                   hostAvatar.NetworkStageY == WorldMapManager.Instance.CurrentPlayerY;
+                   hostAvatar.NetworkStageY == WorldMapManager.Instance.CurrentPlayerY &&
+                   hostAvatar.NetworkInteriorId == BuildingInteriorManager.CurrentInteriorId;
         }
 
         private void TrySendClientSoloStageProgress()
         {
             if (!EmpireNetworkManager.IsOnlineClient || WorldMapManager.Instance == null || WorldMapManager.Instance.MapGenerator == null) return;
+            // ซิงค์เฉพาะ Node กลางแจ้ง (ห้ามส่งมอนในอาคาร Interior ทับพิกัด Node กลางแจ้ง)
+            if (BuildingInteriorManager.CurrentInteriorId != 0) return;
             if (IsClientInSameStageAsHost()) return;
 
             int x = WorldMapManager.Instance.CurrentPlayerX;
@@ -482,6 +509,7 @@ namespace TheLastEmpire.Network
         public void SendStageProgressSnapshot(StageData stage)
         {
             if (!EmpireNetworkManager.IsOnline || EmpireNetworkManager.Instance == null || stage == null) return;
+            if (BuildingInteriorManager.CurrentInteriorId != 0) return;
             if (EmpireNetworkManager.IsOnlineClient && IsClientInSameStageAsHost()) return;
 
             List<SyncedStageEnemyRecord> aliveRecords = new List<SyncedStageEnemyRecord>();
@@ -580,8 +608,9 @@ namespace TheLastEmpire.Network
                 }
             }
 
-            // หากเครื่องเราเองกำลังอยู่ใน Node เดียวกันนี้อยู่แล้ว (Host เป็นเจ้าของห้องนี้อยู่) ไม่ต้องทับ
+            // หากเครื่องเราเองกำลังอยู่ใน Node กลางแจ้งเดียวกันนี้อยู่แล้ว (Host เป็นเจ้าของห้องนี้อยู่) ไม่ต้องทับ
             bool weAreCurrentlyInThisStage = WorldMapManager.Instance != null &&
+                                             BuildingInteriorManager.CurrentInteriorId == 0 &&
                                              WorldMapManager.Instance.CurrentPlayerX == stageX &&
                                              WorldMapManager.Instance.CurrentPlayerY == stageY;
             if (!weAreCurrentlyInThisStage)
@@ -629,6 +658,7 @@ namespace TheLastEmpire.Network
                 return true;
             }
 
+            stage.remainingEnemyPrefabNames = new List<string>(snapshot.enemies.Count);
             for (int i = 0; i < snapshot.enemies.Count; i++)
             {
                 SyncedStageEnemyRecord rec = snapshot.enemies[i];
@@ -643,10 +673,22 @@ namespace TheLastEmpire.Network
                 GameObject enemyObj = GameManager.Instance.SpawnEnemyInstanceAt(prefab, pKey, pos, rot);
                 if (enemyObj != null)
                 {
+                    stage.remainingEnemyPrefabNames.Add(prefab.name);
                     Health h = enemyObj.GetComponent<Health>();
                     if (h != null && rec.maxHealth > 0f && rec.currentHealth > 0f)
                     {
                         h.SetHealthFromNetwork(rec.currentHealth, rec.maxHealth);
+                    }
+
+                    // มอนสเตอร์ที่รับช่วงต่อมาจากเพื่อนกำลังต่อสู้อยู่แล้ว: ไม่ต้องติดหน่วง 2 วิหลังเกิด และคงสถานะ Aggro ต่อทันที!
+                    BaseEnemyAI ai = enemyObj.GetComponent<BaseEnemyAI>();
+                    if (ai != null)
+                    {
+                        ai.SkipTransitionDelay();
+                        if (rec.maxHealth > 0f && rec.currentHealth < rec.maxHealth - 0.5f)
+                        {
+                            ai.ForceAggroFromNetworkSync();
+                        }
                     }
                 }
             }

@@ -1556,12 +1556,17 @@ namespace TheLastEmpire
                 if (_animator == null) return;
             }
 
+            if (IsRemotePlayer && _remoteDeathAnimPlayed)
+            {
+                return;
+            }
+
             float moveMagnitude = _moveInput.magnitude;
-            if (_isSitting && moveMagnitude > 0.1f)
+            if (!IsRemotePlayer && _isSitting && moveMagnitude > 0.1f)
             {
                 SetSitting(false);
             }
-            if (_isSleeping && moveMagnitude > 0.1f)
+            if (!IsRemotePlayer && _isSleeping && moveMagnitude > 0.1f)
             {
                 SetSleeping(false);
             }
@@ -1579,9 +1584,9 @@ namespace TheLastEmpire
             _animator.SetBool("IsSitting", _isSitting);
             _animator.SetBool("HasGun", CurrentWeapon != null && !_isSitting);
 
-            // Drive unique per-character Shift Ability animations (0..6 matching ShiftAbilityType)
-            bool isShiftActive = _activeShiftAbility != null && _activeShiftAbility.IsActive && !_isSitting;
-            int shiftTypeIndex = activeCharacterData != null ? (int)activeCharacterData.shiftAbilityType : 0;
+            // Drive unique per-character Shift Ability animations (0..6 matching ShiftAbilityType) — works for both Local and Remote players
+            bool isShiftActive = (IsRemotePlayer ? _isRemoteShiftActive : (_activeShiftAbility != null && _activeShiftAbility.IsActive)) && !_isSitting;
+            int shiftTypeIndex = IsRemotePlayer ? _remoteShiftType : (activeCharacterData != null ? (int)activeCharacterData.shiftAbilityType : 0);
             if (HasAnimatorParameter(_animator, "IsShiftActive"))
                 _animator.SetBool("IsShiftActive", isShiftActive);
             if (HasAnimatorParameter(_animator, "ShiftType"))

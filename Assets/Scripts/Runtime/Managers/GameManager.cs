@@ -275,6 +275,7 @@ namespace TheLastEmpire
 
             // Execute local stage gameplay spawns and audio setups
             SpawnLocalStageContent(stage);
+            TheLastEmpire.Network.NetworkEnemyBridge.Instance?.NotifyClientSoloStageSpawned();
             PlayBiomeBackgroundMusic(stage.biome);
         }
 
@@ -799,6 +800,13 @@ namespace TheLastEmpire
 
             if (enemy != null)
             {
+                enemy.transform.SetPositionAndRotation(spawnPos, spawnRot);
+                Rigidbody enemyRb = enemy.GetComponent<Rigidbody>();
+                if (enemyRb != null)
+                {
+                    enemyRb.position = spawnPos;
+                    enemyRb.linearVelocity = Vector3.zero;
+                }
                 _activeEnemies.Add(enemy);
             }
             return enemy;
