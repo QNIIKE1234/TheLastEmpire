@@ -157,10 +157,10 @@ TextureImporter:
       name: exec-1317a92c-460e-443c-b89b-4cafba2b37dd_2
       rect:
         serializedVersion: 2
-        x: 54
-        y: 522
-        width: 200
-        height: 200
+        x: 71
+        y: 531
+        width: 180
+        height: 180
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -294,7 +294,7 @@ TextureImporter:
         width: 200
         height: 200
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -316,7 +316,7 @@ TextureImporter:
         width: 200
         height: 200
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -338,7 +338,7 @@ TextureImporter:
         width: 200
         height: 200
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -360,7 +360,7 @@ TextureImporter:
         width: 200
         height: 200
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -382,7 +382,7 @@ TextureImporter:
         width: 200
         height: 200
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -404,7 +404,7 @@ TextureImporter:
         width: 200
         height: 200
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -421,12 +421,12 @@ TextureImporter:
       name: exec-1317a92c-460e-443c-b89b-4cafba2b37dd_14
       rect:
         serializedVersion: 2
-        x: 772
-        y: 527
-        width: 200
-        height: 200
+        x: 786
+        y: 544
+        width: 160
+        height: 160
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -443,12 +443,12 @@ TextureImporter:
       name: exec-1317a92c-460e-443c-b89b-4cafba2b37dd_15
       rect:
         serializedVersion: 2
-        x: 514
-        y: 528
-        width: 200
-        height: 200
+        x: 532
+        y: 529
+        width: 180
+        height: 180
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -465,12 +465,12 @@ TextureImporter:
       name: exec-1317a92c-460e-443c-b89b-4cafba2b37dd_16
       rect:
         serializedVersion: 2
-        x: 284
-        y: 522
-        width: 200
-        height: 200
+        x: 291
+        y: 536
+        width: 180
+        height: 180
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
@@ -479,6 +479,50 @@ TextureImporter:
       bones: []
       spriteID: 1ce2cf3c330c82d4a815b05727c698bb
       internalID: -522725746
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: exec-1317a92c-460e-443c-b89b-4cafba2b37dd_17
+      rect:
+        serializedVersion: 2
+        x: 791
+        y: 773
+        width: 150
+        height: 150
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fcbe743567741e14eaf7f8222d46bcd0
+      internalID: 537126913
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: exec-1317a92c-460e-443c-b89b-4cafba2b37dd_18
+      rect:
+        serializedVersion: 2
+        x: 1023
+        y: 756
+        width: 170
+        height: 170
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2867f8be217a0b343b72fde4e63192a1
+      internalID: -1603891855
       vertices: []
       indices: 
       edges: []
@@ -506,6 +550,8 @@ TextureImporter:
       exec-1317a92c-460e-443c-b89b-4cafba2b37dd_14: 459954352
       exec-1317a92c-460e-443c-b89b-4cafba2b37dd_15: -1150473680
       exec-1317a92c-460e-443c-b89b-4cafba2b37dd_16: -522725746
+      exec-1317a92c-460e-443c-b89b-4cafba2b37dd_17: 537126913
+      exec-1317a92c-460e-443c-b89b-4cafba2b37dd_18: -1603891855
       exec-1317a92c-460e-443c-b89b-4cafba2b37dd_2: -886872602
       exec-1317a92c-460e-443c-b89b-4cafba2b37dd_3: -711700339
       exec-1317a92c-460e-443c-b89b-4cafba2b37dd_4: -1761863419
