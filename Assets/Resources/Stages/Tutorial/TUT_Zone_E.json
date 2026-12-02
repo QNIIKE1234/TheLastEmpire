@@ -1,0 +1,628 @@
+{
+    "templateId":  "TUT_Zone_E",
+    "templateName":  "Tutorial East: Main Street Strip",
+    "biome":  0,
+    "selectionWeight":  0,
+    "roomSize":  {
+                     "x":  32,
+                     "y":  18
+                 },
+    "districtId":  "District_TUT_TrainingZone",
+    "districtOffsetX":  1,
+    "districtOffsetY":  0,
+    "obstacles":  [
+                      {
+                          "prefabName":  "Landmark_DinerRetro",
+                          "resourcePath":  "Prefabs/Environment/Building/Landmark_DinerRetro",
+                          "position":  {
+                                           "x":  -8.5,
+                                           "y":  0,
+                                           "z":  6.2
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  180,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Building_CornerShop",
+                          "resourcePath":  "Prefabs/Environment/Building/Building_CornerShop",
+                          "position":  {
+                                           "x":  9.5,
+                                           "y":  0,
+                                           "z":  6
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  180,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Building_Townhouse",
+                          "resourcePath":  "Prefabs/Environment/Building/Building_Townhouse",
+                          "position":  {
+                                           "x":  9.8,
+                                           "y":  0,
+                                           "z":  -6
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "House_Suburban_B",
+                          "resourcePath":  "Prefabs/Environment/Building/House_Suburban_B",
+                          "position":  {
+                                           "x":  -8.5,
+                                           "y":  0,
+                                           "z":  -6.2
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Vehicle_Police_Sedan",
+                          "resourcePath":  "Prefabs/Environment/Vehicle_Police_Sedan",
+                          "position":  {
+                                           "x":  4.2,
+                                           "y":  0,
+                                           "z":  2.8
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  195,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Vehicle_Sedan",
+                          "resourcePath":  "Prefabs/Environment/Vehicle_Sedan",
+                          "position":  {
+                                           "x":  -4.5,
+                                           "y":  0,
+                                           "z":  -3.4
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  15,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Apoc_Prop_Concrete_Barricade",
+                          "resourcePath":  "Prefabs/Environment/Building/Apoc_Prop_Concrete_Barricade",
+                          "position":  {
+                                           "x":  12.2,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  90,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Apoc_Prop_Sandbag_Pile",
+                          "resourcePath":  "Prefabs/Environment/Building/Apoc_Prop_Sandbag_Pile",
+                          "position":  {
+                                           "x":  12.2,
+                                           "y":  0,
+                                           "z":  2.6
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  90,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Apoc_Prop_Rusty_Drum_Stack",
+                          "resourcePath":  "Prefabs/Environment/Building/Apoc_Prop_Rusty_Drum_Stack",
+                          "position":  {
+                                           "x":  12.2,
+                                           "y":  0,
+                                           "z":  -2.6
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Landmark_MarketStall_Blue",
+                          "resourcePath":  "Prefabs/Environment/Building/Landmark_MarketStall_Blue",
+                          "position":  {
+                                           "x":  4.8,
+                                           "y":  0,
+                                           "z":  -5.2
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Cozy_Tree_Medium_01_MeadowOak",
+                          "resourcePath":  "Prefabs/Environment/Building/Cozy_Tree_Medium_01_MeadowOak",
+                          "position":  {
+                                           "x":  -14.2,
+                                           "y":  0,
+                                           "z":  5.5
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      },
+                      {
+                          "prefabName":  "Cozy_Tree_Large_03_AutumnMaple",
+                          "resourcePath":  "Prefabs/Environment/Building/Cozy_Tree_Large_03_AutumnMaple",
+                          "position":  {
+                                           "x":  14.2,
+                                           "y":  0,
+                                           "z":  5.5
+                                       },
+                          "rotation":  {
+                                           "x":  0,
+                                           "y":  0,
+                                           "z":  0
+                                       },
+                          "scale":  {
+                                        "x":  1,
+                                        "y":  1,
+                                        "z":  1
+                                    }
+                      }
+                  ],
+    "decorations":  [
+                        {
+                            "prefabName":  "Street",
+                            "resourcePath":  "Prefabs/Environment/Building/Street",
+                            "position":  {
+                                             "x":  0,
+                                             "y":  0.01,
+                                             "z":  0
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  4.6,
+                                          "y":  0.05,
+                                          "z":  4.6
+                                      }
+                        },
+                        {
+                            "prefabName":  "Street",
+                            "resourcePath":  "Prefabs/Environment/Building/Street",
+                            "position":  {
+                                             "x":  -4.4,
+                                             "y":  0.01,
+                                             "z":  0
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  4.6,
+                                          "y":  0.05,
+                                          "z":  4.2
+                                      }
+                        },
+                        {
+                            "prefabName":  "Street",
+                            "resourcePath":  "Prefabs/Environment/Building/Street",
+                            "position":  {
+                                             "x":  -8.8,
+                                             "y":  0.01,
+                                             "z":  0
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  4.6,
+                                          "y":  0.05,
+                                          "z":  4.2
+                                      }
+                        },
+                        {
+                            "prefabName":  "Street",
+                            "resourcePath":  "Prefabs/Environment/Building/Street",
+                            "position":  {
+                                             "x":  -13.2,
+                                             "y":  0.01,
+                                             "z":  0
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  4.6,
+                                          "y":  0.05,
+                                          "z":  4.2
+                                      }
+                        },
+                        {
+                            "prefabName":  "Street",
+                            "resourcePath":  "Prefabs/Environment/Building/Street",
+                            "position":  {
+                                             "x":  0,
+                                             "y":  0.01,
+                                             "z":  4.4
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  90,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  4,
+                                          "y":  0.05,
+                                          "z":  4.2
+                                      }
+                        },
+                        {
+                            "prefabName":  "Street",
+                            "resourcePath":  "Prefabs/Environment/Building/Street",
+                            "position":  {
+                                             "x":  0,
+                                             "y":  0.01,
+                                             "z":  7.6
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  90,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  4,
+                                          "y":  0.05,
+                                          "z":  4.2
+                                      }
+                        },
+                        {
+                            "prefabName":  "Street",
+                            "resourcePath":  "Prefabs/Environment/Building/Street",
+                            "position":  {
+                                             "x":  0,
+                                             "y":  0.01,
+                                             "z":  -4.4
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  90,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  4,
+                                          "y":  0.05,
+                                          "z":  4.2
+                                      }
+                        },
+                        {
+                            "prefabName":  "Street",
+                            "resourcePath":  "Prefabs/Environment/Building/Street",
+                            "position":  {
+                                             "x":  0,
+                                             "y":  0.01,
+                                             "z":  -7.6
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  90,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  4,
+                                          "y":  0.05,
+                                          "z":  4.2
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_Streetlight",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_Streetlight",
+                            "position":  {
+                                             "x":  -3.4,
+                                             "y":  0,
+                                             "z":  3.2
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  180,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_Streetlight",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_Streetlight",
+                            "position":  {
+                                             "x":  3.4,
+                                             "y":  0,
+                                             "z":  -3.2
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_Bench",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_Bench",
+                            "position":  {
+                                             "x":  -4.8,
+                                             "y":  0,
+                                             "z":  3.4
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  180,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_Mailbox",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_Mailbox",
+                            "position":  {
+                                             "x":  -6.2,
+                                             "y":  0,
+                                             "z":  -3.4
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_TrashCan",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_TrashCan",
+                            "position":  {
+                                             "x":  6.2,
+                                             "y":  0,
+                                             "z":  3.4
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_TrafficCone",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_TrafficCone",
+                            "position":  {
+                                             "x":  9.8,
+                                             "y":  0,
+                                             "z":  1.4
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_TrafficCone",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_TrafficCone",
+                            "position":  {
+                                             "x":  9.8,
+                                             "y":  0,
+                                             "z":  -1.4
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        },
+                        {
+                            "prefabName":  "Prop_BushFlowering_New",
+                            "resourcePath":  "Prefabs/Environment/Building/Prop_BushFlowering_New",
+                            "position":  {
+                                             "x":  -13.6,
+                                             "y":  0,
+                                             "z":  -6
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  0,
+                                             "z":  0
+                                         },
+                            "scale":  {
+                                          "x":  1,
+                                          "y":  1,
+                                          "z":  1
+                                      }
+                        }
+                    ],
+    "enemySpawns":  [
+                        {
+                            "enemyPrefabName":  "ZombieNormal",
+                            "position":  {
+                                             "x":  3.2,
+                                             "y":  0,
+                                             "z":  -1.2
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  270,
+                                             "z":  0
+                                         }
+                        },
+                        {
+                            "enemyPrefabName":  "ZombieNormal",
+                            "position":  {
+                                             "x":  6.8,
+                                             "y":  0,
+                                             "z":  0.8
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  270,
+                                             "z":  0
+                                         }
+                        },
+                        {
+                            "enemyPrefabName":  "ZombieRunner",
+                            "position":  {
+                                             "x":  1.5,
+                                             "y":  0,
+                                             "z":  3.8
+                                         },
+                            "rotation":  {
+                                             "x":  0,
+                                             "y":  220,
+                                             "z":  0
+                                         }
+                        }
+                    ],
+    "lootSpawns":  [
+                       {
+                           "itemName":  "Pistol Ammo",
+                           "quantity":  15,
+                           "isMoney":  false,
+                           "moneyAmount":  0,
+                           "position":  {
+                                            "x":  7.5,
+                                            "y":  0,
+                                            "z":  -3.5
+                                        }
+                       },
+                       {
+                           "itemName":  "Bread",
+                           "quantity":  1,
+                           "isMoney":  false,
+                           "moneyAmount":  0,
+                           "position":  {
+                                            "x":  -5.2,
+                                            "y":  0,
+                                            "z":  4.4
+                                        }
+                       },
+                       {
+                           "itemName":  "Money",
+                           "quantity":  1,
+                           "isMoney":  true,
+                           "moneyAmount":  70,
+                           "position":  {
+                                            "x":  4,
+                                            "y":  0,
+                                            "z":  0
+                                        }
+                       }
+                   ],
+    "npcSpawns":  [
+
+                  ]
+}

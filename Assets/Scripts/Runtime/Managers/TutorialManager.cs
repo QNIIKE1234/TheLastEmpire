@@ -47,6 +47,9 @@ namespace TheLastEmpire
 
         public const string PrefCompleted = "TLE_Tutorial_Completed";
         public const string PrefSkipped = "TLE_Tutorial_Skipped";
+        public const int TutorialWorldSeed = 77701;
+        public const string TutorialDistrictId = "District_TUT_TrainingZone";
+        public const string TutorialCharacterId = "VANGUARD";
         private const string PrefStepPrefix = "TLE_Tutorial_Step_";
         private const string JsonResourcePath = "Tutorial/tutorial_steps";
 
@@ -54,6 +57,16 @@ namespace TheLastEmpire
         /// Set true by MainMenuManager when player clicks PLAY on the first-launch tutorial prompt.
         /// </summary>
         public static bool PendingAutoStartTutorial { get; set; } = false;
+
+        /// <summary>
+        /// True while running the dedicated Solo 3x3 (9-tile) Tutorial Sandbox.
+        /// Always false in Multiplayer/Co-op so Co-op worlds are never restricted.
+        /// </summary>
+        public static bool IsTutorialSandboxActive =>
+            !EmpireNetworkManager.IsMultiplayer &&
+            (PendingAutoStartTutorial ||
+             (Instance != null && Instance._isTutorialSandboxSession) ||
+             (!HasCompletedOrSkipped && IsGameplayScene(SceneManager.GetActiveScene().name)));
 
         public static bool IsCompleted => PlayerPrefs.GetInt(PrefCompleted, 0) == 1;
         public static bool IsSkipped => PlayerPrefs.GetInt(PrefSkipped, 0) == 1;
@@ -69,6 +82,7 @@ namespace TheLastEmpire
         private readonly HashSet<string> _performedRetroactiveEvents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         private bool _isActive = false;
+        private bool _isTutorialSandboxSession = false;
         private int _currentRequiredIndex = -1;
         private float _currentStepProgress = 0f;
 
@@ -224,6 +238,7 @@ namespace TheLastEmpire
         {
             UnsubscribeWorldEvents();
             _isActive = false;
+            _isTutorialSandboxSession = false;
             _activeOptionalStep = null;
             _hasLastPlayerPos = false;
             _hasRecordedInitialStage = false;
@@ -252,6 +267,7 @@ namespace TheLastEmpire
 
             bool shouldStart = PendingAutoStartTutorial ||
                                (!HasCompletedOrSkipped && _config != null && _config.autoStartOnNewGame);
+            _isTutorialSandboxSession = shouldStart && !EmpireNetworkManager.IsMultiplayer;
             PendingAutoStartTutorial = false;
 
             if (!shouldStart)
@@ -598,14 +614,31 @@ namespace TheLastEmpire
         private void FinishAllRequiredTutorialSteps()
         {
             _isActive = false;
+            _isTutorialSandboxSession = false;
             PlayerPrefs.SetInt(PrefCompleted, 1);
             PlayerPrefs.Save();
+            RefreshWorldPortalsAfterSandboxEnd();
             OnTutorialStateChanged?.Invoke();
 
             NotificationHUD.ShowInfo(
                 "TUTORIAL COMPLETE",
-                "ALL TRAINING STEPS COMPLETED!\nYOU ARE READY TO SURVIVE THE CYCLONE.",
+                "ALL TRAINING STEPS COMPLETED!\nTHE FULL WORLD MAP IS NOW UNLOCKED. GOOD LUCK, OPERATIVE.",
                 okLabel: "OK");
+        }
+
+        private static void RefreshWorldPortalsAfterSandboxEnd()
+        {
+            if (WorldMapManager.Instance == null || !WorldMapManager.Instance.IsWorldInitialized) return;
+            int curX = WorldMapManager.Instance.CurrentPlayerX;
+            int curY = WorldMapManager.Instance.CurrentPlayerY;
+            TransitionPortal[] portals = FindObjectsByType<TransitionPortal>(FindObjectsSortMode.None);
+            for (int i = 0; i < portals.Length; i++)
+            {
+                if (TransitionPortal.IsWorldPortal(portals[i]))
+                {
+                    portals[i].UpdatePortalVisibility(curX, curY);
+                }
+            }
         }
 
         private void MarkStepCompleted(string stepId)
@@ -629,8 +662,10 @@ namespace TheLastEmpire
             if (Instance != null)
             {
                 Instance._isActive = false;
+                Instance._isTutorialSandboxSession = false;
                 Instance._activeOptionalStep = null;
                 Instance._optionalAutoDismissTimer = -1f;
+                RefreshWorldPortalsAfterSandboxEnd();
                 Instance.OnTutorialStateChanged?.Invoke();
             }
 

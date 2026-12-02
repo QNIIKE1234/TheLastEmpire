@@ -164,6 +164,11 @@ namespace TheLastEmpire
             List<string> survivorCampDistrictKeys = new List<string>();
             foreach (string key in _districts.Keys)
             {
+                // Dedicated Tutorial 3x3 district is stamped explicitly only during Tutorial Sandbox sessions
+                if (key.StartsWith("District_TUT", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
                 if (key.StartsWith("District_EVT", StringComparison.OrdinalIgnoreCase))
                 {
                     if (key.IndexOf("SurvivorCamp", StringComparison.OrdinalIgnoreCase) >= 0 &&
@@ -455,6 +460,50 @@ namespace TheLastEmpire
             }
 
             Debug.Log($"[StageTemplateManager] Stamped {stampedCount} connected 3x3 districts ({_stampedSurvivorCampCenters.Count}/{MaxSurvivorCampsOnWorldMap} locked 3x3 Survivor Camps) across the 128x128 world map.");
+        }
+
+        /// <summary>
+        /// Stamps the dedicated 9-tile (3x3) Tutorial district ("District_TUT_TrainingZone")
+        /// directly around the player's starting coordinate (spawnX, spawnY) so all 9 tiles
+        /// have curated layouts, connected roads, enterable buildings, and guaranteed starter enemies.
+        /// </summary>
+        public bool StampTutorial3x3District(WorldMapGenerator mapGen, string districtId = TutorialManager.TutorialDistrictId)
+        {
+            if (mapGen == null || mapGen.gridData == null) return false;
+            if (!_isInitialized) InitializeTemplates();
+
+            if (!_districts.TryGetValue(districtId, out List<StageTemplateData> tiles) || tiles == null || tiles.Count == 0)
+            {
+                Debug.LogWarning($"[StageTemplateManager] Tutorial 3x3 district '{districtId}' not found under Resources/Stages/Tutorial/.");
+                return false;
+            }
+
+            // Ensure spawn is never on the outer 0/127 border so all 9 tiles fit cleanly
+            mapGen.spawnX = Mathf.Clamp(mapGen.spawnX, 1, WorldMapGenerator.GridSize - 2);
+            mapGen.spawnY = Mathf.Clamp(mapGen.spawnY, 1, WorldMapGenerator.GridSize - 2);
+
+            int stamped = 0;
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                StageTemplateData tpl = tiles[i];
+                if (tpl == null) continue;
+
+                int tx = mapGen.spawnX + tpl.districtOffsetX;
+                int ty = mapGen.spawnY + tpl.districtOffsetY;
+                StageData stage = mapGen.GetStage(tx, ty);
+                if (stage == null) continue;
+
+                stage.biome = tpl.biome == BiomeType.Waterways ? BiomeType.UrbanRuins : tpl.biome;
+                stage.assignedTemplateId = tpl.templateId;
+                stage.isShopStage = false;
+                stage.isCleared = (tpl.districtOffsetX == 0 && tpl.districtOffsetY == 0);
+                stage.isExplored = (tpl.districtOffsetX == 0 && tpl.districtOffsetY == 0);
+                stage.remainingEnemyPrefabNames = null;
+                stamped++;
+            }
+
+            Debug.Log($"[StageTemplateManager] Stamped {stamped}/9 Tutorial 3x3 tiles ('{districtId}') centered at ({mapGen.spawnX}, {mapGen.spawnY}).");
+            return stamped > 0;
         }
 
         /// <summary>

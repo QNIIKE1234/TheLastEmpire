@@ -133,10 +133,18 @@ namespace TheLastEmpire
                 // Reset persistent editor memory at startup so it doesn't auto-save exploration
                 ResetMapProgression();
 
-                // ใช้ WorldSeed เดียวกันกับที่ส่งให้ Client ตอนกดเริ่มเกม (หรือสุ่มใหม่ถ้าเล่นออฟไลน์)
-                int seedToUse = (TheLastEmpire.Network.EmpireNetworkManager.IsOnline && TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed != 0)
-                    ? TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed
-                    : Random.Range(1000, 99999);
+                // ใช้ WorldSeed เดียวกันกับที่ส่งให้ Client ตอนกดเริ่มเกม (หรือใช้ Seed ของ Tutorial 3x3 Sandbox / สุ่มใหม่ถ้าเล่นออฟไลน์)
+                int seedToUse;
+                if (!TheLastEmpire.Network.EmpireNetworkManager.IsOnline && TutorialManager.IsTutorialSandboxActive)
+                {
+                    seedToUse = TutorialManager.TutorialWorldSeed;
+                }
+                else
+                {
+                    seedToUse = (TheLastEmpire.Network.EmpireNetworkManager.IsOnline && TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed != 0)
+                        ? TheLastEmpire.Network.EmpireNetworkManager.PendingMatchWorldSeed
+                        : Random.Range(1000, 99999);
+                }
                 StartNewGame(seedToUse);
             }
         }
@@ -154,6 +162,10 @@ namespace TheLastEmpire
             if (StageTemplateManager.Instance != null)
             {
                 StageTemplateManager.Instance.StampDistrictsOntoWorldMap(mapGenerator, force: true);
+                if (TutorialManager.IsTutorialSandboxActive)
+                {
+                    StageTemplateManager.Instance.StampTutorial3x3District(mapGenerator);
+                }
             }
 
             // Pre-roll the Roaming Alien World Boss stage (50,000 persistent HP) before first stage entry

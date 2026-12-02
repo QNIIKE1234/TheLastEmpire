@@ -172,6 +172,7 @@ namespace TheLastEmpire
         private void StartFirstLaunchTutorial()
         {
             if (_isTransitioning) return;
+            CharacterManager.SelectedCharacterId = TutorialManager.TutorialCharacterId;
             TutorialManager.PendingAutoStartTutorial = true;
             ShouldLoadSave = false;
             StartCoroutine(TransitionRoutine(gameplaySceneName));

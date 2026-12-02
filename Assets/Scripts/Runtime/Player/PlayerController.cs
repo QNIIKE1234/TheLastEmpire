@@ -422,7 +422,12 @@ namespace TheLastEmpire
 
         private void ApplyPlayerConfig()
         {
-            if (activeCharacterData == null)
+            if (!IsRemotePlayer && TutorialManager.IsTutorialSandboxActive)
+            {
+                CharacterManager.SelectedCharacterId = TutorialManager.TutorialCharacterId;
+                activeCharacterData = CharacterManager.GetSelectedCharacter();
+            }
+            else if (activeCharacterData == null)
             {
                 activeCharacterData = CharacterManager.GetSelectedCharacter();
             }

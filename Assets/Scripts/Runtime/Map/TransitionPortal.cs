@@ -186,6 +186,17 @@ namespace TheLastEmpire
                 return false;
             }
 
+            // Lock movement strictly within the 3x3 (9-tile) Tutorial Sandbox around spawn while Tutorial is active
+            if (TutorialManager.IsTutorialSandboxActive)
+            {
+                int sx = WorldMapManager.Instance.MapGenerator.spawnX;
+                int sy = WorldMapManager.Instance.MapGenerator.spawnY;
+                if (Mathf.Abs(targetX - sx) > 1 || Mathf.Abs(targetY - sy) > 1)
+                {
+                    return false;
+                }
+            }
+
             StageData targetStage = WorldMapManager.Instance.MapGenerator.GetStage(targetX, targetY);
             if (targetStage == null) return false;
 

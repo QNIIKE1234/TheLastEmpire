@@ -1,4 +1,4 @@
-using System.Text;
+ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,41 +7,84 @@ namespace TheLastEmpire
 {
     /// <summary>
     /// TutorialHUD — Non-blocking interactive tutorial tracker card & separate optional tip toast.
-    /// Styled to match the game's dark purple + gold UI palette and resolves semantic UI highlight targets safely.
+    /// Supports both an authored Prefab/Scene instance (Tutorial_HUD.prefab with Inspector SerializeFields)
+    /// and a procedural fallback if no prefab is present.
     /// Strictly local-player-only and never pauses Time.timeScale.
     /// </summary>
     public class TutorialHUD : MonoBehaviour
     {
         public static TutorialHUD Instance { get; private set; }
 
-        private RectTransform _mainCard;
-        private TMP_Text _headerText;
-        private TMP_Text _titleText;
-        private TMP_Text _hintText;
-        private TMP_Text _keysText;
-        private TMP_Text _progressText;
-        private Image _progressFill;
-        private GameObject _progressBarRoot;
-        private Button _skipButton;
+        private const string AddressablePrefabKey = "Prefabs/UI/Tutorial_HUD";
 
-        private RectTransform _tipCard;
-        private TMP_Text _tipTitleText;
-        private TMP_Text _tipBodyText;
-        private TMP_Text _tipKeysText;
-        private Button _tipGotItButton;
+        [Header("Main Tutorial Card References")]
+        [SerializeField] private RectTransform mainCard;
+        [SerializeField] private TMP_Text headerText;
+        [SerializeField] private TMP_Text titleText;
+        [SerializeField] private TMP_Text hintText;
+        [SerializeField] private TMP_Text keysText;
+        [SerializeField] private GameObject progressBarRoot;
+        [SerializeField] private TMP_Text progressText;
+        [SerializeField] private Image progressFill;
+        [SerializeField] private Button skipButton;
+
+        [Header("Optional Tip Card References")]
+        [SerializeField] private RectTransform tipCard;
+        [SerializeField] private TMP_Text tipTitleText;
+        [SerializeField] private TMP_Text tipBodyText;
+        [SerializeField] private TMP_Text tipKeysText;
+        [SerializeField] private Button tipGotItButton;
 
         private RectTransform _highlightRing;
         private readonly Image[] _highlightEdges = new Image[4];
         private RectTransform _currentHighlightTarget;
         private TMP_FontAsset _font;
+        private bool _usesAuthoredLayout = false;
+        private bool _isInitialized = false;
 
         public static TutorialHUD GetOrCreate()
         {
-            if (Instance != null) return Instance;
+            if (Instance != null)
+            {
+                Instance.EnsureInitialized();
+                return Instance;
+            }
+
+            // 1. Prefer an existing authored TutorialHUD placed in the scene (e.g. under GameUI_Canvas)
+            TutorialHUD existing = FindFirstObjectByType<TutorialHUD>(FindObjectsInactive.Include);
+            if (existing != null)
+            {
+                Instance = existing;
+                existing.gameObject.SetActive(true);
+                existing.EnsureInitialized();
+                existing.RefreshUI();
+                return existing;
+            }
 
             Canvas targetCanvas = FindGameplayCanvas();
             if (targetCanvas == null) return null;
 
+            // 2. Try loading the authored Tutorial_HUD prefab via Addressables or Resources
+            GameObject prefab = AddressableManager.LoadAsset<GameObject>(AddressablePrefabKey)
+                             ?? AddressableManager.LoadAsset<GameObject>("Tutorial_HUD")
+                             ?? Resources.Load<GameObject>("Prefabs/UI/Tutorial_HUD");
+
+            if (prefab != null)
+            {
+                GameObject spawned = Instantiate(prefab, targetCanvas.transform, false);
+                spawned.name = "Tutorial_HUD";
+                TutorialHUD prefabHud = spawned.GetComponent<TutorialHUD>();
+                if (prefabHud == null)
+                {
+                    prefabHud = spawned.AddComponent<TutorialHUD>();
+                }
+                Instance = prefabHud;
+                prefabHud.EnsureInitialized();
+                prefabHud.RefreshUI();
+                return prefabHud;
+            }
+
+            // 3. Procedural fallback if no prefab or scene instance exists
             GameObject root = new GameObject("Tutorial_HUD");
             root.transform.SetParent(targetCanvas.transform, false);
             RectTransform rt = root.AddComponent<RectTransform>();
@@ -51,8 +94,8 @@ namespace TheLastEmpire
             rt.offsetMax = Vector2.zero;
 
             TutorialHUD hud = root.AddComponent<TutorialHUD>();
-            hud.BuildUI();
-            hud.BindManager();
+            hud.BuildFallbackUI();
+            hud.EnsureInitialized();
             hud.RefreshUI();
             return hud;
         }
@@ -85,6 +128,13 @@ namespace TheLastEmpire
                 return;
             }
             Instance = this;
+            EnsureInitialized();
+        }
+
+        private void Start()
+        {
+            EnsureInitialized();
+            RefreshUI();
         }
 
         private void OnDestroy()
@@ -96,6 +146,142 @@ namespace TheLastEmpire
             if (Instance == this)
             {
                 Instance = null;
+            }
+        }
+
+        private void EnsureInitialized()
+        {
+            if (_isInitialized)
+            {
+                BindManager();
+                return;
+            }
+
+            AutoWireReferences();
+            if (mainCard != null)
+            {
+                _usesAuthoredLayout = true;
+            }
+            EnsureHighlightRing();
+            WireButtons();
+            BindManager();
+            _isInitialized = true;
+        }
+
+        public void AutoWireReferences()
+        {
+            if (mainCard == null)
+            {
+                Transform mc = transform.Find("MainCard") ?? transform.Find("TutorialMainCard");
+                if (mc != null) mainCard = mc.GetComponent<RectTransform>();
+            }
+
+            if (mainCard != null)
+            {
+                if (headerText == null) headerText = FindChildTMP(mainCard, "Header_Text", "HeaderText");
+                if (titleText == null) titleText = FindChildTMP(mainCard, "Title_Text", "TitleText");
+                if (hintText == null) hintText = FindChildTMP(mainCard, "Hint_Text", "HintText");
+                if (keysText == null) keysText = FindChildTMP(mainCard, "Keys_Text", "KeysText");
+                if (skipButton == null) skipButton = FindChildButton(mainCard, "Skip_Button", "SkipButton");
+
+                if (progressBarRoot == null)
+                {
+                    Transform pb = mainCard.Find("ProgressBar") ?? mainCard.Find("ProgressBarRoot");
+                    if (pb != null) progressBarRoot = pb.gameObject;
+                }
+                if (progressBarRoot != null)
+                {
+                    if (progressText == null) progressText = FindChildTMP(progressBarRoot.transform, "Progress_Text", "ProgressText");
+                    if (progressFill == null)
+                    {
+                        Transform pf = progressBarRoot.transform.Find("Progress_Fill")
+                                    ?? progressBarRoot.transform.Find("BarBG/BarFill")
+                                    ?? progressBarRoot.transform.Find("BarFill");
+                        if (pf != null) progressFill = pf.GetComponent<Image>();
+                    }
+                }
+            }
+
+            if (tipCard == null)
+            {
+                Transform tc = transform.Find("TipCard") ?? transform.Find("TutorialOptionalTipCard");
+                if (tc != null) tipCard = tc.GetComponent<RectTransform>();
+            }
+
+            if (tipCard != null)
+            {
+                if (tipTitleText == null) tipTitleText = FindChildTMP(tipCard, "TipTitle_Text", "TipTitle");
+                if (tipBodyText == null) tipBodyText = FindChildTMP(tipCard, "TipBody_Text", "TipBody");
+                if (tipKeysText == null) tipKeysText = FindChildTMP(tipCard, "TipKeys_Text", "TipKeys");
+                if (tipGotItButton == null) tipGotItButton = FindChildButton(tipCard, "GotIt_Button", "GotItButton");
+            }
+        }
+
+        private static TMP_Text FindChildTMP(Transform parent, params string[] names)
+        {
+            if (parent == null) return null;
+            for (int i = 0; i < names.Length; i++)
+            {
+                Transform t = parent.Find(names[i]);
+                if (t != null)
+                {
+                    TMP_Text tmp = t.GetComponent<TMP_Text>();
+                    if (tmp != null) return tmp;
+                }
+            }
+            TMP_Text[] all = parent.GetComponentsInChildren<TMP_Text>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] == null) continue;
+                for (int n = 0; n < names.Length; n++)
+                {
+                    if (all[i].gameObject.name.Equals(names[n], System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        return all[i];
+                    }
+                }
+            }
+            return null;
+        }
+
+        private static Button FindChildButton(Transform parent, params string[] names)
+        {
+            if (parent == null) return null;
+            for (int i = 0; i < names.Length; i++)
+            {
+                Transform t = parent.Find(names[i]);
+                if (t != null)
+                {
+                    Button btn = t.GetComponent<Button>();
+                    if (btn != null) return btn;
+                }
+            }
+            Button[] all = parent.GetComponentsInChildren<Button>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] == null) continue;
+                for (int n = 0; n < names.Length; n++)
+                {
+                    if (all[i].gameObject.name.Equals(names[n], System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        return all[i];
+                    }
+                }
+            }
+            return null;
+        }
+
+        private void WireButtons()
+        {
+            if (skipButton != null)
+            {
+                skipButton.onClick.RemoveListener(HandleSkipClicked);
+                skipButton.onClick.AddListener(HandleSkipClicked);
+            }
+            if (tipGotItButton != null)
+            {
+                tipGotItButton.onClick.RemoveListener(HandleTipGotItClicked);
+                tipGotItButton.onClick.AddListener(HandleTipGotItClicked);
             }
         }
 
@@ -115,8 +301,8 @@ namespace TheLastEmpire
 
         public void HideAll()
         {
-            if (_mainCard != null) _mainCard.gameObject.SetActive(false);
-            if (_tipCard != null) _tipCard.gameObject.SetActive(false);
+            if (mainCard != null) mainCard.gameObject.SetActive(false);
+            if (tipCard != null) tipCard.gameObject.SetActive(false);
             if (_highlightRing != null) _highlightRing.gameObject.SetActive(false);
             _currentHighlightTarget = null;
         }
@@ -134,29 +320,29 @@ namespace TheLastEmpire
             TutorialStepData step = mgr.CurrentStep;
             if (mgr.IsTutorialActive && step != null)
             {
-                if (_mainCard != null) _mainCard.gameObject.SetActive(true);
+                if (mainCard != null) mainCard.gameObject.SetActive(true);
 
-                if (_headerText != null)
+                if (headerText != null)
                 {
-                    _headerText.text = $"TUTORIAL  {mgr.CurrentRequiredNumber} / {mgr.TotalRequiredCount}";
+                    headerText.text = $"TUTORIAL  {mgr.CurrentRequiredNumber} / {mgr.TotalRequiredCount}";
                 }
-                if (_titleText != null)
+                if (titleText != null)
                 {
-                    _titleText.text = step.title ?? string.Empty;
+                    titleText.text = step.title ?? string.Empty;
                 }
-                if (_hintText != null)
+                if (hintText != null)
                 {
-                    _hintText.text = !string.IsNullOrWhiteSpace(step.hintText) ? step.hintText : step.description;
+                    hintText.text = !string.IsNullOrWhiteSpace(step.hintText) ? step.hintText : step.description;
                 }
-                if (_keysText != null)
+                if (keysText != null)
                 {
-                    _keysText.text = FormatKeyBadges(step.keyBindings);
-                    _keysText.gameObject.SetActive(!string.IsNullOrEmpty(_keysText.text));
+                    keysText.text = FormatKeyBadges(step.keyBindings);
+                    keysText.gameObject.SetActive(!string.IsNullOrEmpty(keysText.text));
                 }
 
-                if (_skipButton != null)
+                if (skipButton != null)
                 {
-                    _skipButton.gameObject.SetActive(mgr.AllowSkip);
+                    skipButton.gameObject.SetActive(mgr.AllowSkip);
                 }
 
                 UpdateProgressVisual(mgr, step);
@@ -164,7 +350,7 @@ namespace TheLastEmpire
             }
             else
             {
-                if (_mainCard != null) _mainCard.gameObject.SetActive(false);
+                if (mainCard != null) mainCard.gameObject.SetActive(false);
                 _currentHighlightTarget = null;
             }
 
@@ -172,29 +358,32 @@ namespace TheLastEmpire
             TutorialStepData tip = mgr.ActiveOptionalStep;
             if (tip != null)
             {
-                if (_tipCard != null)
+                if (tipCard != null)
                 {
-                    _tipCard.gameObject.SetActive(true);
-                    float yPos = (_mainCard != null && _mainCard.gameObject.activeSelf) ? -490f : -255f;
-                    _tipCard.anchoredPosition = new Vector2(24f, yPos);
+                    tipCard.gameObject.SetActive(true);
+                    if (!_usesAuthoredLayout)
+                    {
+                        float yPos = (mainCard != null && mainCard.gameObject.activeSelf) ? -495f : -255f;
+                        tipCard.anchoredPosition = new Vector2(24f, yPos);
+                    }
                 }
-                if (_tipTitleText != null)
+                if (tipTitleText != null)
                 {
-                    _tipTitleText.text = $"TIP: {tip.title}";
+                    tipTitleText.text = $"TIP: {tip.title}";
                 }
-                if (_tipBodyText != null)
+                if (tipBodyText != null)
                 {
-                    _tipBodyText.text = !string.IsNullOrWhiteSpace(tip.description) ? tip.description : tip.hintText;
+                    tipBodyText.text = !string.IsNullOrWhiteSpace(tip.description) ? tip.description : tip.hintText;
                 }
-                if (_tipKeysText != null)
+                if (tipKeysText != null)
                 {
-                    _tipKeysText.text = FormatKeyBadges(tip.keyBindings);
-                    _tipKeysText.gameObject.SetActive(!string.IsNullOrEmpty(_tipKeysText.text));
+                    tipKeysText.text = FormatKeyBadges(tip.keyBindings);
+                    tipKeysText.gameObject.SetActive(!string.IsNullOrEmpty(tipKeysText.text));
                 }
             }
-            else if (_tipCard != null)
+            else if (tipCard != null)
             {
-                _tipCard.gameObject.SetActive(false);
+                tipCard.gameObject.SetActive(false);
             }
 
             if (_highlightRing != null)
@@ -205,30 +394,33 @@ namespace TheLastEmpire
 
         private void UpdateProgressVisual(TutorialManager mgr, TutorialStepData step)
         {
-            if (_progressBarRoot == null || _progressText == null || _progressFill == null) return;
+            if (progressBarRoot == null) return;
 
             if (string.Equals(step.completionEvent, "PlayerFiredAndReloaded", System.StringComparison.OrdinalIgnoreCase))
             {
-                _progressBarRoot.SetActive(true);
+                progressBarRoot.SetActive(true);
                 int done = (mgr.HasFiredInCombatStep ? 1 : 0) + (mgr.HasReloadedInCombatStep ? 1 : 0);
-                _progressFill.fillAmount = done * 0.5f;
-                string fireTag = mgr.HasFiredInCombatStep ? "[OK] FIRE" : "[ ] FIRE";
-                string reloadTag = mgr.HasReloadedInCombatStep ? "[OK] RELOAD" : "[ ] RELOAD";
-                _progressText.text = $"{fireTag}   {reloadTag}";
+                if (progressFill != null) progressFill.fillAmount = done * 0.5f;
+                if (progressText != null)
+                {
+                    string fireTag = mgr.HasFiredInCombatStep ? "[OK] FIRE" : "[ ] FIRE";
+                    string reloadTag = mgr.HasReloadedInCombatStep ? "[OK] RELOAD" : "[ ] RELOAD";
+                    progressText.text = $"{fireTag}   {reloadTag}";
+                }
                 return;
             }
 
             int target = Mathf.Max(1, step.targetCount);
             if (target > 1)
             {
-                _progressBarRoot.SetActive(true);
+                progressBarRoot.SetActive(true);
                 int cur = Mathf.Clamp(mgr.CurrentProgressInt, 0, target);
-                _progressFill.fillAmount = (float)cur / target;
-                _progressText.text = $"PROGRESS: {cur} / {target}";
+                if (progressFill != null) progressFill.fillAmount = (float)cur / target;
+                if (progressText != null) progressText.text = $"PROGRESS: {cur} / {target}";
             }
             else
             {
-                _progressBarRoot.SetActive(false);
+                progressBarRoot.SetActive(false);
             }
         }
 
@@ -243,6 +435,21 @@ namespace TheLastEmpire
                 sb.Append('[').Append(keys[i].ToUpperInvariant()).Append(']');
             }
             return sb.ToString();
+        }
+
+        private void EnsureHighlightRing()
+        {
+            if (_highlightRing != null) return;
+
+            GameObject ringGo = new GameObject("TutorialHighlightRing");
+            ringGo.transform.SetParent(transform, false);
+            _highlightRing = ringGo.AddComponent<RectTransform>();
+            const float thickness = 4f;
+            _highlightEdges[0] = CreateHighlightEdge(_highlightRing, "EdgeTop", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -thickness), Vector2.zero);
+            _highlightEdges[1] = CreateHighlightEdge(_highlightRing, "EdgeBottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, thickness));
+            _highlightEdges[2] = CreateHighlightEdge(_highlightRing, "EdgeLeft", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(thickness, 0f));
+            _highlightEdges[3] = CreateHighlightEdge(_highlightRing, "EdgeRight", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-thickness, 0f), Vector2.zero);
+            ringGo.SetActive(false);
         }
 
         private void UpdateHighlightRing()
@@ -310,7 +517,7 @@ namespace TheLastEmpire
                 case "ammo":
                     return FindNamedRect("Ammo", "WeaponHUD", "AmmoText");
                 case "shop_hud":
-                    return null; // Shop_HUD is a fullscreen container; never highlight it before opening
+                    return null;
                 case "weather":
                     return FindNamedRect("WeatherHUD", "Weather_HUD");
                 case "party_hud":
@@ -385,11 +592,12 @@ namespace TheLastEmpire
         }
 
         // =========================================================================
-        //  UI Construction (Matches Dark Purple + Cream/Gold Game Palette)
+        //  Procedural Fallback UI (Only used when no Prefab/Scene instance exists)
         // =========================================================================
 
-        private void BuildUI()
+        private void BuildFallbackUI()
         {
+            _usesAuthoredLayout = false;
             _font = ResolveSharedFont();
 
             Color cardBg = new Color(0.16f, 0.08f, 0.22f, 0.92f);
@@ -397,88 +605,88 @@ namespace TheLastEmpire
             Color accentGold = new Color(1.0f, 0.84f, 0.28f, 1f);
             Color skipBg = new Color(0.48f, 0.14f, 0.20f, 0.95f);
 
-            // 1. Main Tutorial Card (Top-Left below Minimap/HP bars — zero HUD overlap)
-            _mainCard = CreateBorderedCard(transform, "TutorialMainCard", new Vector2(24f, -255f), new Vector2(420f, 215f), cardBg, borderCol);
+            mainCard = CreateBorderedCard(transform, "MainCard", new Vector2(24f, -255f), new Vector2(440f, 225f), cardBg, borderCol);
 
-            _headerText = CreateLabel(_mainCard, "HeaderText", "TUTORIAL  1 / 10", 20f, FontStyles.Bold, accentGold, TextAlignmentOptions.Left);
-            SetRect(_headerText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -38f), new Vector2(-106f, -10f));
+            headerText = CreateLabel(mainCard, "Header_Text", "TUTORIAL  1 / 10", 19f, FontStyles.Bold, accentGold, TextAlignmentOptions.Left);
+            SetRect(headerText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -38f), new Vector2(-106f, -10f));
 
-            _skipButton = CreateCompactButton(_mainCard, "SkipButton", "SKIP", skipBg, Color.white, 17f, HandleSkipClicked);
-            RectTransform skipRt = _skipButton.GetComponent<RectTransform>();
+            skipButton = CreateCompactButton(mainCard, "Skip_Button", "SKIP", skipBg, Color.white, 16f, HandleSkipClicked);
+            RectTransform skipRt = skipButton.GetComponent<RectTransform>();
             skipRt.anchorMin = new Vector2(1f, 1f);
             skipRt.anchorMax = new Vector2(1f, 1f);
             skipRt.pivot = new Vector2(1f, 1f);
             skipRt.anchoredPosition = new Vector2(-12f, -10f);
             skipRt.sizeDelta = new Vector2(82f, 30f);
 
-            _titleText = CreateLabel(_mainCard, "TitleText", "MOVE AND AIM", 26f, FontStyles.Bold, Color.white, TextAlignmentOptions.Left);
-            SetRect(_titleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -74f), new Vector2(-16f, -40f));
+            titleText = CreateLabel(mainCard, "Title_Text", "MOVE AND AIM", 24f, FontStyles.Bold, Color.white, TextAlignmentOptions.Left);
+            titleText.enableAutoSizing = true;
+            titleText.fontSizeMin = 16f;
+            titleText.fontSizeMax = 24f;
+            SetRect(titleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -74f), new Vector2(-16f, -40f));
 
-            _hintText = CreateLabel(_mainCard, "HintText", "Move around with [W A S D]", 19f, FontStyles.Normal, new Color(0.92f, 0.90f, 0.96f, 1f), TextAlignmentOptions.TopLeft);
-            _hintText.textWrappingMode = TextWrappingModes.Normal;
-            SetRect(_hintText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -134f), new Vector2(-16f, -76f));
+            hintText = CreateLabel(mainCard, "Hint_Text", "Move around with [W A S D]", 18f, FontStyles.Normal, new Color(0.92f, 0.90f, 0.96f, 1f), TextAlignmentOptions.TopLeft);
+            hintText.textWrappingMode = TextWrappingModes.Normal;
+            hintText.enableAutoSizing = true;
+            hintText.fontSizeMin = 13f;
+            hintText.fontSizeMax = 18f;
+            SetRect(hintText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -138f), new Vector2(-16f, -78f));
 
-            _keysText = CreateLabel(_mainCard, "KeysText", "[W]  [A]  [S]  [D]", 18f, FontStyles.Bold, accentGold, TextAlignmentOptions.Left);
-            SetRect(_keysText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(16f, 46f), new Vector2(-16f, 74f));
+            keysText = CreateLabel(mainCard, "Keys_Text", "[W]  [A]  [S]  [D]", 17f, FontStyles.Bold, accentGold, TextAlignmentOptions.Left);
+            SetRect(keysText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(16f, 48f), new Vector2(-16f, 76f));
 
-            // Progress bar area at bottom of Main Card
-            GameObject progGo = new GameObject("ProgressBarRoot");
-            progGo.transform.SetParent(_mainCard, false);
+            GameObject progGo = new GameObject("ProgressBar");
+            progGo.transform.SetParent(mainCard, false);
             RectTransform progRt = progGo.AddComponent<RectTransform>();
-            SetRect(progRt, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(16f, 12f), new Vector2(-16f, 42f));
-            _progressBarRoot = progGo;
+            SetRect(progRt, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(16f, 12f), new Vector2(-16f, 44f));
+            progressBarRoot = progGo;
 
             GameObject barBg = new GameObject("BarBG");
             barBg.transform.SetParent(progRt, false);
             Image bgImg = barBg.AddComponent<Image>();
             bgImg.color = new Color(0.08f, 0.04f, 0.12f, 0.95f);
+            bgImg.raycastTarget = false;
             SetRect(barBg.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(0f, 10f));
 
-            GameObject barFill = new GameObject("BarFill");
+            GameObject barFill = new GameObject("Progress_Fill");
             barFill.transform.SetParent(barBg.transform, false);
-            _progressFill = barFill.AddComponent<Image>();
-            _progressFill.color = accentGold;
-            _progressFill.type = Image.Type.Filled;
-            _progressFill.fillMethod = Image.FillMethod.Horizontal;
-            _progressFill.fillAmount = 0f;
+            progressFill = barFill.AddComponent<Image>();
+            progressFill.color = accentGold;
+            progressFill.type = Image.Type.Filled;
+            progressFill.fillMethod = Image.FillMethod.Horizontal;
+            progressFill.fillAmount = 0f;
+            progressFill.raycastTarget = false;
             SetRect(barFill.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
-            _progressText = CreateLabel(progRt, "ProgressText", "PROGRESS: 0 / 6", 16f, FontStyles.Bold, Color.white, TextAlignmentOptions.Left);
-            SetRect(_progressText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 12f), new Vector2(0f, 2f));
+            progressText = CreateLabel(progRt, "Progress_Text", "PROGRESS: 0 / 6", 15f, FontStyles.Bold, Color.white, TextAlignmentOptions.Left);
+            SetRect(progressText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 12f), new Vector2(0f, 2f));
 
-            // 2. Separate Optional / Contextual Tip Card
             Color tipBg = new Color(0.11f, 0.14f, 0.24f, 0.92f);
             Color tipBorder = new Color(0.35f, 0.80f, 1.0f, 0.95f);
-            _tipCard = CreateBorderedCard(transform, "TutorialOptionalTipCard", new Vector2(24f, -490f), new Vector2(420f, 165f), tipBg, tipBorder);
+            tipCard = CreateBorderedCard(transform, "TipCard", new Vector2(24f, -495f), new Vector2(440f, 165f), tipBg, tipBorder);
 
-            _tipTitleText = CreateLabel(_tipCard, "TipTitle", "TIP: BUILDING SHELTER", 21f, FontStyles.Bold, tipBorder, TextAlignmentOptions.Left);
-            SetRect(_tipTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -38f), new Vector2(-106f, -10f));
+            tipTitleText = CreateLabel(tipCard, "TipTitle_Text", "TIP: BUILDING SHELTER", 20f, FontStyles.Bold, tipBorder, TextAlignmentOptions.Left);
+            tipTitleText.enableAutoSizing = true;
+            tipTitleText.fontSizeMin = 14f;
+            tipTitleText.fontSizeMax = 20f;
+            SetRect(tipTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -38f), new Vector2(-106f, -10f));
 
-            _tipGotItButton = CreateCompactButton(_tipCard, "GotItButton", "GOT IT", new Color(0.18f, 0.45f, 0.62f, 0.95f), Color.white, 16f, HandleTipGotItClicked);
-            RectTransform gotRt = _tipGotItButton.GetComponent<RectTransform>();
+            tipGotItButton = CreateCompactButton(tipCard, "GotIt_Button", "GOT IT", new Color(0.18f, 0.45f, 0.62f, 0.95f), Color.white, 15f, HandleTipGotItClicked);
+            RectTransform gotRt = tipGotItButton.GetComponent<RectTransform>();
             gotRt.anchorMin = new Vector2(1f, 1f);
             gotRt.anchorMax = new Vector2(1f, 1f);
             gotRt.pivot = new Vector2(1f, 1f);
             gotRt.anchoredPosition = new Vector2(-12f, -10f);
             gotRt.sizeDelta = new Vector2(86f, 28f);
 
-            _tipBodyText = CreateLabel(_tipCard, "TipBody", "", 17f, FontStyles.Normal, new Color(0.92f, 0.95f, 1f, 1f), TextAlignmentOptions.TopLeft);
-            _tipBodyText.textWrappingMode = TextWrappingModes.Normal;
-            SetRect(_tipBodyText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(14f, 34f), new Vector2(-14f, -42f));
+            tipBodyText = CreateLabel(tipCard, "TipBody_Text", "", 16f, FontStyles.Normal, new Color(0.92f, 0.95f, 1f, 1f), TextAlignmentOptions.TopLeft);
+            tipBodyText.textWrappingMode = TextWrappingModes.Normal;
+            tipBodyText.enableAutoSizing = true;
+            tipBodyText.fontSizeMin = 12f;
+            tipBodyText.fontSizeMax = 16f;
+            SetRect(tipBodyText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(14f, 34f), new Vector2(-14f, -42f));
 
-            _tipKeysText = CreateLabel(_tipCard, "TipKeys", "", 16f, FontStyles.Bold, accentGold, TextAlignmentOptions.Left);
-            SetRect(_tipKeysText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(14f, 8f), new Vector2(-14f, 32f));
-
-            // 3. Non-blocking hollow 4-edge pulsing UI highlight frame (zero solid center fill!)
-            GameObject ringGo = new GameObject("TutorialHighlightRing");
-            ringGo.transform.SetParent(transform, false);
-            _highlightRing = ringGo.AddComponent<RectTransform>();
-            const float thickness = 4f;
-            _highlightEdges[0] = CreateHighlightEdge(_highlightRing, "EdgeTop", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -thickness), Vector2.zero);
-            _highlightEdges[1] = CreateHighlightEdge(_highlightRing, "EdgeBottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, thickness));
-            _highlightEdges[2] = CreateHighlightEdge(_highlightRing, "EdgeLeft", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(thickness, 0f));
-            _highlightEdges[3] = CreateHighlightEdge(_highlightRing, "EdgeRight", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-thickness, 0f), Vector2.zero);
-            ringGo.SetActive(false);
+            tipKeysText = CreateLabel(tipCard, "TipKeys_Text", "", 15f, FontStyles.Bold, accentGold, TextAlignmentOptions.Left);
+            SetRect(tipKeysText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(14f, 8f), new Vector2(-14f, 32f));
         }
 
         private static Image CreateHighlightEdge(RectTransform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
