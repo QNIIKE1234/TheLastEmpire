@@ -105,16 +105,17 @@ namespace TheLastEmpire
             // Locate Teko font if available in project assets
             LocateCustomFont();
 
-            // Build complete UI hierarchy if serialized references aren't assigned in inspector
+            // Build complete UI hierarchy if serialized references aren't assigned in inspector.
+            // Preserve the user's authored scene UI visuals untouched when menuCanvas is already assigned.
             if (menuCanvas == null)
             {
                 CreateProceduralUI();
+                ApplyReferenceTheme();
             }
             else
             {
                 WireExistingReferences();
             }
-            ApplyReferenceTheme();
 
             // Ensure background ember particles exist for atmosphere
             EnsureAtmosphericBackground();
@@ -668,13 +669,6 @@ namespace TheLastEmpire
                 CanvasGroup cg = continueBtn.GetComponent<CanvasGroup>();
                 if (cg == null) cg = continueBtn.gameObject.AddComponent<CanvasGroup>();
                 cg.alpha = hasSave ? 1.0f : 0.45f;
-
-                TMP_Text btnText = continueBtn.GetComponentInChildren<TMP_Text>();
-                if (btnText != null)
-                {
-                    btnText.text = hasSave ? "CONTINUE" : "CONTINUE (NO SAVE)";
-                    btnText.color = hasSave ? Color.white : new Color(0.6f, 0.6f, 0.6f, 0.8f);
-                }
             }
         }
 
@@ -2343,13 +2337,21 @@ namespace TheLastEmpire
 
             transform.localScale = _originalScale * 1.035f;
 
-            if (_bgImage != null)
+            if (_bgImage != null && _originalBgColor.a > 0.01f)
             {
-                _bgImage.color = new Color(_originalBgColor.r + 0.08f, _originalBgColor.g + 0.08f, _originalBgColor.b + 0.12f, 1f);
+                _bgImage.color = new Color(
+                    Mathf.Min(1f, _originalBgColor.r + 0.08f),
+                    Mathf.Min(1f, _originalBgColor.g + 0.08f),
+                    Mathf.Min(1f, _originalBgColor.b + 0.12f),
+                    _originalBgColor.a);
             }
-            if (_borderImage != null)
+            if (_borderImage != null && _originalBorderColor.a > 0.01f)
             {
-                _borderImage.color = new Color(_originalBorderColor.r, _originalBorderColor.g, _originalBorderColor.b, 0.90f);
+                _borderImage.color = new Color(
+                    Mathf.Min(1f, _originalBorderColor.r + 0.08f),
+                    Mathf.Min(1f, _originalBorderColor.g + 0.08f),
+                    Mathf.Min(1f, _originalBorderColor.b + 0.08f),
+                    _originalBorderColor.a);
             }
         }
 
