@@ -18,6 +18,8 @@ namespace TheLastEmpire
         [SerializeField] private TMP_Text quantityText;
         [SerializeField] private Image frameImage;
 
+        private GameObject _quantityRoot;
+
         public int SlotIndex => slotIndex;
 
         public void Setup(int index)
@@ -41,7 +43,10 @@ namespace TheLastEmpire
 
             if (keyText == null)
             {
-                Transform textT = transform.Find("Text");
+                Transform textT = transform.Find("Text")
+                               ?? transform.Find("Image/Text (TMP)")
+                               ?? transform.Find("Image/Text")
+                               ?? transform.Find("KeyBadge/Text (TMP)");
                 if (textT != null) keyText = textT.GetComponent<TMP_Text>();
             }
 
@@ -52,42 +57,96 @@ namespace TheLastEmpire
 
             if (quantityText == null)
             {
-                Transform countT = transform.Find("CountText");
+                Transform countT = transform.Find("Amount")
+                                ?? transform.Find("AmountText")
+                                ?? transform.Find("Amount_Text")
+                                ?? transform.Find("CountText")
+                                ?? transform.Find("Count");
                 if (countT != null)
                 {
-                    quantityText = countT.GetComponent<TMP_Text>();
+                    quantityText = countT.GetComponent<TMP_Text>() ?? countT.GetComponentInChildren<TMP_Text>(true);
+                    _quantityRoot = countT.gameObject;
                 }
                 else
                 {
-                    // สร้าง CountText dynamic สำหรับแสดงจำนวน x2, x3
+                    // Fallback: detect any other TMP_Text child that is not keyText
+                    TMP_Text[] allTexts = GetComponentsInChildren<TMP_Text>(true);
+                    for (int i = 0; i < allTexts.Length; i++)
+                    {
+                        if (allTexts[i] != null && allTexts[i] != keyText)
+                        {
+                            quantityText = allTexts[i];
+                            _quantityRoot = (quantityText.transform.parent != null && quantityText.transform.parent != transform)
+                                ? quantityText.transform.parent.gameObject
+                                : quantityText.gameObject;
+                            break;
+                        }
+                    }
+                }
+
+                if (quantityText == null)
+                {
+                    // สร้าง CountText dynamic สำหรับแสดงจำนวน (ใช้ฟอนต์เดียวกับ keyText)
                     GameObject countObj = new GameObject("CountText");
                     countObj.transform.SetParent(transform, false);
                     RectTransform rt = countObj.AddComponent<RectTransform>();
                     rt.anchorMin = new Vector2(0f, 0f);
-                    rt.anchorMax = new Vector2(1f, 0.4f);
+                    rt.anchorMax = new Vector2(1f, 0.42f);
                     rt.offsetMin = new Vector2(6f, 4f);
                     rt.offsetMax = new Vector2(-6f, 0f);
 
                     quantityText = countObj.AddComponent<TextMeshProUGUI>();
-                    quantityText.fontSize = 20f;
+                    if (keyText != null && keyText.font != null)
+                    {
+                        quantityText.font = keyText.font;
+                    }
+                    quantityText.fontSize = 18f;
                     quantityText.fontStyle = FontStyles.Bold;
-                    quantityText.color = new Color(1f, 0.9f, 0.2f, 1f); // Yellow
-                    quantityText.alignment = TextAlignmentOptions.BottomLeft;
+                    quantityText.color = new Color(1f, 0.9f, 0.2f, 1f);
+                    quantityText.alignment = TextAlignmentOptions.BottomRight;
+                    _quantityRoot = countObj;
                 }
             }
+            else if (_quantityRoot == null)
+            {
+                _quantityRoot = (quantityText.transform.parent != null && quantityText.transform.parent != transform)
+                    ? quantityText.transform.parent.gameObject
+                    : quantityText.gameObject;
+            }
 
-            // ป้องกันไม่ให้ Child components บล็อกการรับ Drop และ Click event บน Frame
-            if (iconImage != null) iconImage.raycastTarget = false;
-            if (keyText != null) keyText.raycastTarget = false;
-            if (quantityText != null) quantityText.raycastTarget = false;
+            // ป้องกันไม่ให้ Child components (รวมถึงป้ายตัวเลข Image / Amount) บล็อกการรับ Drop และ Click event บน Frame
+            if (iconImage != null)
+            {
+                iconImage.raycastTarget = false;
+                iconImage.preserveAspect = true;
+            }
+            if (keyText != null)
+            {
+                keyText.raycastTarget = false;
+                if (keyText.transform.parent != null && keyText.transform.parent != transform)
+                {
+                    Image badgeImg = keyText.transform.parent.GetComponent<Image>();
+                    if (badgeImg != null) badgeImg.raycastTarget = false;
+                }
+            }
+            if (quantityText != null)
+            {
+                quantityText.raycastTarget = false;
+                if (_quantityRoot != null && _quantityRoot != quantityText.gameObject)
+                {
+                    Image qtyBg = _quantityRoot.GetComponent<Image>();
+                    if (qtyBg != null) qtyBg.raycastTarget = false;
+                }
+            }
             if (frameImage != null) frameImage.raycastTarget = true;
         }
 
-        public void SetData(string itemName, Sprite icon, int count, bool isConsumable, bool isEquipped)
+        public void SetData(string itemName, Sprite icon, int count, bool isConsumable, bool isEquipped, bool isAvailableInInventory = true)
         {
             ResolveReferences();
 
             bool hasItem = !string.IsNullOrEmpty(itemName);
+            bool isMissingOrZero = hasItem && !isAvailableInInventory;
 
             if (iconImage != null)
             {
@@ -95,10 +154,9 @@ namespace TheLastEmpire
                 if (icon != null)
                 {
                     iconImage.sprite = icon;
-                    if (isConsumable && count <= 0)
-                        iconImage.color = new Color(1f, 1f, 1f, 0.4f); // Dim out if empty count
-                    else
-                        iconImage.color = Color.white;
+                    iconImage.color = isMissingOrZero
+                        ? new Color(1f, 1f, 1f, 0.5f)
+                        : Color.white;
                 }
                 else
                 {
@@ -113,30 +171,33 @@ namespace TheLastEmpire
 
             if (quantityText != null)
             {
-                if (hasItem && isConsumable)
+                // แสดง Amount เฉพาะไอเทมที่ซ้อนกันมากกว่า 1 ชิ้น (count > 1) และยังมีของอยู่ใน Inventory
+                bool showAmount = hasItem && isAvailableInInventory && count > 1;
+                GameObject qtyTarget = _quantityRoot != null ? _quantityRoot : quantityText.gameObject;
+                if (qtyTarget != null) qtyTarget.SetActive(showAmount);
+                if (showAmount)
                 {
-                    quantityText.gameObject.SetActive(true);
-                    quantityText.text = $"x{count}";
-                    quantityText.color = count > 0 ? new Color(1f, 0.9f, 0.2f, 1f) : new Color(0.8f, 0.3f, 0.3f, 1f);
-                }
-                else
-                {
-                    quantityText.gameObject.SetActive(false);
+                    quantityText.text = $"{count}";
                 }
             }
 
             if (frameImage != null)
             {
-                // ไฮไลต์ถ้ากำลังถืออาวุธในช่องนี้อยู่
-                if (isEquipped)
+                if (isMissingOrZero)
                 {
-                    frameImage.color = new Color(0f, 0.898f, 1f, 1f); // Cyan
+                    frameImage.color = new Color(1f, 1f, 1f, 0.5f); // ลดความจางเหลือ 50% เมื่อจำนวนเป็น 0 หรือไม่มีใน Inventory
+                }
+                else if (isEquipped)
+                {
+                    frameImage.color = new Color(1f, 0.92f, 0.35f, 1f); // ไฮไลต์สีทองเมื่อถืออยู่
                 }
                 else
                 {
-                    frameImage.color = hasItem ? Color.white : new Color(0.7f, 0.7f, 0.7f, 0.6f);
+                    frameImage.color = hasItem ? Color.white : new Color(0.75f, 0.75f, 0.75f, 0.65f);
                 }
             }
+
+            transform.localScale = (isEquipped && !isMissingOrZero) ? new Vector3(1.08f, 1.08f, 1f) : Vector3.one;
         }
 
         public void OnDrop(PointerEventData eventData)

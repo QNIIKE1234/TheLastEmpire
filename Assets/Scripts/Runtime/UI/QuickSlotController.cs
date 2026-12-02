@@ -39,6 +39,7 @@ namespace TheLastEmpire
         private PlayerInventory _inventory;
         private PlayerController _player;
         private bool _isInitialized = false;
+        private readonly List<List<QuickSlotUIItem>> _mirroredHudSlotBars = new List<List<QuickSlotUIItem>>();
 
         public int ActiveSlotIndex => _activeSlotIndex;
 
@@ -248,7 +249,7 @@ namespace TheLastEmpire
         }
 
         /// <summary>
-        /// ค้นหา QuickSlot1 - QuickSlot5 จาก QuickSlot_HUD
+        /// ค้นหา QuickSlot1 - QuickSlot5 (หรือ Q1 - Q5) ทั้งบนตัวหลักและบน QuickSlot_HUD อื่นๆ ในฉาก (เช่นแถบล่างหน้าจอ)
         /// </summary>
         public void DiscoverSlots()
         {
@@ -265,28 +266,94 @@ namespace TheLastEmpire
             if (slotItems.Count < MaxSlots && quickSlotHUD != null)
             {
                 slotItems.Clear();
+                CollectSlotsUnderRoot(quickSlotHUD.transform, slotItems);
+            }
 
-                Transform panelT = quickSlotHUD.transform.Find("Panel");
-                Transform searchRoot = panelT != null ? panelT : quickSlotHUD.transform;
+            DiscoverMirroredHudSlotBars();
+        }
 
-                for (int i = 0; i < MaxSlots; i++)
+        private static void CollectSlotsUnderRoot(Transform root, List<QuickSlotUIItem> destination)
+        {
+            if (root == null || destination == null) return;
+            Transform panelT = root.Find("Panel");
+            Transform searchRoot = panelT != null ? panelT : root;
+
+            for (int i = 0; i < MaxSlots; i++)
+            {
+                Transform childT = searchRoot.Find($"QuickSlot{i + 1}")
+                                ?? searchRoot.Find($"Q{i + 1}");
+                if (childT == null && i < searchRoot.childCount)
                 {
-                    string slotName = $"QuickSlot{i + 1}";
-                    Transform childT = searchRoot.Find(slotName);
-                    if (childT == null && i < searchRoot.childCount)
-                    {
-                        childT = searchRoot.GetChild(i);
-                    }
+                    childT = searchRoot.GetChild(i);
+                }
 
-                    if (childT != null)
+                if (childT != null)
+                {
+                    QuickSlotUIItem uiItem = childT.GetComponent<QuickSlotUIItem>();
+                    if (uiItem == null)
                     {
-                        QuickSlotUIItem uiItem = childT.GetComponent<QuickSlotUIItem>();
-                        if (uiItem == null)
+                        uiItem = childT.gameObject.AddComponent<QuickSlotUIItem>();
+                    }
+                    uiItem.Setup(i);
+                    destination.Add(uiItem);
+                }
+            }
+        }
+
+        /// <summary>
+        /// ค้นหาแถบ QuickSlot_HUD อื่นๆ ใน Scene (เช่นแถบ QuickSlot_HUD ที่มี Q1..Q5 ด้านล่างจอ)
+        /// เพื่อให้ซิงค์ไอคอน จำนวน และไฮไลต์ช่องที่ถืออยู่กับ Inventory QuickSlot พร้อมกัน 100%
+        /// </summary>
+        private void DiscoverMirroredHudSlotBars()
+        {
+            // ล้างรายการที่ถูก Destroy ไปแล้ว
+            for (int b = _mirroredHudSlotBars.Count - 1; b >= 0; b--)
+            {
+                var bar = _mirroredHudSlotBars[b];
+                if (bar == null || bar.Count == 0 || bar[0] == null)
+                {
+                    _mirroredHudSlotBars.RemoveAt(b);
+                }
+            }
+
+            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int c = 0; c < canvases.Length; c++)
+            {
+                Canvas canvas = canvases[c];
+                if (canvas == null) continue;
+
+                Transform[] all = canvas.GetComponentsInChildren<Transform>(true);
+                for (int t = 0; t < all.Length; t++)
+                {
+                    Transform candidate = all[t];
+                    if (candidate == null) continue;
+                    if (!candidate.name.Equals("QuickSlot_HUD", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (quickSlotHUD != null && candidate.gameObject == quickSlotHUD) continue;
+
+                    // เช็คว่าเป็นแถบที่มี Q1..Q5 หรือ QuickSlot1..5 จริงๆ
+                    Transform searchRoot = candidate.Find("Panel") ?? candidate;
+                    bool hasSlotChildren = searchRoot.Find("Q1") != null || searchRoot.Find("QuickSlot1") != null;
+                    if (!hasSlotChildren) continue;
+
+                    // กันเพิ่มซ้ำถ้าเคยลงทะเบียนไว้แล้ว
+                    bool alreadyRegistered = false;
+                    for (int b = 0; b < _mirroredHudSlotBars.Count; b++)
+                    {
+                        if (_mirroredHudSlotBars[b].Count > 0 &&
+                            _mirroredHudSlotBars[b][0] != null &&
+                            _mirroredHudSlotBars[b][0].transform.IsChildOf(candidate))
                         {
-                            uiItem = childT.gameObject.AddComponent<QuickSlotUIItem>();
+                            alreadyRegistered = true;
+                            break;
                         }
-                        uiItem.Setup(i);
-                        slotItems.Add(uiItem);
+                    }
+                    if (alreadyRegistered) continue;
+
+                    List<QuickSlotUIItem> barSlots = new List<QuickSlotUIItem>(MaxSlots);
+                    CollectSlotsUnderRoot(candidate, barSlots);
+                    if (barSlots.Count > 0)
+                    {
+                        _mirroredHudSlotBars.Add(barSlots);
                     }
                 }
             }
@@ -445,8 +512,7 @@ namespace TheLastEmpire
             if ((isRanged && !_player.HasRangedWeaponAccess(itemName)) ||
                 (isMelee && !_player.HasMeleeWeaponAccess(itemName)))
             {
-                Debug.LogWarning($"[QuickSlot] Clearing Slot {index + 1}: '{itemName}' is no longer in the inventory.");
-                ClearSlotDataOnly(index);
+                Debug.Log($"[QuickSlot] Slot {index + 1} ('{itemName}') is not in inventory (dimmed 50%).");
                 RefreshUI();
                 return;
             }
@@ -519,16 +585,7 @@ namespace TheLastEmpire
                 int countAfter = _inventory.GetItemCount(consumableName);
                 if (countAfter <= 0)
                 {
-                    // กินหมดแล้ว เคลียร์ช่อง Quick Slot ที่ใส่ไอเทมนี้ทันทีตามคำสั่งผู้ใช้
-                    for (int i = 0; i < MaxSlots; i++)
-                    {
-                        if (!string.IsNullOrEmpty(_slotItemNames[i]) && _slotItemNames[i].Equals(consumableName, StringComparison.OrdinalIgnoreCase))
-                        {
-                            ClearSlotDataOnly(i);
-                        }
-                    }
-
-                    // สลับกลับไปถืออาวุธ
+                    // กินหมดแล้ว คงไอเทมไว้ในช่อง QuickSlot แต่หรี่ความจางเหลือ 50% และสลับกลับไปถืออาวุธ
                     SwitchToAvailableWeapon();
                 }
                 else
@@ -601,21 +658,20 @@ namespace TheLastEmpire
         /// </summary>
         public void RefreshUI()
         {
-            if (slotItems == null || slotItems.Count == 0)
+            if (slotItems == null || slotItems.Count == 0 || _mirroredHudSlotBars.Count == 0)
             {
                 DiscoverSlots();
             }
 
             HookPlayerReferences();
+            SyncActiveSlotIndexWithHeldItem();
 
             for (int i = 0; i < MaxSlots; i++)
             {
-                if (i >= slotItems.Count || slotItems[i] == null) continue;
-
                 string itemName = _slotItemNames[i];
                 if (string.IsNullOrEmpty(itemName))
                 {
-                    slotItems[i].SetData("", null, 0, false, false);
+                    ApplySlotDataToAllBars(i, "", null, 0, false, false);
                     continue;
                 }
 
@@ -638,31 +694,86 @@ namespace TheLastEmpire
                     isWeapon = !isConsumable;
                 }
 
-                // 🛑 ตรวจสอบ: ถ้าเป็นของกิน/ยา แล้วจำนวนหมด (count <= 0) ให้เคลียร์ QuickSlot ให้ว่างทันที
-                if (isConsumable && _inventory != null && count <= 0)
+                // ตรวจสอบว่ามีของใน Inventory หรือไม่ — ถ้าเป็น 0 หรือไม่มีในกระเป๋า ให้คงไอคอนไว้แต่ลดความจางเหลือ 50% (ไม่ลบทิ้ง)
+                bool isAvailableInInventory = true;
+                if (isWeapon)
                 {
-                    Debug.Log($"[QuickSlot] Auto-clearing Slot {i + 1} ('{itemName}') because quantity reached 0.");
-                    ClearSlotDataOnly(i);
-                    slotItems[i].SetData("", null, 0, false, false);
-                    continue;
-                }
-
-                // 🛑 ตรวจสอบ: ถ้าเป็นอาวุธ แต่ผู้เล่นไม่ได้ถือครอง (ไม่มีในคลัง/กระเป๋า) ให้เคลียร์ QuickSlot ให้ว่างทันที
-                if (isWeapon && _player != null)
-                {
-                    bool hasAccess = _player.HasRangedWeaponAccess(itemName) || _player.HasMeleeWeaponAccess(itemName);
-                    if (!hasAccess)
+                    if (_player != null)
                     {
-                        Debug.Log($"[QuickSlot] Auto-clearing Slot {i + 1} ('{itemName}') because player does not own this weapon.");
-                        ClearSlotDataOnly(i);
-                        slotItems[i].SetData("", null, 0, false, false);
-                        continue;
+                        isAvailableInInventory = _player.HasRangedWeaponAccess(itemName) || _player.HasMeleeWeaponAccess(itemName);
+                    }
+                    else if (_inventory != null)
+                    {
+                        isAvailableInInventory = count > 0;
+                    }
+                }
+                else
+                {
+                    if (_inventory != null)
+                    {
+                        isAvailableInInventory = count > 0;
                     }
                 }
 
-                bool isSelected = (i == _activeSlotIndex);
-                bool showCount = isConsumable || (itemData != null && itemData.type == ItemType.ThrowingWeapon) || itemName.ToLower().Contains("grenade");
-                slotItems[i].SetData(itemName, icon, count, showCount, isSelected);
+                bool isSelected = isAvailableInInventory && (i == _activeSlotIndex);
+                bool showCount = isConsumable || (itemData != null && itemData.type == ItemType.ThrowingWeapon) || count > 1;
+                ApplySlotDataToAllBars(i, itemName, icon, count, showCount, isSelected, isAvailableInInventory);
+            }
+        }
+
+        private void SyncActiveSlotIndexWithHeldItem()
+        {
+            if (_player == null) return;
+
+            string heldName = null;
+            if (_player.IsHoldingConsumable)
+            {
+                heldName = _player.HeldConsumableName;
+            }
+            else if (_player.IsHoldingMelee)
+            {
+                heldName = _player.CurrentMeleeWeaponName;
+            }
+            else
+            {
+                heldName = _player.CurrentWeaponName;
+            }
+
+            if (string.IsNullOrEmpty(heldName)) return;
+
+            // Keep current slot if it already matches the held item
+            if (_activeSlotIndex >= 0 && _activeSlotIndex < MaxSlots &&
+                !string.IsNullOrEmpty(_slotItemNames[_activeSlotIndex]) &&
+                _slotItemNames[_activeSlotIndex].Equals(heldName, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            for (int i = 0; i < MaxSlots; i++)
+            {
+                if (!string.IsNullOrEmpty(_slotItemNames[i]) &&
+                    _slotItemNames[i].Equals(heldName, StringComparison.OrdinalIgnoreCase))
+                {
+                    _activeSlotIndex = i;
+                    return;
+                }
+            }
+        }
+
+        private void ApplySlotDataToAllBars(int index, string itemName, Sprite icon, int count, bool showCount, bool isSelected, bool isAvailableInInventory = true)
+        {
+            if (slotItems != null && index < slotItems.Count && slotItems[index] != null)
+            {
+                slotItems[index].SetData(itemName, icon, count, showCount, isSelected, isAvailableInInventory);
+            }
+
+            for (int b = 0; b < _mirroredHudSlotBars.Count; b++)
+            {
+                var bar = _mirroredHudSlotBars[b];
+                if (bar != null && index < bar.Count && bar[index] != null)
+                {
+                    bar[index].SetData(itemName, icon, count, showCount, isSelected, isAvailableInInventory);
+                }
             }
         }
     }

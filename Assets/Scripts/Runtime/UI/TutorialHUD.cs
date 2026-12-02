@@ -1,4 +1,4 @@
- using System.Text;
+  using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -35,7 +35,11 @@ namespace TheLastEmpire
         [SerializeField] private TMP_Text tipKeysText;
         [SerializeField] private Button tipGotItButton;
 
+        [Header("Highlight Frame (Optional — Auto-loads UI_Hitbox_Sprites_5)")]
+        [SerializeField] private Sprite highlightFrameSprite;
+
         private RectTransform _highlightRing;
+        private Image _highlightSpriteImage;
         private readonly Image[] _highlightEdges = new Image[4];
         private RectTransform _currentHighlightTarget;
         private TMP_FontAsset _font;
@@ -441,15 +445,64 @@ namespace TheLastEmpire
         {
             if (_highlightRing != null) return;
 
+            if (highlightFrameSprite == null)
+            {
+                highlightFrameSprite = ResolveDefaultHighlightSprite();
+            }
+
             GameObject ringGo = new GameObject("TutorialHighlightRing");
             ringGo.transform.SetParent(transform, false);
             _highlightRing = ringGo.AddComponent<RectTransform>();
-            const float thickness = 4f;
-            _highlightEdges[0] = CreateHighlightEdge(_highlightRing, "EdgeTop", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -thickness), Vector2.zero);
-            _highlightEdges[1] = CreateHighlightEdge(_highlightRing, "EdgeBottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, thickness));
-            _highlightEdges[2] = CreateHighlightEdge(_highlightRing, "EdgeLeft", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(thickness, 0f));
-            _highlightEdges[3] = CreateHighlightEdge(_highlightRing, "EdgeRight", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-thickness, 0f), Vector2.zero);
+
+            if (highlightFrameSprite != null)
+            {
+                _highlightSpriteImage = ringGo.AddComponent<Image>();
+                _highlightSpriteImage.sprite = highlightFrameSprite;
+                _highlightSpriteImage.type = highlightFrameSprite.border.sqrMagnitude > 0.01f
+                    ? Image.Type.Sliced
+                    : Image.Type.Simple;
+                _highlightSpriteImage.preserveAspect = false;
+                _highlightSpriteImage.color = Color.white;
+                _highlightSpriteImage.raycastTarget = false;
+            }
+            else
+            {
+                const float thickness = 4f;
+                _highlightEdges[0] = CreateHighlightEdge(_highlightRing, "EdgeTop", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -thickness), Vector2.zero);
+                _highlightEdges[1] = CreateHighlightEdge(_highlightRing, "EdgeBottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, thickness));
+                _highlightEdges[2] = CreateHighlightEdge(_highlightRing, "EdgeLeft", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(thickness, 0f));
+                _highlightEdges[3] = CreateHighlightEdge(_highlightRing, "EdgeRight", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-thickness, 0f), Vector2.zero);
+            }
+
             ringGo.SetActive(false);
+        }
+
+        private static Sprite ResolveDefaultHighlightSprite()
+        {
+            Sprite direct = AddressableManager.LoadAsset<Sprite>("Image/UI/UI_Hitbox_Sprites[UI_Hitbox_Sprites_5]");
+            if (direct != null) return direct;
+
+            Sprite[] sheet = AddressableManager.LoadAllSprites("Image/UI/UI_Hitbox_Sprites");
+            if (sheet != null)
+            {
+                for (int i = 0; i < sheet.Length; i++)
+                {
+                    if (sheet[i] != null && sheet[i].name.Equals("UI_Hitbox_Sprites_5", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        return sheet[i];
+                    }
+                }
+            }
+
+            Sprite[] allLoaded = Resources.FindObjectsOfTypeAll<Sprite>();
+            for (int i = 0; i < allLoaded.Length; i++)
+            {
+                if (allLoaded[i] != null && allLoaded[i].name.Equals("UI_Hitbox_Sprites_5", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return allLoaded[i];
+                }
+            }
+            return null;
         }
 
         private void UpdateHighlightRing()
@@ -482,16 +535,23 @@ namespace TheLastEmpire
                 return;
             }
 
-            float pulse = 1f + Mathf.Sin(Time.unscaledTime * 5.5f) * 0.06f;
+            float pulse = 1f + Mathf.Sin(Time.unscaledTime * 5.5f) * 0.07f;
 
             _highlightRing.position = center;
-            _highlightRing.sizeDelta = new Vector2(logicalW + 14f, logicalH + 14f) * pulse;
+            _highlightRing.sizeDelta = new Vector2(logicalW + 22f, logicalH + 22f) * pulse;
 
-            float alpha = 0.55f + 0.45f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.5f));
-            Color edgeCol = new Color(1f, 0.86f, 0.22f, alpha);
-            for (int i = 0; i < _highlightEdges.Length; i++)
+            float alpha = 0.65f + 0.35f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.5f));
+            if (_highlightSpriteImage != null)
             {
-                if (_highlightEdges[i] != null) _highlightEdges[i].color = edgeCol;
+                _highlightSpriteImage.color = new Color(1f, 1f, 1f, alpha);
+            }
+            else
+            {
+                Color edgeCol = new Color(1f, 0.86f, 0.22f, alpha);
+                for (int i = 0; i < _highlightEdges.Length; i++)
+                {
+                    if (_highlightEdges[i] != null) _highlightEdges[i].color = edgeCol;
+                }
             }
         }
 

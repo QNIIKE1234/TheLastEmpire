@@ -31,7 +31,7 @@ Master design plan and implementation blueprint for the interactive new-player T
 | Order | Step ID | Title | Keybindings | Trigger | Completion Event | Target |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | `tut_01_move_aim` | MOVE AND AIM | `W`, `A`, `S`, `D`, `Mouse` | `OnGameplayStart` | `PlayerMovedDistance` | `6` units |
-| 2 | `tut_02_dash_roll` | DODGE ROLL | `Space` | `OnPreviousStepCompleted` | `PlayerDashed` | `1` |
+| 2 | `tut_02_dash_roll` | DODGE ROLL (I-FRAMES) | `Space` | `OnPreviousStepCompleted` | `PlayerDashed` | `1` |
 | 3 | `tut_03_shift_ability` | OPERATIVE SKILL | `Shift` | `OnPreviousStepCompleted` | `PlayerUsedShiftAbility` | `1` |
 | 4 | `tut_04_weapons_combat` | SHOOT AND RELOAD | `LMB`, `R`, `1-5`, `Scroll`, `X` | `OnPreviousStepCompleted` | `PlayerFiredAndReloaded` | `1` |
 

@@ -64,6 +64,7 @@ MonoBehaviour:
   tipBodyText: {fileID: 330004}
   tipKeysText: {fileID: 340004}
   tipGotItButton: {fileID: 320005}
+  highlightFrameSprite: {fileID: 1722642196, guid: a51a26c28e4eee3468f92911c8224e03, type: 3}
 --- !u!1 &200001
 GameObject:
   m_ObjectHideFlags: 0
