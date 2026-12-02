@@ -406,6 +406,10 @@ namespace TheLastEmpire
             {
                 ToggleInventory();
             }
+            if (_isOpen)
+            {
+                TutorialManager.NotifyEvent("PlayerOpenedInventory");
+            }
         }
 
         /// <summary>

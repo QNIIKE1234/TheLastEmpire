@@ -374,6 +374,7 @@ namespace TheLastEmpire
             _isOpen = true;
             _justOpenedFrame = Time.frameCount;
             _artifactPage = 0;
+            TutorialManager.NotifyEvent("PlayerOpenedWeaponUpgrade");
 
             if (LootUI.HasInstance)
             {

@@ -135,56 +135,127 @@ namespace TheLastEmpire
             {
                 StartCoroutine(WaitForAddressablesPreloadRoutine());
             }
+            else
+            {
+                StartCoroutine(PromptFirstLaunchTutorialNextFrame());
+            }
+#else
+            StartCoroutine(PromptFirstLaunchTutorialNextFrame());
 #endif
+        }
+
+        private IEnumerator PromptFirstLaunchTutorialNextFrame()
+        {
+            yield return null;
+            CheckAndPromptFirstLaunchTutorial();
+        }
+
+        private void CheckAndPromptFirstLaunchTutorial()
+        {
+            if (_isTransitioning) return;
+            if (!TutorialManager.ShouldPromptFirstLaunchTutorial) return;
+
+            bool shown = NotificationHUD.ShowConfirm(
+                "TUTORIAL",
+                "WELCOME TO JUNK CYCLONE CRISIS!\nWOULD YOU LIKE TO PLAY THE TUTORIAL?\n(SELECT SKIP TO GO STRAIGHT TO MAIN MENU)",
+                onYes: StartFirstLaunchTutorial,
+                onNo: SkipFirstLaunchTutorial,
+                yesLabel: "PLAY",
+                noLabel: "SKIP");
+
+            if (!shown)
+            {
+                TutorialManager.MarkSkipped();
+            }
+        }
+
+        private void StartFirstLaunchTutorial()
+        {
+            if (_isTransitioning) return;
+            TutorialManager.PendingAutoStartTutorial = true;
+            ShouldLoadSave = false;
+            StartCoroutine(TransitionRoutine(gameplaySceneName));
+        }
+
+        private void SkipFirstLaunchTutorial()
+        {
+            TutorialManager.MarkSkipped();
         }
 
         private IEnumerator WaitForAddressablesPreloadRoutine()
         {
             AddressableManager.EnsurePreloadStarted();
 
-            // Create sleek blocking preload overlay so WebGL loads all Addressable bundles before entering Gameplay
-            GameObject overlayGo = new GameObject("AddressablePreloadOverlay");
-            Canvas parentCanvas = menuCanvas != null ? menuCanvas : FindFirstObjectByType<Canvas>();
-            if (parentCanvas != null)
+            // Prefer the authored Notification_HUD for asset preloading progress
+            bool usingNotificationHud = NotificationHUD.ShowLoading("LOADING ASSETS", "LOADING GAME ASSETS...\n0%");
+            GameObject fallbackOverlayGo = null;
+            TextMeshProUGUI fallbackLabel = null;
+
+            if (!usingNotificationHud)
             {
-                overlayGo.transform.SetParent(parentCanvas.transform, false);
-                overlayGo.transform.SetAsLastSibling();
+                fallbackOverlayGo = new GameObject("AddressablePreloadOverlay");
+                Canvas parentCanvas = menuCanvas != null ? menuCanvas : FindFirstObjectByType<Canvas>();
+                if (parentCanvas != null)
+                {
+                    fallbackOverlayGo.transform.SetParent(parentCanvas.transform, false);
+                    fallbackOverlayGo.transform.SetAsLastSibling();
+                }
+
+                RectTransform rt = fallbackOverlayGo.AddComponent<RectTransform>();
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = Vector2.zero;
+
+                Image bg = fallbackOverlayGo.AddComponent<Image>();
+                bg.color = new Color(0.03f, 0.03f, 0.05f, 0.88f);
+                bg.raycastTarget = true;
+
+                GameObject textGo = new GameObject("PreloadLabel");
+                textGo.transform.SetParent(fallbackOverlayGo.transform, false);
+                RectTransform trt = textGo.AddComponent<RectTransform>();
+                trt.anchorMin = new Vector2(0.5f, 0.5f);
+                trt.anchorMax = new Vector2(0.5f, 0.5f);
+                trt.sizeDelta = new Vector2(560f, 80f);
+
+                fallbackLabel = textGo.AddComponent<TextMeshProUGUI>();
+                fallbackLabel.alignment = TextAlignmentOptions.Center;
+                fallbackLabel.fontSize = 32f;
+                fallbackLabel.color = new Color(0.96f, 0.72f, 0.14f, 1f);
+                if (_customFont != null) fallbackLabel.font = _customFont;
+                fallbackLabel.text = "LOADING ASSETS... 0%";
             }
-
-            RectTransform rt = overlayGo.AddComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
-
-            Image bg = overlayGo.AddComponent<Image>();
-            bg.color = new Color(0.03f, 0.03f, 0.05f, 0.88f);
-            bg.raycastTarget = true;
-
-            GameObject textGo = new GameObject("PreloadLabel");
-            textGo.transform.SetParent(overlayGo.transform, false);
-            RectTransform trt = textGo.AddComponent<RectTransform>();
-            trt.anchorMin = new Vector2(0.5f, 0.5f);
-            trt.anchorMax = new Vector2(0.5f, 0.5f);
-            trt.sizeDelta = new Vector2(560f, 80f);
-
-            TextMeshProUGUI label = textGo.AddComponent<TextMeshProUGUI>();
-            label.alignment = TextAlignmentOptions.Center;
-            label.fontSize = 32f;
-            label.color = new Color(0.96f, 0.72f, 0.14f, 1f);
-            if (_customFont != null) label.font = _customFont;
-            label.text = "LOADING ASSETS... 0%";
 
             while (!AddressableManager.IsPreloadComplete)
             {
-                int pct = Mathf.RoundToInt(AddressableManager.PreloadProgress * 100f);
-                label.text = $"LOADING ASSETS... {pct}%";
+                if (usingNotificationHud)
+                {
+                    NotificationHUD.UpdateLoadingProgress(
+                        AddressableManager.PreloadProgress,
+                        "LOADING ASSETS",
+                        "LOADING GAME ASSETS...");
+                }
+                else if (fallbackLabel != null)
+                {
+                    int pct = Mathf.RoundToInt(AddressableManager.PreloadProgress * 100f);
+                    fallbackLabel.text = $"LOADING ASSETS... {pct}%";
+                }
                 yield return null;
             }
 
-            Destroy(overlayGo);
+            if (usingNotificationHud)
+            {
+                NotificationHUD.Hide();
+            }
+            if (fallbackOverlayGo != null)
+            {
+                Destroy(fallbackOverlayGo);
+            }
             // Re-apply theme / refresh any icons loaded from Addressables
             UpdateContinueButtonState();
+
+            // After asset preload finishes, check PlayerPrefs and ask new players if they want to play or skip the Tutorial
+            CheckAndPromptFirstLaunchTutorial();
         }
 
         private void Update()
@@ -559,6 +630,22 @@ namespace TheLastEmpire
         {
             if (_isTransitioning) return;
 
+            bool shown = NotificationHUD.ShowConfirm(
+                "EXIT GAME",
+                "ARE YOU SURE YOU WANT TO QUIT?",
+                onYes: ExecuteQuitApplication,
+                onNo: null,
+                yesLabel: "YES",
+                noLabel: "NO");
+
+            if (!shown)
+            {
+                ExecuteQuitApplication();
+            }
+        }
+
+        private void ExecuteQuitApplication()
+        {
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else

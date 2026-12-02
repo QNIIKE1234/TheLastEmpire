@@ -438,6 +438,7 @@ namespace TheLastEmpire
             }
 
             _isOpen = true;
+            TutorialManager.NotifyEvent("PlayerOpenedCrafting");
             if (craftPanel != null)
             {
                 craftPanel.SetActive(true);

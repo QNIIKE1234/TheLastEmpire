@@ -518,6 +518,7 @@ namespace TheLastEmpire
 
             // 2. Suspend exterior world & entities cleanly
             SuspendExteriorWorld();
+            TutorialManager.NotifyEvent("PlayerEnteredInterior");
 
             // 3. Configure pitch-black void camera & cozy interior ambient
             ApplyInteriorCameraAndLighting();

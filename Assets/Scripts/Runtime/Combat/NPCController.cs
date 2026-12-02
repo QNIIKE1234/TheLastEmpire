@@ -890,6 +890,7 @@ namespace TheLastEmpire
 
         public void Interact()
         {
+            TutorialManager.NotifyEvent("PlayerInteractedWithNPC");
             // Pressing [E] opens the NPC Interaction Hub Panel (Dialog_HUD/Panel)
             // Inside the panel: [E] opens Shop, [Q] talks to the NPC.
             if (TheLastEmpire.UI.DialogueUI.Instance != null)
@@ -926,6 +927,7 @@ namespace TheLastEmpire
 
         public void Talk()
         {
+            TutorialManager.NotifyEvent("PlayerInteractedWithNPC");
             TheLastEmpire.Story.DialogueTreeSO treeToPlay = GetEffectiveDialogueTree();
             if (treeToPlay != null)
             {

@@ -1394,6 +1394,10 @@ namespace TheLastEmpire
                 if (!isShootingNow && !isShiftOnCooldown && !isDehydrated && !isShiftBlockedByWeather && Keyboard.current.shiftKey.wasPressedThisFrame)
                 {
                     _activeShiftAbility?.OnShiftPressed();
+                    if (!IsRemotePlayer && _activeShiftAbility != null)
+                    {
+                        TutorialManager.NotifyEvent("PlayerUsedShiftAbility");
+                    }
                 }
                 if (!isShootingNow && !isShiftOnCooldown && !isDehydrated && !isShiftBlockedByWeather && Keyboard.current.shiftKey.isPressed)
                 {
@@ -2348,6 +2352,10 @@ namespace TheLastEmpire
             if (InventoryUI.Instance != null)
             {
                 InventoryUI.Instance.ToggleInventory();
+                if (!IsRemotePlayer && InventoryUI.Instance.IsOpen)
+                {
+                    TutorialManager.NotifyEvent("PlayerOpenedInventory");
+                }
             }
         }
 
@@ -2511,6 +2519,11 @@ namespace TheLastEmpire
             int pellets = effectiveAmmoCost < desiredAmmoCost
                 ? (basePellets > 1 ? Mathf.Max(1, Mathf.Min(desiredPellets, effectiveAmmoCost * basePellets)) : effectiveAmmoCost)
                 : desiredPellets;
+
+            if (!IsRemotePlayer && !isEchoBurst)
+            {
+                TutorialManager.NotifyEvent("PlayerFiredWeapon");
+            }
 
             // หักกระสุนทั้งนัดหลักและนัด Echo Burst (Double-Tap) ตามจำนวนที่ยิงจริง พร้อมรองรับโอกาส ammoSaveChance ต่อนัด
             int ammoToSpend = 0;
@@ -5618,6 +5631,11 @@ namespace TheLastEmpire
             _dashCooldownTimer = dashCooldown;
             _dashDirection = desiredDir;
 
+            if (!IsRemotePlayer)
+            {
+                TutorialManager.NotifyEvent("PlayerDashed");
+            }
+
             // Trigger Invulnerability Frames (I-Frames)
             if (_health != null)
             {
@@ -6288,6 +6306,10 @@ namespace TheLastEmpire
         private System.Collections.IEnumerator ReloadCoroutine()
         {
             _isReloading = true;
+            if (!IsRemotePlayer)
+            {
+                TutorialManager.NotifyEvent("PlayerReloadedWeapon");
+            }
             OnAmmoChanged?.Invoke();
 
             Weapon activeWeapon = CurrentWeapon;

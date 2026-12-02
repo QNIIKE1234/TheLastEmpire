@@ -50,6 +50,7 @@ namespace TheLastEmpire
         public void RegisterEnemyKilled()
         {
             _totalEnemiesDefeated++;
+            TutorialManager.NotifyEvent("PlayerDefeatedEnemy");
             TheLastEmpire.Network.NetworkEnemyBridge.Instance?.NotifyClientSoloEnemyKilled();
         }
 
