@@ -74,8 +74,8 @@ namespace TheLastEmpire
         private bool _isOpen = false;
         private int _justOpenedFrame = -1;
 
-        private bool _savedCursorVisible;
-        private CursorLockMode _savedCursorLockState;
+        private bool _savedCursorVisible = true;
+        private CursorLockMode _savedCursorLockState = CursorLockMode.None;
 
         public bool IsOpen => _isOpen;
         public LootContainer CurrentContainer => _currentContainer;
@@ -383,8 +383,8 @@ namespace TheLastEmpire
                 hudRoot.SetActive(false);
             }
 
-            Cursor.visible = _savedCursorVisible;
-            Cursor.lockState = _savedCursorLockState;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
 
             _currentContainer = null;
             _currentCrate = null;

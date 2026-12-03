@@ -124,6 +124,8 @@ namespace TheLastEmpire
         private void Start()
         {
             Time.timeScale = 1f;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
 
             // Check save file availability to enable or disable Continue button
             UpdateContinueButtonState();

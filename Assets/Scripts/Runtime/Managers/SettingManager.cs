@@ -1008,6 +1008,8 @@ namespace TheLastEmpire
                 if (WorldMapManager.Instance != null) Destroy(WorldMapManager.Instance.gameObject);
                 if (DayNightManager.Instance != null) Destroy(DayNightManager.Instance.gameObject);
                 if (InventoryUI.Instance != null) Destroy(InventoryUI.Instance.gameObject);
+                Cursor.visible = true;
+                Cursor.lockState = CursorLockMode.None;
                 SceneManager.LoadScene("MainMenu");
             }
         }

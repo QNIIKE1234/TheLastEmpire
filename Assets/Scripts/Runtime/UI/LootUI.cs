@@ -562,8 +562,8 @@ namespace TheLastEmpire
             }
         }
 
-        private bool _savedCursorVisible;
-        private CursorLockMode _savedCursorLockState;
+        private bool _savedCursorVisible = true;
+        private CursorLockMode _savedCursorLockState = CursorLockMode.None;
 
         public void Open(LootContainer container, PlayerInventory inventory)
         {
@@ -605,8 +605,8 @@ namespace TheLastEmpire
                 _panelObject.SetActive(false);
             }
 
-            Cursor.visible = _savedCursorVisible;
-            Cursor.lockState = _savedCursorLockState;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
 
             _currentContainer = null;
             _playerInventory = null;

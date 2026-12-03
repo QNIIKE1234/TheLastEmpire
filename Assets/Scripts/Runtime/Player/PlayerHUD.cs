@@ -1094,6 +1094,8 @@ namespace TheLastEmpire
             if (DayNightManager.Instance != null) Destroy(DayNightManager.Instance.gameObject);
             if (InventoryUI.Instance != null) Destroy(InventoryUI.Instance.gameObject);
 
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
             UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
         }
 

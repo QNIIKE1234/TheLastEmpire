@@ -92,8 +92,8 @@ namespace TheLastEmpire.UI
 
         private RectTransform _bodyTextRect;
         private bool _isProceduralUI = false;
-        private bool _savedCursorVisible;
-        private CursorLockMode _savedCursorLockState;
+        private bool _savedCursorVisible = true;
+        private CursorLockMode _savedCursorLockState = CursorLockMode.None;
 
         public bool IsDialogueActive => dialogueContainer != null && dialogueContainer.activeSelf;
         public bool IsHubChoiceMode => IsDialogueActive && _isHubChoiceMode;
@@ -568,8 +568,8 @@ namespace TheLastEmpire.UI
                 PopUpManager.Instance.Remove(this);
             }
 
-            Cursor.visible = _savedCursorVisible;
-            Cursor.lockState = _savedCursorLockState;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
         }
 
         public void ClosePopUp()

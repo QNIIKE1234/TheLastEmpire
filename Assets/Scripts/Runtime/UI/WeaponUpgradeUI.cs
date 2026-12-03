@@ -70,8 +70,8 @@ namespace TheLastEmpire
         private bool _isOpen = false;
         private int _justOpenedFrame = -1;
 
-        private bool _savedCursorVisible;
-        private CursorLockMode _savedCursorLockState;
+        private bool _savedCursorVisible = true;
+        private CursorLockMode _savedCursorLockState = CursorLockMode.None;
 
         public bool IsOpen => _isOpen;
         public string SelectedWeaponName => (_selectedWeaponIndex >= 0 && _selectedWeaponIndex < _ownedWeapons.Count) ? _ownedWeapons[_selectedWeaponIndex] : null;
@@ -410,8 +410,8 @@ namespace TheLastEmpire
 
             if (hudRoot != null) hudRoot.SetActive(false);
 
-            Cursor.visible = _savedCursorVisible;
-            Cursor.lockState = _savedCursorLockState;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
 
             if (PopUpManager.Instance != null)
             {
