@@ -188,14 +188,14 @@ namespace TheLastEmpire.Network
             bool isFireballSkill = visualId.Equals("FlamethrowerFireball", System.StringComparison.OrdinalIgnoreCase);
             Vector3 baseDir = payload.aimDirection.sqrMagnitude > 0.01f ? payload.aimDirection.normalized : Vector3.forward;
 
-            // หากเพื่อนกำลังพ่นไฟ Flamethrower ให้เปิด Cone Fire VFX บนตัวเพื่อนด้วย และไม่ต้องเสกกระสุนโลหะซ้อน
+            // หากเพื่อนกำลังพ่นไฟ Flamethrower ให้เปิด 2D Stylized Cone Fire VFX บนตัวเพื่อนด้วย และไม่ต้องเสกกระสุนโลหะซ้อน
             bool isFlameConeShot = visualId.Equals("FlameCone", System.StringComparison.OrdinalIgnoreCase);
             if (!isFireballSkill && (isFlameConeShot || (!string.IsNullOrEmpty(payload.weaponName) &&
                 payload.weaponName.IndexOf("Flamethrower", System.StringComparison.OrdinalIgnoreCase) >= 0)))
             {
                 if (shooter != null)
                 {
-                    shooter.TriggerRemoteFlamethrowerConeVfx();
+                    shooter.TriggerRemoteFlamethrowerConeVfx(baseDir);
                 }
                 return;
             }

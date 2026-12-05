@@ -100,10 +100,12 @@ namespace TheLastEmpire
             _poolDictionary = new Dictionary<string, Queue<GameObject>>();
             _prefabDictionary = new Dictionary<string, GameObject>();
 
-            // Pre-warm 2D Stylized Black-Ink Gun & Melee VFX pools first so shared bullet meshes/materials
-            // are ready when gun bullet pools are instantiated below (zero first-shot/first-swing allocation spikes)
+            // Pre-warm 2D Stylized Black-Ink Gun, Melee, Flamethrower & Blood VFX pools first so shared meshes/materials
+            // are ready when gun bullet pools are instantiated below (zero first-shot/first-hit allocation spikes)
             StylizedGunVfx.Prewarm();
             StylizedMeleeSlashVfx.Prewarm();
+            FlamethrowerConeVfx.Prewarm();
+            StylizedBloodVfx.Prewarm();
 
             if (pools != null)
             {

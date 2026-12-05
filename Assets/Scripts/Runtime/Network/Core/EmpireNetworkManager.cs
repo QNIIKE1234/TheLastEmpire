@@ -2035,10 +2035,35 @@ namespace TheLastEmpire.Network
                         float dmg = reader.ReadSingle();
                         bool isCrit = reader.ReadBoolean();
                         ulong sourceClientId = reader.BaseStream.Position + 8 <= reader.BaseStream.Length ? reader.ReadUInt64() : ulong.MaxValue;
+                        byte bloodStyleByte = reader.BaseStream.Position + 1 <= reader.BaseStream.Length ? reader.ReadByte() : (byte)0;
+                        bool isDeath = reader.BaseStream.Position + 1 <= reader.BaseStream.Length ? reader.ReadBoolean() : false;
+                        bool sameStage = true;
+                        if (reader.BaseStream.Position + 12 <= reader.BaseStream.Length)
+                        {
+                            int sx = reader.ReadInt32();
+                            int sy = reader.ReadInt32();
+                            int intId = reader.ReadInt32();
+                            int mySx = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerX : 64;
+                            int mySy = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerY : 64;
+                            int myIntId = BuildingInteriorManager.CurrentInteriorId;
+                            sameStage = (sx == mySx && sy == mySy && intId == myIntId);
+                        }
+
+                        if (!sameStage) break;
+
                         // ไม่ต้องโชว์ตัวเลขดาเมจซ้ำบนเครื่อง Client ที่เป็นคนยิงเอง (เพราะเครื่องคนยิงแสดงไปตอน 0ms แล้ว)
                         if (sourceClientId != _localClientId)
                         {
                             DamageNumberManager.Instance?.SpawnDamageNumber(pos, dmg, isCrit);
+                            if (bloodStyleByte != 0)
+                            {
+                                StylizedBloodVfx.SpawnHitSplatter(pos, (BloodVfxStyle)bloodStyleByte, isCrit, isDeath);
+                            }
+                        }
+                        else if (isDeath && bloodStyleByte != 0)
+                        {
+                            // Client saw the hit splash at 0ms; now also drop the persistent death blood puddle on kill!
+                            StylizedBloodVfx.SpawnGroundPool(pos, (BloodVfxStyle)bloodStyleByte, UnityEngine.Random.Range(1.35f, 1.75f), 6.5f);
                         }
                     }
                     break;

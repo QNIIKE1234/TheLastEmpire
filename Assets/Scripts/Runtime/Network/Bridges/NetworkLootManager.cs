@@ -685,9 +685,19 @@ namespace TheLastEmpire.Network
             return null;
         }
 
-        public static void BroadcastFloatingDamageNumber(Vector3 worldPos, float damageAmount, bool isCritical, ulong sourceClientId = ulong.MaxValue)
+        public static void BroadcastFloatingDamageNumber(
+            Vector3 worldPos,
+            float damageAmount,
+            bool isCritical,
+            ulong sourceClientId = ulong.MaxValue,
+            byte bloodStyle = 0,
+            bool isDeath = false)
         {
             if (!EmpireNetworkManager.IsOnlineHost || EmpireNetworkManager.Instance == null) return;
+
+            int stageX = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerX : 64;
+            int stageY = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerY : 64;
+            int interiorId = BuildingInteriorManager.CurrentInteriorId;
 
             EmpireNetworkManager.Instance.SendPacket(NetPacketType.DamageNumberBroadcast, w =>
             {
@@ -697,6 +707,11 @@ namespace TheLastEmpire.Network
                 w.Write(damageAmount);
                 w.Write(isCritical);
                 w.Write(sourceClientId);
+                w.Write(bloodStyle);
+                w.Write(isDeath);
+                w.Write(stageX);
+                w.Write(stageY);
+                w.Write(interiorId);
             });
         }
     }

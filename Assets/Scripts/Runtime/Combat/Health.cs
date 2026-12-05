@@ -125,22 +125,13 @@ namespace TheLastEmpire
                     BaseEnemyAI.SuppressNextDamageKnockback = false;
                     TheLastEmpire.Network.NetworkEnemyBridge.Instance?.SendClientDamageToHost(enemyAi.NetworkEnemyId, damageAmount, isCrit, isExplosion, suppressKb);
 
-                    // แสดงตัวเลขดาเมจและเอฟเฟกต์เลือดทันทีบนเครื่อง Client (0ms Visual Feedback)
+                    // แสดงตัวเลขดาเมจและเอฟเฟกต์เลือดขอบดำ 2D ทันทีบนเครื่อง Client (0ms Visual Feedback)
                     Vector3 clientDmgPos = hitPoint ?? (transform.position + Vector3.up * 1.3f);
                     if (DamageNumberManager.Instance != null)
                     {
                         DamageNumberManager.Instance.SpawnDamageNumber(clientDmgPos, damageAmount, isCrit);
                     }
-                    if (!string.IsNullOrEmpty(hitEffectPoolKey) && ObjectPoolManager.Instance != null)
-                    {
-                        Vector3 spawnPos = hitPoint ?? (transform.position + (Vector3.up * 1.5f));
-                        GameObject hitEffect = ObjectPoolManager.Instance.SpawnFromPool(hitEffectPoolKey, spawnPos, Quaternion.identity);
-                        if (hitEffect != null)
-                        {
-                            PooledParticle pooledParticle = hitEffect.GetComponent<PooledParticle>();
-                            if (pooledParticle != null) pooledParticle.SetPoolKey(hitEffectPoolKey);
-                        }
-                    }
+                    SpawnStylizedHitEffect(hitPoint, isCrit, isDeath: false);
                     return;
                 }
             }
@@ -195,30 +186,16 @@ namespace TheLastEmpire
                 BaseEnemyAI.SuppressNextDamageKnockback = false;
             }
 
-            // 💥 แสดงตัวเลขดาเมจลอยขึ้นเหนือเป้าหมาย (Floating Damage Text)
+            // 💥 แสดงตัวเลขดาเมจลอยขึ้นเหนือเป้าหมาย (Floating Damage Text) + เอฟเฟกต์เลือดขอบดำ 2D
             Vector3 dmgNumberPos = hitPoint ?? (transform.position + Vector3.up * 1.3f);
+            BloodVfxStyle bloodStyle = ResolveBloodVfxStyle();
             if (DamageNumberManager.Instance != null)
             {
                 DamageNumberManager.Instance.SpawnDamageNumber(dmgNumberPos, damageAmount, isCrit);
             }
-            TheLastEmpire.Network.NetworkLootManager.BroadcastFloatingDamageNumber(dmgNumberPos, damageAmount, isCrit);
+            TheLastEmpire.Network.NetworkLootManager.BroadcastFloatingDamageNumber(dmgNumberPos, damageAmount, isCrit, ulong.MaxValue, (byte)bloodStyle, IsDead);
 
-            // 🟢 เล่นเอฟเฟกต์เลือด/โดนตี ถ้ามีการตั้งค่า Pool Key ไว้
-            if (!string.IsNullOrEmpty(hitEffectPoolKey) && ObjectPoolManager.Instance != null)
-            {
-                // ถ้ามีตำแหน่งที่ชนส่งมา ให้ใช้ตำแหน่งนั้น ถ้าไม่มีให้ดึงตำแหน่งตัวละคร + ความสูง 1.5 เมตร
-                Vector3 spawnPos = hitPoint ?? (transform.position + (Vector3.up * 1.5f));
-                GameObject hitEffect = ObjectPoolManager.Instance.SpawnFromPool(hitEffectPoolKey, spawnPos, Quaternion.identity);
-                
-                if (hitEffect != null)
-                {
-                    PooledParticle pooledParticle = hitEffect.GetComponent<PooledParticle>();
-                    if (pooledParticle != null)
-                    {
-                        pooledParticle.SetPoolKey(hitEffectPoolKey);
-                    }
-                }
-            }
+            SpawnStylizedHitEffect(hitPoint, isCrit, isDeath: IsDead);
 
             // Grant brief temporary immunity to prevent rapid multi-hits
             TriggerInvulnerability(defaultInvulnerabilityDuration);
@@ -255,30 +232,41 @@ namespace TheLastEmpire
             }
 
             Vector3 dmgNumberPos = hitPoint ?? (transform.position + Vector3.up * 1.3f);
+            BloodVfxStyle bloodStyle = ResolveBloodVfxStyle();
             if (DamageNumberManager.Instance != null)
             {
                 DamageNumberManager.Instance.SpawnDamageNumber(dmgNumberPos, damageAmount, isCrit);
             }
-            TheLastEmpire.Network.NetworkLootManager.BroadcastFloatingDamageNumber(dmgNumberPos, damageAmount, isCrit, sourceClientId);
+            TheLastEmpire.Network.NetworkLootManager.BroadcastFloatingDamageNumber(dmgNumberPos, damageAmount, isCrit, sourceClientId, (byte)bloodStyle, IsDead);
 
-            if (!string.IsNullOrEmpty(hitEffectPoolKey) && ObjectPoolManager.Instance != null)
-            {
-                Vector3 spawnPos = hitPoint ?? (transform.position + (Vector3.up * 1.5f));
-                GameObject hitEffect = ObjectPoolManager.Instance.SpawnFromPool(hitEffectPoolKey, spawnPos, Quaternion.identity);
-                if (hitEffect != null)
-                {
-                    PooledParticle pooledParticle = hitEffect.GetComponent<PooledParticle>();
-                    if (pooledParticle != null)
-                    {
-                        pooledParticle.SetPoolKey(hitEffectPoolKey);
-                    }
-                }
-            }
+            SpawnStylizedHitEffect(hitPoint, isCrit, isDeath: IsDead);
 
             if (IsDead)
             {
                 onDeath?.Invoke();
             }
+        }
+
+        private BloodVfxStyle ResolveBloodVfxStyle()
+        {
+            if (string.IsNullOrEmpty(hitEffectPoolKey))
+            {
+                // Fallback: still show blood for Players and Enemies even if hitEffectPoolKey wasn't assigned on a prefab
+                if (GetComponent<BaseEnemyAI>() == null && GetComponent<PlayerController>() == null)
+                {
+                    return BloodVfxStyle.None;
+                }
+            }
+            return StylizedBloodVfx.ResolveStyleForTarget(gameObject, hitEffectPoolKey);
+        }
+
+        private void SpawnStylizedHitEffect(Vector3? hitPoint, bool isCrit, bool isDeath)
+        {
+            BloodVfxStyle style = ResolveBloodVfxStyle();
+            if (style == BloodVfxStyle.None) return;
+
+            Vector3 spawnPos = hitPoint ?? (transform.position + Vector3.up * 1.15f);
+            StylizedBloodVfx.SpawnHitSplatter(spawnPos, style, isCrit, isDeath);
         }
 
         public void Heal(float healAmount)

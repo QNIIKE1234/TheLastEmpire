@@ -377,6 +377,7 @@ namespace TheLastEmpire
         [SerializeField] private float fireballSpeed = 25f;
 
         private float _flamethrowerVfxTimer = 0f;
+        private Vector3 _remoteFlamethrowerAimDir = Vector3.forward;
         private float _rmbSkillCooldownTimer = 0f;
         private bool _isChargingRmbSkill = false;
         private float _rmbChargeTimer = 0f;
@@ -2892,7 +2893,7 @@ namespace TheLastEmpire
             flamethrowerConeVfx = GetComponentInChildren<FlamethrowerConeVfx>(true);
             if (flamethrowerConeVfx != null) return flamethrowerConeVfx;
 
-            // เผื่อผู้เล่นลาก ParticleSystem เปล่าชื่อ VFX_FlamethrowerConeFire เข้ามาใน PlayerPrefabs
+            // เผื่อผู้เล่นวาง child ชื่อ VFX_FlamethrowerConeFire ไว้ใน PlayerPrefabs
             Transform[] children = GetComponentsInChildren<Transform>(true);
             for (int i = 0; i < children.Length; i++)
             {
@@ -2906,15 +2907,26 @@ namespace TheLastEmpire
                     return flamethrowerConeVfx;
                 }
             }
-            return null;
+
+            // Fallback: สร้าง child 2D Stylized FlamethrowerConeVfx อัตโนมัติ (รองรับทั้ง Local และ Remote Co-op puppet)
+            GameObject coneObj = new GameObject("VFX_FlamethrowerConeFire");
+            coneObj.transform.SetParent(transform, false);
+            flamethrowerConeVfx = coneObj.AddComponent<FlamethrowerConeVfx>();
+            return flamethrowerConeVfx;
         }
 
-        public void TriggerRemoteFlamethrowerConeVfx()
+        public void TriggerRemoteFlamethrowerConeVfx(Vector3? aimDir = null)
         {
             _flamethrowerVfxTimer = 0.28f;
+            if (aimDir.HasValue && aimDir.Value.sqrMagnitude > 0.001f)
+            {
+                _remoteFlamethrowerAimDir = aimDir.Value.normalized;
+            }
             FlamethrowerConeVfx coneVfx = ResolveFlamethrowerConeVfx();
             if (coneVfx != null)
             {
+                Vector3 dir = _remoteFlamethrowerAimDir.sqrMagnitude > 0.001f ? _remoteFlamethrowerAimDir : _networkTargetAimDir;
+                coneVfx.UpdateAimTransform(transform.position, dir);
                 coneVfx.SetFiring(true);
             }
         }
@@ -2945,7 +2957,9 @@ namespace TheLastEmpire
                 bool shouldEmit = canKeepFiring && _flamethrowerVfxTimer > 0f;
                 if (shouldEmit)
                 {
-                    Vector3 aim = IsRemotePlayer ? _networkTargetAimDir : _aimDirection;
+                    Vector3 aim = IsRemotePlayer
+                        ? (_remoteFlamethrowerAimDir.sqrMagnitude > 0.001f ? _remoteFlamethrowerAimDir : _networkTargetAimDir)
+                        : _aimDirection;
                     coneVfx.UpdateAimTransform(transform.position, aim);
                 }
                 coneVfx.SetFiring(shouldEmit);
