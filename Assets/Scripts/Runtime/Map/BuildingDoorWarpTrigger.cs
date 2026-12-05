@@ -195,6 +195,7 @@ namespace TheLastEmpire
             {
                 EnsureBeaconVisual(true);
             }
+            if (!enabled) enabled = true;
         }
 
         /// <summary>
@@ -208,6 +209,8 @@ namespace TheLastEmpire
             _isUnlockedInStage = false;
             _localPlayerInTrigger = false;
             EnsureBeaconVisual(false);
+            if (_beaconLight != null && _beaconLight.enabled) _beaconLight.enabled = false;
+            if (enabled) enabled = false;
         }
 
         public InteriorTemplateData ResolveTemplate()
@@ -322,6 +325,8 @@ namespace TheLastEmpire
             }
         }
 
+        private float _distantThrottleTimer = 0f;
+
         private void Update()
         {
             // Safety sync against missed exit / spawn-inside-trigger edge cases
@@ -329,6 +334,7 @@ namespace TheLastEmpire
             {
                 _localPlayerInTrigger = false;
                 if (_beaconLight != null && _beaconLight.enabled) _beaconLight.enabled = false;
+                enabled = false;
                 return;
             }
 
@@ -336,6 +342,12 @@ namespace TheLastEmpire
             {
                 _localPlayerInTrigger = false;
                 if (_beaconLight != null && _beaconLight.enabled) _beaconLight.enabled = false;
+                return;
+            }
+
+            if (_distantThrottleTimer > 0f)
+            {
+                _distantThrottleTimer -= Time.unscaledDeltaTime;
                 return;
             }
 
@@ -366,6 +378,10 @@ namespace TheLastEmpire
             if (sqrDistXZ > TriggerCheckMaxSqrDist)
             {
                 _localPlayerInTrigger = false;
+                if (sqrDistXZ > BeaconLightActiveSqrDist)
+                {
+                    _distantThrottleTimer = 0.15f;
+                }
                 return;
             }
 

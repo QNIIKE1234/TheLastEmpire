@@ -122,8 +122,8 @@ Shader "Custom/NightDarknessOverlay"
                 float dist = length(diff);
 
                 float flicker = sin(_Time.y * 6.0) * cos(_Time.y * 11.0) * _FlickerAmount;
-                // Slightly tighten personal back-halo while directional Tactical Flashlight is ON so the forward cone reads crisply
-                float haloScale = lerp(1.0, 0.62, flashlight);
+                // Expand personal ambient visibility halo by +25% while Tactical Flashlight is ON
+                float haloScale = lerp(1.0, 1.25, flashlight);
                 float inner = max(0.01, (_InnerRadius * haloScale) + flicker);
                 float outer = max(inner + 0.04, (_OuterRadius * haloScale) + flicker);
 
@@ -148,7 +148,7 @@ Shader "Custom/NightDarknessOverlay"
                 {
                     float coneReach = max(0.42, _GlobalFlashlightDir.z);
                     float localCone = EvaluateFlashlightCone(input.uv, _GlobalPlayerScreenPos, _GlobalFlashlightDir.xy, coneReach, flashlight);
-                    float closeHalo = (1.0 - smoothstep(0.06, 0.17, dist)) * flashlight * 0.85;
+                    float closeHalo = (1.0 - smoothstep(0.075, 0.2125, dist)) * flashlight * 0.85;
                     finalFalloff = min(finalFalloff, 1.0 - saturate(max(localCone, closeHalo)));
                 }
                 if (remoteFl0 > 0.01)

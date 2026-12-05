@@ -307,7 +307,7 @@ namespace TheLastEmpire
                 }
 
                 sunLight.shadows = LightShadows.Soft;
-                sunLight.shadowResolution = LightShadowResolution.VeryHigh;
+                sunLight.shadowResolution = LightShadowResolution.FromQualitySettings;
                 sunLight.shadowNormalBias = 0.4f;
                 sunLight.shadowBias = 0.05f;
             }
@@ -336,7 +336,7 @@ namespace TheLastEmpire
                 {
                     camData.renderPostProcessing = true;
                     camData.requiresDepthTexture = true;
-                    camData.requiresColorTexture = true;
+                    camData.requiresColorTexture = false;
                 }
             }
 

@@ -33,6 +33,9 @@ namespace TheLastEmpire
 
         private PlayerController _player;
         private bool _wasOnCooldown = false;
+        private bool _referencesResolved = false;
+        private int _lastCooldownTenths = -1;
+        private float _lastFillAmount = -1f;
 
         public void SetPlayer(PlayerController p)
         {
@@ -113,6 +116,7 @@ namespace TheLastEmpire
             {
                 iconImage.raycastTarget = false;
             }
+            _referencesResolved = cooldownImage != null && cooldownText != null;
         }
 
         private void FindPlayer()
@@ -131,13 +135,22 @@ namespace TheLastEmpire
                 if (_player == null) return;
             }
 
-            ResolveReferences();
+            if (!_referencesResolved)
+            {
+                ResolveReferences();
+            }
 
             IShiftAbility ability = _player.ActiveShiftAbility;
             if (ability == null)
             {
-                if (cooldownImage != null) cooldownImage.fillAmount = fillRecovers ? 1f : 0f;
-                if (cooldownText != null) cooldownText.gameObject.SetActive(false);
+                float idleFill = fillRecovers ? 1f : 0f;
+                if (cooldownImage != null && Mathf.Abs(_lastFillAmount - idleFill) > 0.001f)
+                {
+                    _lastFillAmount = idleFill;
+                    cooldownImage.fillAmount = idleFill;
+                }
+                if (cooldownText != null && cooldownText.gameObject.activeSelf) cooldownText.gameObject.SetActive(false);
+                _lastCooldownTenths = -1;
                 return;
             }
 
@@ -150,17 +163,27 @@ namespace TheLastEmpire
             {
                 _wasOnCooldown = true;
                 float ratio = Mathf.Clamp01(cdRemaining / cdDuration);
+                float targetFill = fillRecovers ? (1f - ratio) : ratio;
 
                 if (cooldownImage != null)
                 {
-                    cooldownImage.gameObject.SetActive(true);
-                    cooldownImage.fillAmount = fillRecovers ? (1f - ratio) : ratio;
+                    if (!cooldownImage.gameObject.activeSelf) cooldownImage.gameObject.SetActive(true);
+                    if (Mathf.Abs(_lastFillAmount - targetFill) > 0.003f)
+                    {
+                        _lastFillAmount = targetFill;
+                        cooldownImage.fillAmount = targetFill;
+                    }
                 }
 
                 if (cooldownText != null)
                 {
-                    cooldownText.gameObject.SetActive(true);
-                    cooldownText.text = $"{cdRemaining:F1}";
+                    if (!cooldownText.gameObject.activeSelf) cooldownText.gameObject.SetActive(true);
+                    int tenths = Mathf.CeilToInt(cdRemaining * 10f);
+                    if (tenths != _lastCooldownTenths)
+                    {
+                        _lastCooldownTenths = tenths;
+                        cooldownText.text = $"{tenths * 0.1f:F1}";
+                    }
                 }
             }
             else
@@ -172,15 +195,18 @@ namespace TheLastEmpire
                     TriggerReadyPop();
                 }
 
-                if (cooldownImage != null)
+                float readyFill = fillRecovers ? 1f : 0f;
+                if (cooldownImage != null && Mathf.Abs(_lastFillAmount - readyFill) > 0.001f)
                 {
-                    cooldownImage.fillAmount = fillRecovers ? 1f : 0f;
+                    _lastFillAmount = readyFill;
+                    cooldownImage.fillAmount = readyFill;
                 }
 
-                if (cooldownText != null)
+                if (cooldownText != null && cooldownText.gameObject.activeSelf)
                 {
                     cooldownText.gameObject.SetActive(false);
                 }
+                _lastCooldownTenths = -1;
             }
         }
 

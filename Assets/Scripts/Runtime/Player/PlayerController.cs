@@ -1633,10 +1633,11 @@ namespace TheLastEmpire
             // Drive unique per-character Shift Ability animations (0..6 matching ShiftAbilityType) — works for both Local and Remote players
             bool isShiftActive = (IsRemotePlayer ? _isRemoteShiftActive : (_activeShiftAbility != null && _activeShiftAbility.IsActive)) && !_isSitting;
             int shiftTypeIndex = IsRemotePlayer ? _remoteShiftType : (activeCharacterData != null ? (int)activeCharacterData.shiftAbilityType : 0);
-            if (HasAnimatorParameter(_animator, "IsShiftActive"))
-                _animator.SetBool("IsShiftActive", isShiftActive);
-            if (HasAnimatorParameter(_animator, "ShiftType"))
-                _animator.SetInteger("ShiftType", shiftTypeIndex);
+            EnsureAnimatorParamCache(_animator);
+            if (_hasIsShiftActiveParam)
+                _animator.SetBool(AnimHashIsShiftActive, isShiftActive);
+            if (_hasShiftTypeParam)
+                _animator.SetInteger(AnimHashShiftType, shiftTypeIndex);
 
             // Full-body action Shift abilities suppress UpperBody shooting layer; AdrenalineRush(0) & EagleEye(3) allow shooting
             bool isFullBodyShift = isShiftActive && shiftTypeIndex != (int)ShiftAbilityType.AdrenalineRush && shiftTypeIndex != (int)ShiftAbilityType.EagleEye;
@@ -1651,6 +1652,33 @@ namespace TheLastEmpire
                 _animator.SetLayerWeight(1, showUpperLayer ? 1f : 0f);
             }
             _animator.SetBool("IsDashing", _isDashing || isSatchelRolling);
+        }
+
+        private static readonly int AnimHashIsShiftActive = Animator.StringToHash("IsShiftActive");
+        private static readonly int AnimHashShiftType = Animator.StringToHash("ShiftType");
+        private Animator _cachedParamAnimator;
+        private RuntimeAnimatorController _cachedParamController;
+        private bool _hasIsShiftActiveParam;
+        private bool _hasShiftTypeParam;
+
+        private void EnsureAnimatorParamCache(Animator anim)
+        {
+            if (anim == null || anim.runtimeAnimatorController == null)
+            {
+                _cachedParamAnimator = null;
+                _cachedParamController = null;
+                _hasIsShiftActiveParam = false;
+                _hasShiftTypeParam = false;
+                return;
+            }
+            if (_cachedParamAnimator == anim && _cachedParamController == anim.runtimeAnimatorController)
+            {
+                return;
+            }
+            _cachedParamAnimator = anim;
+            _cachedParamController = anim.runtimeAnimatorController;
+            _hasIsShiftActiveParam = HasAnimatorParameter(anim, "IsShiftActive");
+            _hasShiftTypeParam = HasAnimatorParameter(anim, "ShiftType");
         }
 
         private static bool HasAnimatorParameter(Animator anim, string paramName)
@@ -2168,6 +2196,9 @@ namespace TheLastEmpire
             }
         }
 
+        private UnityEngine.EventSystems.PointerEventData _cachedUiPointerData;
+        private readonly List<UnityEngine.EventSystems.RaycastResult> _cachedUiRaycastResults = new List<UnityEngine.EventSystems.RaycastResult>(16);
+
         private void HandleDirectInput()
         {
             if (PopUpManager.Instance != null && PopUpManager.Instance.HasActivePopUps) return;
@@ -2186,21 +2217,23 @@ namespace TheLastEmpire
             {
                 // Ignore attacks only if clicking over interactive UI elements (Buttons, Sliders, InputFields, Scrollbars)
                 bool hitInteractiveUI = false;
-                if (UnityEngine.EventSystems.EventSystem.current != null && 
-                    UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject())
+                var eventSys = UnityEngine.EventSystems.EventSystem.current;
+                if (eventSys != null && eventSys.IsPointerOverGameObject())
                 {
-                    var pointerData = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                    if (_cachedUiPointerData == null)
                     {
-                        position = Mouse.current.position.ReadValue()
-                    };
-                    var results = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
-                    UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointerData, results);
+                        _cachedUiPointerData = new UnityEngine.EventSystems.PointerEventData(eventSys);
+                    }
+                    _cachedUiPointerData.position = Mouse.current.position.ReadValue();
+                    _cachedUiRaycastResults.Clear();
+                    eventSys.RaycastAll(_cachedUiPointerData, _cachedUiRaycastResults);
 
-                    foreach (var r in results)
+                    for (int ri = 0; ri < _cachedUiRaycastResults.Count; ri++)
                     {
-                        if (r.gameObject != null && (
-                            r.gameObject.GetComponentInParent<UnityEngine.UI.Selectable>() != null ||
-                            r.gameObject.GetComponentInParent<UnityEngine.UI.ScrollRect>() != null))
+                        GameObject go = _cachedUiRaycastResults[ri].gameObject;
+                        if (go != null && (
+                            go.GetComponentInParent<UnityEngine.UI.Selectable>() != null ||
+                            go.GetComponentInParent<UnityEngine.UI.ScrollRect>() != null))
                         {
                             hitInteractiveUI = true;
                             break;
@@ -6387,6 +6420,47 @@ namespace TheLastEmpire
             OnAmmoChanged?.Invoke();
         }
 
+        private float _lastNotifiedHunger = float.MinValue;
+        private float _lastNotifiedWater = float.MinValue;
+        private float _lastNotifiedSanity = float.MinValue;
+
+        private void NotifyHungerIfChanged(bool force = false)
+        {
+            if (force ||
+                Mathf.Abs(currentHunger - _lastNotifiedHunger) >= 0.25f ||
+                Mathf.RoundToInt(currentHunger) != Mathf.RoundToInt(_lastNotifiedHunger) ||
+                (currentHunger <= 0f && _lastNotifiedHunger > 0f))
+            {
+                _lastNotifiedHunger = currentHunger;
+                OnHungerChanged?.Invoke();
+            }
+        }
+
+        private void NotifyWaterIfChanged(bool force = false)
+        {
+            if (force ||
+                Mathf.Abs(currentWater - _lastNotifiedWater) >= 0.25f ||
+                Mathf.RoundToInt(currentWater) != Mathf.RoundToInt(_lastNotifiedWater) ||
+                (currentWater <= 0f && _lastNotifiedWater > 0f))
+            {
+                _lastNotifiedWater = currentWater;
+                OnWaterChanged?.Invoke();
+            }
+        }
+
+        private void NotifySanityIfChanged(bool force = false)
+        {
+            if (force ||
+                Mathf.Abs(currentSanity - _lastNotifiedSanity) >= 0.25f ||
+                Mathf.RoundToInt(currentSanity) != Mathf.RoundToInt(_lastNotifiedSanity) ||
+                (currentSanity <= 0f && _lastNotifiedSanity > 0f) ||
+                (currentSanity >= maxSanity && _lastNotifiedSanity < maxSanity))
+            {
+                _lastNotifiedSanity = currentSanity;
+                OnSanityChanged?.Invoke();
+            }
+        }
+
         private void UpdateHunger()
         {
             if (_health != null && _health.IsDead) return;
@@ -6398,7 +6472,7 @@ namespace TheLastEmpire
             float weatherMult = WeatherManager.Instance != null ? WeatherManager.Instance.SurvivalDrainMultiplier : 1.0f;
             float depletionRate = (_isSprinting ? (baseRate * sprintMult) : baseRate) * charMult * hungerDepletionMultiplier * SurvivalDrainBalanceMultiplier * weatherMult;
             currentHunger = Mathf.Max(0f, currentHunger - Time.deltaTime * depletionRate);
-            OnHungerChanged?.Invoke();
+            NotifyHungerIfChanged();
 
             if (currentHunger <= 0f)
             {
@@ -6433,7 +6507,7 @@ namespace TheLastEmpire
             float weatherMult = WeatherManager.Instance != null ? WeatherManager.Instance.SurvivalDrainMultiplier : 1.0f;
             float depletionRate = (_isSprinting ? (baseWaterRate * sprintMult) : baseWaterRate) * charMult * waterDepletionMultiplier * SurvivalDrainBalanceMultiplier * weatherMult;
             currentWater = Mathf.Max(0f, currentWater - Time.deltaTime * depletionRate);
-            OnWaterChanged?.Invoke();
+            NotifyWaterIfChanged();
 
             if (currentWater <= 0f)
             {
@@ -6462,7 +6536,7 @@ namespace TheLastEmpire
         {
             currentWater = Mathf.Clamp(currentWater + amount, 0f, maxWater);
             Debug.Log($"[PlayerController] Drank water! Restored {amount} water. Current water: {currentWater}/{maxWater}");
-            OnWaterChanged?.Invoke();
+            NotifyWaterIfChanged(force: true);
         }
 
         public void EatBread(float amount)
@@ -6477,7 +6551,7 @@ namespace TheLastEmpire
                 Debug.Log($"[PlayerController] Passive food heal bonus: Restored +{activeCharacterData.foodHealBonus} HP from eating bread!");
             }
 
-            OnHungerChanged?.Invoke();
+            NotifyHungerIfChanged(force: true);
         }
 
         private void UpdateSanity()
@@ -6508,14 +6582,14 @@ namespace TheLastEmpire
                     : 1f;
                 float delta = rate * sanityDepletionMultiplier * nightLightMult * weatherMult * SurvivalDrainBalanceMultiplier * Time.deltaTime;
                 currentSanity = Mathf.Max(0f, currentSanity - delta);
-                OnSanityChanged?.Invoke();
+                NotifySanityIfChanged();
             }
             else if (inCombat)
             {
                 // กลางวันแต่ติด Combat (ตากฝน/พายุ/หิมะนอกบ้านลดเร็วขึ้นตามตัวคูณอากาศ)
                 float delta = combatDaySanityDepletionRate * sanityDepletionMultiplier * weatherMult * SurvivalDrainBalanceMultiplier * Time.deltaTime;
                 currentSanity = Mathf.Max(0f, currentSanity - delta);
-                OnSanityChanged?.Invoke();
+                NotifySanityIfChanged();
             }
             else if (exposedToSevereWeather)
             {
@@ -6523,7 +6597,7 @@ namespace TheLastEmpire
                 float weatherSanityRate = Mathf.Max(0.25f, nightSanityDepletionRate);
                 float delta = weatherSanityRate * sanityDepletionMultiplier * weatherMult * SurvivalDrainBalanceMultiplier * Time.deltaTime;
                 currentSanity = Mathf.Max(0f, currentSanity - delta);
-                OnSanityChanged?.Invoke();
+                NotifySanityIfChanged();
             }
             else
             {
@@ -6531,7 +6605,7 @@ namespace TheLastEmpire
                 if (currentSanity < maxSanity && daySanityRecoveryRate > 0f)
                 {
                     currentSanity = Mathf.Min(maxSanity, currentSanity + (daySanityRecoveryRate * Time.deltaTime));
-                    OnSanityChanged?.Invoke();
+                    NotifySanityIfChanged();
                 }
             }
 
@@ -6539,7 +6613,7 @@ namespace TheLastEmpire
             if (_activeSanityAuraBonus > 0f && currentSanity < maxSanity)
             {
                 currentSanity = Mathf.Min(maxSanity, currentSanity + (_activeSanityAuraBonus * Time.deltaTime));
-                OnSanityChanged?.Invoke();
+                NotifySanityIfChanged();
             }
 
             // เมื่อค่าสติหมด (0) จะเกิดอาการหลอน / เสียขวัญ (Mental Breakdown) โดนดาเมจเป็นระยะ

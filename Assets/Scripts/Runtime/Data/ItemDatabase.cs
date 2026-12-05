@@ -67,26 +67,68 @@ namespace TheLastEmpire
             { "Med Kit", "First Aid Kit" }
         };
 
+        // Fast O(1) zero-GC lookup cache (caches both hits and misses so hot loops never scan allItems or Resources.LoadAll!)
+        [System.NonSerialized] private Dictionary<string, ItemData> _lookupCache;
+        [System.NonSerialized] private IList<ItemData> _fallbackLoadedItems;
+        [System.NonSerialized] private bool _fallbackLoaded;
+
+        private void OnEnable()
+        {
+            InvalidateLookupCache();
+        }
+
+        private void OnValidate()
+        {
+            InvalidateLookupCache();
+        }
+
+        public void InvalidateLookupCache()
+        {
+            _lookupCache?.Clear();
+            _fallbackLoadedItems = null;
+            _fallbackLoaded = false;
+        }
+
         /// <summary>
         /// Retrieves an ItemData definition by name (case-insensitive, trimmed, and alias-aware).
+        /// Uses an O(1) Dictionary cache for zero-GC runtime lookups.
         /// </summary>
         public ItemData GetItemByName(string name)
         {
             if (string.IsNullOrEmpty(name)) return null;
+
+            if (_lookupCache == null)
+            {
+                _lookupCache = new Dictionary<string, ItemData>(System.StringComparer.OrdinalIgnoreCase);
+            }
+
+            if (_lookupCache.TryGetValue(name, out ItemData cached))
+            {
+                return cached;
+            }
+
             string trimmed = name.Trim();
+            if (trimmed.Length != name.Length && _lookupCache.TryGetValue(trimmed, out cached))
+            {
+                _lookupCache[name] = cached;
+                return cached;
+            }
 
             // 1. Direct search
             ItemData item = FindItemInternal(trimmed);
-            if (item != null) return item;
 
             // 2. Alias search (e.g. "Medium Ammo" -> "Rifle Ammo", "Light Ammo" -> "Pistol Ammo")
-            if (ItemAliases.TryGetValue(trimmed, out string alias) && !string.IsNullOrEmpty(alias))
+            if (item == null && ItemAliases.TryGetValue(trimmed, out string alias) && !string.IsNullOrEmpty(alias))
             {
                 item = FindItemInternal(alias);
-                if (item != null) return item;
             }
 
-            return null;
+            _lookupCache[trimmed] = item;
+            if (trimmed.Length != name.Length)
+            {
+                _lookupCache[name] = item;
+            }
+            return item;
         }
 
         private ItemData FindItemInternal(string targetName)
@@ -94,8 +136,9 @@ namespace TheLastEmpire
             if (string.IsNullOrEmpty(targetName)) return null;
             string cleanTarget = targetName.Replace(" ", "").Replace("_", "").ToLowerInvariant();
 
-            foreach (ItemData item in allItems)
+            for (int i = 0; i < allItems.Count; i++)
             {
+                ItemData item = allItems[i];
                 if (item == null) continue;
 
                 // Match explicit itemName
@@ -118,17 +161,22 @@ namespace TheLastEmpire
                     return item;
             }
 
-            // Fallback dynamic load: recursively load all ItemData assets from Addressables or Resources
-            IList<ItemData> allInResources = AddressableManager.LoadAssetsByLabel<ItemData>("ItemData");
-            if (allInResources == null || allInResources.Count == 0)
+            // Fallback dynamic load: load ONCE and cache so repeated misses never stall the main thread
+            if (!_fallbackLoaded)
             {
-                allInResources = Resources.LoadAll<ItemData>("");
+                _fallbackLoaded = true;
+                _fallbackLoadedItems = AddressableManager.LoadAssetsByLabel<ItemData>("ItemData");
+                if (_fallbackLoadedItems == null || _fallbackLoadedItems.Count == 0)
+                {
+                    _fallbackLoadedItems = Resources.LoadAll<ItemData>("");
+                }
             }
 
-            if (allInResources != null)
+            if (_fallbackLoadedItems != null)
             {
-                foreach (ItemData item in allInResources)
+                for (int i = 0; i < _fallbackLoadedItems.Count; i++)
                 {
+                    ItemData item = _fallbackLoadedItems[i];
                     if (item == null) continue;
 
                     if (!string.IsNullOrEmpty(item.itemName))

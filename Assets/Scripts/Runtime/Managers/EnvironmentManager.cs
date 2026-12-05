@@ -735,7 +735,8 @@ namespace TheLastEmpire
                         ReserveGridFootprint(occupiedGrid, anchor.x, anchor.y, footprint.x, footprint.y, rows, cols);
                         placedWorldRects.Add(placedRect);
 
-                        SpawnEnvPrefab(prefab, worldPos, rotation, _currentEnvContainer.transform);
+                        GameObject decorObj = SpawnEnvPrefab(prefab, worldPos, rotation, _currentEnvContainer.transform);
+                        DisableShadowCastingOnObject(decorObj);
                         spawnedDecorCount++;
                     }
                 }
@@ -1734,13 +1735,16 @@ namespace TheLastEmpire
             Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
             foreach (Renderer rend in renderers)
             {
-                if (rend != null && rend.material != null)
+                if (rend == null || rend.sharedMaterial == null) continue;
+                Material sharedMat = rend.sharedMaterial;
+                Texture currentTex = sharedMat.HasProperty("_BaseMap") ? sharedMat.GetTexture("_BaseMap") : null;
+                if (currentTex == null || currentTex.name == "white" || currentTex.name == "DefaultTexture-256")
                 {
-                    Texture currentTex = rend.material.GetTexture("_BaseMap");
-                    if (currentTex == null || currentTex.name == "white" || currentTex.name == "DefaultTexture-256")
+                    Material mat = rend.material;
+                    if (mat != null)
                     {
-                        rend.material.SetTexture("_BaseMap", defaultTex);
-                        rend.material.SetTexture("_MainTex", defaultTex);
+                        if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", defaultTex);
+                        if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", defaultTex);
                     }
                 }
             }
@@ -2070,7 +2074,7 @@ namespace TheLastEmpire
 
             if (s_AsphaltMat == null)
             {
-                s_AsphaltMat = new Material(litShader) { name = "Road_WeatheredAsphalt" };
+                s_AsphaltMat = new Material(litShader) { name = "Road_WeatheredAsphalt", enableInstancing = true };
                 s_AsphaltMat.mainTexture = s_AsphaltTex;
                 if (s_AsphaltMat.HasProperty("_BaseMap")) s_AsphaltMat.SetTexture("_BaseMap", s_AsphaltTex);
                 if (s_AsphaltMat.HasProperty("_BaseColor")) s_AsphaltMat.SetColor("_BaseColor", Color.white);
@@ -2079,7 +2083,7 @@ namespace TheLastEmpire
 
             if (s_CurbMat == null)
             {
-                s_CurbMat = new Material(litShader) { name = "Road_SandstoneCurbTop" };
+                s_CurbMat = new Material(litShader) { name = "Road_SandstoneCurbTop", enableInstancing = true };
                 s_CurbMat.mainTexture = s_CurbStoneTex;
                 if (s_CurbMat.HasProperty("_BaseMap")) s_CurbMat.SetTexture("_BaseMap", s_CurbStoneTex);
                 if (s_CurbMat.HasProperty("_BaseColor")) s_CurbMat.SetColor("_BaseColor", Color.white);
@@ -2089,7 +2093,7 @@ namespace TheLastEmpire
             if (s_CurbRimMat == null)
             {
                 // Sunlit chamfer highlight along the top inner step lip -> sharpens "elevated sidewalk" illusion
-                s_CurbRimMat = new Material(litShader) { name = "Road_SandstoneCurbRim" };
+                s_CurbRimMat = new Material(litShader) { name = "Road_SandstoneCurbRim", enableInstancing = true };
                 Color c = new Color(0.76f, 0.67f, 0.55f);
                 s_CurbRimMat.color = c;
                 if (s_CurbRimMat.HasProperty("_BaseColor")) s_CurbRimMat.SetColor("_BaseColor", c);
@@ -2099,7 +2103,7 @@ namespace TheLastEmpire
             if (s_CurbFaceMat == null)
             {
                 // Shadowed vertical drop-wall of the elevated sidewalk curb stepping down to the sunken road
-                s_CurbFaceMat = new Material(litShader) { name = "Road_SandstoneCurbDropFace" };
+                s_CurbFaceMat = new Material(litShader) { name = "Road_SandstoneCurbDropFace", enableInstancing = true };
                 Color c = new Color(0.30f, 0.25f, 0.20f);
                 s_CurbFaceMat.color = c;
                 if (s_CurbFaceMat.HasProperty("_BaseColor")) s_CurbFaceMat.SetColor("_BaseColor", c);
@@ -2108,7 +2112,7 @@ namespace TheLastEmpire
 
             if (s_CurbGutterMat == null)
             {
-                s_CurbGutterMat = new Material(litShader) { name = "Road_GutterEdge" };
+                s_CurbGutterMat = new Material(litShader) { name = "Road_GutterEdge", enableInstancing = true };
                 Color c = new Color(0.11f, 0.10f, 0.09f);
                 s_CurbGutterMat.color = c;
                 if (s_CurbGutterMat.HasProperty("_BaseColor")) s_CurbGutterMat.SetColor("_BaseColor", c);
@@ -2126,7 +2130,7 @@ namespace TheLastEmpire
 
             if (s_YellowPaintMat == null)
             {
-                s_YellowPaintMat = new Material(litShader) { name = "Road_YellowLanePaint" };
+                s_YellowPaintMat = new Material(litShader) { name = "Road_YellowLanePaint", enableInstancing = true };
                 Color c = new Color(0.78f, 0.58f, 0.17f);
                 s_YellowPaintMat.color = c;
                 if (s_YellowPaintMat.HasProperty("_BaseColor")) s_YellowPaintMat.SetColor("_BaseColor", c);
@@ -2135,7 +2139,7 @@ namespace TheLastEmpire
 
             if (s_WhitePaintMat == null)
             {
-                s_WhitePaintMat = new Material(litShader) { name = "Road_WhiteStripePaint" };
+                s_WhitePaintMat = new Material(litShader) { name = "Road_WhiteStripePaint", enableInstancing = true };
                 Color c = new Color(0.72f, 0.69f, 0.63f);
                 s_WhitePaintMat.color = c;
                 if (s_WhitePaintMat.HasProperty("_BaseColor")) s_WhitePaintMat.SetColor("_BaseColor", c);
@@ -2144,7 +2148,7 @@ namespace TheLastEmpire
 
             if (s_IronGrateMat == null)
             {
-                s_IronGrateMat = new Material(litShader) { name = "Road_IronManhole" };
+                s_IronGrateMat = new Material(litShader) { name = "Road_IronManhole", enableInstancing = true };
                 Color c = new Color(0.20f, 0.21f, 0.22f);
                 s_IronGrateMat.color = c;
                 if (s_IronGrateMat.HasProperty("_BaseColor")) s_IronGrateMat.SetColor("_BaseColor", c);
@@ -2156,7 +2160,7 @@ namespace TheLastEmpire
         private static Material CreateTransparentShadowMat(string matName, Color tint)
         {
             Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Transparent");
-            Material m = new Material(unlit) { name = matName };
+            Material m = new Material(unlit) { name = matName, enableInstancing = true };
             m.mainTexture = s_RecessShadowTex;
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", s_RecessShadowTex);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint);
@@ -2220,6 +2224,7 @@ namespace TheLastEmpire
                 {
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
+                r.receiveShadows = (mat != s_RecessShadowMat && mat != s_RecessShadowSoftMat && mat != s_CurbGutterMat);
             }
 
             if (Application.isPlaying)
@@ -3849,6 +3854,19 @@ namespace TheLastEmpire
             Random.state = oldState;
         }
 
+        private static void DisableShadowCastingOnObject(GameObject obj)
+        {
+            if (obj == null) return;
+            Renderer[] renderers = obj.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                {
+                    renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+        }
+
         private static void DisableCollidersOnBackgroundObject(GameObject obj)
         {
             if (obj == null) return;
@@ -3856,6 +3874,21 @@ namespace TheLastEmpire
             foreach (var col in colliders)
             {
                 if (col != null) col.enabled = false;
+            }
+            AutoCollider[] autoColliders = obj.GetComponentsInChildren<AutoCollider>(true);
+            for (int i = 0; i < autoColliders.Length; i++)
+            {
+                if (autoColliders[i] != null) autoColliders[i].enabled = false;
+            }
+            BuildingDoorWarpTrigger[] doors = obj.GetComponentsInChildren<BuildingDoorWarpTrigger>(true);
+            for (int i = 0; i < doors.Length; i++)
+            {
+                if (doors[i] != null)
+                {
+                    doors[i].SetLockedInStage();
+                    doors[i].enabled = false;
+                    doors[i].gameObject.SetActive(false);
+                }
             }
             FurnitureChairInteractable[] chairs = obj.GetComponentsInChildren<FurnitureChairInteractable>(true);
             for (int i = 0; i < chairs.Length; i++)
@@ -3867,6 +3900,8 @@ namespace TheLastEmpire
             {
                 if (loots[i] != null) loots[i].enabled = false;
             }
+            // Background corner scenery sits outside the playable arena: skip shadow map pass to slash ShadowCasters & DrawCalls
+            DisableShadowCastingOnObject(obj);
         }
 
         private GameObject ResolveTemplatePrefab(string prefabName, string resourcePath)

@@ -253,10 +253,15 @@ namespace TheLastEmpire
             }
         }
 
+        private int _lastRenderedDay = -1;
+        private int _lastRenderedPeriodIdx = -1;
+        private int _lastRenderedDisplayTick = -1;
+
         private void UpdateTimeText(DayNightManager dnm)
         {
             if (timeText == null) return;
 
+            int periodIdx;
             string periodName;
             Color periodColor;
             float remainingSeconds;
@@ -272,12 +277,14 @@ namespace TheLastEmpire
                     float halfDay = dayDuration * 0.5f;
                     if (phaseTimer < halfDay)
                     {
+                        periodIdx = 0;
                         periodName = "DAWN";
                         periodColor = new Color(1f, 0.82f, 0.40f); // Warm morning sunrise gold
                         remainingSeconds = Mathf.Max(0f, halfDay - phaseTimer);
                     }
                     else
                     {
+                        periodIdx = 1;
                         periodName = "NOON";
                         periodColor = new Color(1f, 0.95f, 0.50f); // Bright midday sun yellow
                         remainingSeconds = Mathf.Max(0f, dayDuration - phaseTimer);
@@ -285,6 +292,7 @@ namespace TheLastEmpire
                     break;
 
                 case DayNightManager.TimePhase.Dusk:
+                    periodIdx = 2;
                     periodName = "DUSK";
                     periodColor = new Color(1f, 0.55f, 0.20f); // Sunset amber orange
                     remainingSeconds = Mathf.Max(0f, duskDuration - phaseTimer);
@@ -292,22 +300,37 @@ namespace TheLastEmpire
 
                 case DayNightManager.TimePhase.Night:
                 default:
+                    periodIdx = 3;
                     periodName = "NIGHT";
                     periodColor = new Color(0.50f, 0.80f, 1f); // Moonlit ice blue
                     remainingSeconds = Mathf.Max(0f, nightDuration - phaseTimer);
                     break;
             }
 
+            int day = dnm.DayCount;
+            int displayTick = useClockTime
+                ? Mathf.FloorToInt(dnm.GetGameHour24() * 60f)
+                : Mathf.CeilToInt(remainingSeconds);
+
+            if (day == _lastRenderedDay && periodIdx == _lastRenderedPeriodIdx && displayTick == _lastRenderedDisplayTick)
+            {
+                return;
+            }
+
+            _lastRenderedDay = day;
+            _lastRenderedPeriodIdx = periodIdx;
+            _lastRenderedDisplayTick = displayTick;
+
             if (useClockTime)
             {
                 string clock = dnm.GetClockTimeString();
                 if (showDayPrefix && showPeriodName)
                 {
-                    timeText.text = $"DAY {dnm.DayCount} • {periodName}  {clock}";
+                    timeText.text = $"DAY {day} - {periodName}  {clock}";
                 }
                 else if (showDayPrefix)
                 {
-                    timeText.text = $"DAY {dnm.DayCount}  {clock}";
+                    timeText.text = $"DAY {day}  {clock}";
                 }
                 else if (showPeriodName)
                 {
@@ -320,14 +343,13 @@ namespace TheLastEmpire
             }
             else
             {
-                int sec = Mathf.CeilToInt(remainingSeconds);
                 if (showDayPrefix)
                 {
-                    timeText.text = $"DAY {dnm.DayCount} - {periodName} ({sec}s)";
+                    timeText.text = $"DAY {day} - {periodName} ({displayTick}s)";
                 }
                 else
                 {
-                    timeText.text = $"{periodName} ({sec}s)";
+                    timeText.text = $"{periodName} ({displayTick}s)";
                 }
             }
             timeText.color = periodColor;

@@ -21,7 +21,9 @@ namespace TheLastEmpire
         public static PerformanceMonitorRuntime Instance { get; private set; }
 
         private const int HistoryCapacity = 120;
-        private const float EntitySampleInterval = 1.0f;
+        private const float EntitySampleInterval = 2.5f;
+        private const float SparklineUpdateInterval = 0.15f;
+        private float _sparklineTimer = 0f;
 
         private bool _isVisible = false;
         private bool _compactMode = false;
@@ -192,7 +194,12 @@ namespace TheLastEmpire
 
             if (!_compactMode)
             {
-                UpdateSparklineTexture();
+                _sparklineTimer -= dt;
+                if (_sparklineTimer <= 0f)
+                {
+                    _sparklineTimer = SparklineUpdateInterval;
+                    UpdateSparklineTexture();
+                }
             }
         }
 

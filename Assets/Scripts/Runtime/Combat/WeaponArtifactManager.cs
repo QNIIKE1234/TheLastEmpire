@@ -76,6 +76,9 @@ namespace TheLastEmpire
 
         // key: normalized weaponName (lowercase trimmed) -> string[4] (ชื่อไอเทม Artifact ในแต่ละช่อง)
         private static readonly Dictionary<string, string[]> _equippedByWeapon = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        // Zero-GC cache for GetAggregatedModifiers (invalidated whenever equipped slots change)
+        private static readonly Dictionary<string, WeaponArtifactModifiers> _cachedModifiersByWeapon = new Dictionary<string, WeaponArtifactModifiers>(StringComparer.OrdinalIgnoreCase);
+        private static readonly WeaponArtifactModifiers DefaultEmptyModifiers = new WeaponArtifactModifiers { magazineMultiplier = 1f };
 
         public static event Action<string> OnWeaponArtifactsChanged;
 
@@ -166,6 +169,7 @@ namespace TheLastEmpire
         public static void ClearAll()
         {
             _equippedByWeapon.Clear();
+            _cachedModifiersByWeapon.Clear();
             OnWeaponArtifactsChanged?.Invoke(string.Empty);
         }
 
@@ -330,6 +334,7 @@ namespace TheLastEmpire
             }
 
             slots[targetSlot] = artifactItemName.Trim();
+            _cachedModifiersByWeapon.Clear();
             OnWeaponArtifactsChanged?.Invoke(weaponName);
             Debug.Log($"[WeaponArtifactManager] Equipped '{artifactItemName}' into '{weaponName}' slot A{targetSlot + 1}.");
             return true;
@@ -372,6 +377,7 @@ namespace TheLastEmpire
             }
 
             slots[slotIndex] = null;
+            _cachedModifiersByWeapon.Clear();
             OnWeaponArtifactsChanged?.Invoke(weaponName);
             Debug.Log($"[WeaponArtifactManager] Unequipped '{existing}' from '{weaponName}' slot A{slotIndex + 1}.");
             return true;
@@ -392,6 +398,7 @@ namespace TheLastEmpire
             string temp = slots[fromIndex];
             slots[fromIndex] = slots[toIndex];
             slots[toIndex] = temp;
+            _cachedModifiersByWeapon.Clear();
             OnWeaponArtifactsChanged?.Invoke(weaponName);
             return true;
         }
@@ -424,12 +431,22 @@ namespace TheLastEmpire
         /// </summary>
         public static WeaponArtifactModifiers GetAggregatedModifiers(string weaponName)
         {
-            WeaponArtifactModifiers mods = new WeaponArtifactModifiers { magazineMultiplier = 1f };
+            if (string.IsNullOrWhiteSpace(weaponName)) return DefaultEmptyModifiers;
+
+            // Fast O(1) zero-GC path (avoids Trim/ToLowerInvariant string allocations every frame)
+            if (_equippedByWeapon.Count == 0) return DefaultEmptyModifiers;
+            if (_cachedModifiersByWeapon.TryGetValue(weaponName, out WeaponArtifactModifiers cached))
+            {
+                return cached;
+            }
+
+            WeaponArtifactModifiers mods = DefaultEmptyModifiers;
             string key = NormalizeWeaponKey(weaponName);
             if (string.IsNullOrEmpty(key)) return mods;
 
             if (!_equippedByWeapon.TryGetValue(key, out string[] slots) || slots == null)
             {
+                _cachedModifiersByWeapon[weaponName] = mods;
                 return mods;
             }
 
@@ -475,6 +492,7 @@ namespace TheLastEmpire
                 if (cfg.grantAutomatic) mods.grantAutomatic = true;
             }
 
+            _cachedModifiersByWeapon[weaponName] = mods;
             return mods;
         }
 

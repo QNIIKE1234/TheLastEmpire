@@ -571,10 +571,22 @@ namespace TheLastEmpire
             }
         }
 
+        private PlayerController _cachedInvOwner;
+        private PlayerInventory _cachedInvComponent;
+        private float _nextInventoryVerifyTime;
+
         private void VerifyEquippedGearStillInInventory(PlayerController pc)
         {
             if (pc == null || (!_nvgEquipped && !_thermalEquipped && !_flashlightEquipped)) return;
-            PlayerInventory inv = pc.GetComponent<PlayerInventory>();
+            if (Time.unscaledTime < _nextInventoryVerifyTime) return;
+            _nextInventoryVerifyTime = Time.unscaledTime + 0.25f;
+
+            if (_cachedInvOwner != pc || _cachedInvComponent == null)
+            {
+                _cachedInvOwner = pc;
+                _cachedInvComponent = pc.GetComponent<PlayerInventory>();
+            }
+            PlayerInventory inv = _cachedInvComponent;
             if (inv == null) return;
 
             if (_nvgEquipped && inv.GetItemCount(ItemNightVisionGoggles) <= 0)

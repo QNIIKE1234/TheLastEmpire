@@ -72,6 +72,28 @@ namespace TheLastEmpire
         private bool _deathScreenShown = false;
         private GameObject _coopSpectateBanner;
 
+        // Cached component references & dirty-check state (zero-GC HUD updates)
+        private Health _cachedPlayerHealth;
+        private PlayerInventory _cachedPlayerInventory;
+        private UnityEngine.Events.UnityAction<float> _healthChangedHandler;
+        private int _lastHpCur = int.MinValue;
+        private int _lastHpMax = int.MinValue;
+        private int _lastHungerCur = int.MinValue;
+        private int _lastHungerMax = int.MinValue;
+        private int _lastSanityCur = int.MinValue;
+        private int _lastSanityMax = int.MinValue;
+        private int _lastWaterCur = int.MinValue;
+        private int _lastWaterMax = int.MinValue;
+        private string _lastCharBadgeId;
+        private int _lastWeaponMode = -1; // 0=none, 1=consumable, 2=melee, 3=ranged
+        private string _lastWeaponName;
+        private int _lastMag = int.MinValue;
+        private int _lastReserve = int.MinValue;
+        private bool _lastReloading;
+        private int _lastConsumableCount = int.MinValue;
+        private Sprite _lastWeaponSprite;
+        private Sprite _lastAmmoSprite;
+
         private void Awake()
         {
             Instance = this;
@@ -93,17 +115,18 @@ namespace TheLastEmpire
                 player.OnSanityChanged += UpdateHUD;
                 player.OnWaterChanged += UpdateHUD;
 
-                PlayerInventory pInv = player.GetComponent<PlayerInventory>();
-                if (pInv != null)
+                _cachedPlayerInventory = player.GetComponent<PlayerInventory>();
+                if (_cachedPlayerInventory != null)
                 {
-                    pInv.OnInventoryChanged += UpdateHUD;
+                    _cachedPlayerInventory.OnInventoryChanged += UpdateHUD;
                 }
 
-                Health pHealth = player.GetComponent<Health>() ?? player.PlayerHealth;
-                if (pHealth != null)
+                _cachedPlayerHealth = player.GetComponent<Health>() ?? player.PlayerHealth;
+                if (_cachedPlayerHealth != null)
                 {
-                    pHealth.onHealthChanged.AddListener((hp) => UpdateHUD());
-                    pHealth.onDeath.AddListener(ShowDeathResultScreen);
+                    _healthChangedHandler = HandlePlayerHealthChanged;
+                    _cachedPlayerHealth.onHealthChanged.AddListener(_healthChangedHandler);
+                    _cachedPlayerHealth.onDeath.AddListener(ShowDeathResultScreen);
                     Debug.Log("[PlayerHUD] Successfully hooked into Player Health events.");
                 }
                 else
@@ -181,6 +204,11 @@ namespace TheLastEmpire
             }
         }
 
+        private void HandlePlayerHealthChanged(float hp)
+        {
+            UpdateHUD();
+        }
+
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
@@ -192,17 +220,18 @@ namespace TheLastEmpire
                 player.OnSanityChanged -= UpdateHUD;
                 player.OnWaterChanged -= UpdateHUD;
 
-                PlayerInventory pInv = player.GetComponent<PlayerInventory>();
-                if (pInv != null)
+                if (_cachedPlayerInventory != null)
                 {
-                    pInv.OnInventoryChanged -= UpdateHUD;
+                    _cachedPlayerInventory.OnInventoryChanged -= UpdateHUD;
                 }
 
-                Health pHealth = player.GetComponent<Health>() ?? player.PlayerHealth;
-                if (pHealth != null)
+                if (_cachedPlayerHealth != null)
                 {
-                    pHealth.onHealthChanged.RemoveListener((hp) => UpdateHUD());
-                    pHealth.onDeath.RemoveListener(ShowDeathResultScreen);
+                    if (_healthChangedHandler != null)
+                    {
+                        _cachedPlayerHealth.onHealthChanged.RemoveListener(_healthChangedHandler);
+                    }
+                    _cachedPlayerHealth.onDeath.RemoveListener(ShowDeathResultScreen);
                 }
             }
 
@@ -466,21 +495,21 @@ namespace TheLastEmpire
             if (player == null) return;
 
             // 1. Update Health Bar
-            Health pHealth = player.GetComponent<Health>() ?? player.PlayerHealth;
+            Health pHealth = _cachedPlayerHealth != null ? _cachedPlayerHealth : (_cachedPlayerHealth = player.PlayerHealth ?? player.GetComponent<Health>());
             if (pHealth != null)
             {
-                float ratio = Mathf.Clamp01(pHealth.CurrentHealth / pHealth.MaxHealth);
-                
+                float ratio = pHealth.MaxHealth > 0f ? Mathf.Clamp01(pHealth.CurrentHealth / pHealth.MaxHealth) : 0f;
+
                 if (_hpBarSlider != null)
                 {
-                    _hpBarSlider.maxValue = pHealth.MaxHealth;
-                    _hpBarSlider.value = pHealth.CurrentHealth;
+                    if (!Mathf.Approximately(_hpBarSlider.maxValue, pHealth.MaxHealth)) _hpBarSlider.maxValue = pHealth.MaxHealth;
+                    if (Mathf.Abs(_hpBarSlider.value - pHealth.CurrentHealth) > 0.05f) _hpBarSlider.value = pHealth.CurrentHealth;
                 }
                 else if (_hpBarFill != null)
                 {
                     if (_hpBarFill.type == UnityEngine.UI.Image.Type.Filled)
                     {
-                        _hpBarFill.fillAmount = ratio;
+                        if (Mathf.Abs(_hpBarFill.fillAmount - ratio) > 0.002f) _hpBarFill.fillAmount = ratio;
                     }
                     else
                     {
@@ -490,22 +519,29 @@ namespace TheLastEmpire
 
                 if (_hpText != null)
                 {
-                    _hpText.text = $"HP: {Mathf.RoundToInt(pHealth.CurrentHealth)} / {Mathf.RoundToInt(pHealth.MaxHealth)}";
+                    int hpCur = Mathf.RoundToInt(pHealth.CurrentHealth);
+                    int hpMax = Mathf.RoundToInt(pHealth.MaxHealth);
+                    if (hpCur != _lastHpCur || hpMax != _lastHpMax)
+                    {
+                        _lastHpCur = hpCur;
+                        _lastHpMax = hpMax;
+                        _hpText.text = $"HP: {hpCur} / {hpMax}";
+                    }
                 }
             }
 
             // 2. Update Hunger Bar
-            float hungerRatio = Mathf.Clamp01(player.CurrentHunger / player.MaxHunger);
+            float hungerRatio = player.MaxHunger > 0f ? Mathf.Clamp01(player.CurrentHunger / player.MaxHunger) : 0f;
             if (_hungerSlider != null)
             {
-                _hungerSlider.maxValue = player.MaxHunger;
-                _hungerSlider.value = player.CurrentHunger;
+                if (!Mathf.Approximately(_hungerSlider.maxValue, player.MaxHunger)) _hungerSlider.maxValue = player.MaxHunger;
+                if (Mathf.Abs(_hungerSlider.value - player.CurrentHunger) > 0.05f) _hungerSlider.value = player.CurrentHunger;
             }
             else if (_hungerBarFill != null)
             {
                 if (_hungerBarFill.type == UnityEngine.UI.Image.Type.Filled)
                 {
-                    _hungerBarFill.fillAmount = hungerRatio;
+                    if (Mathf.Abs(_hungerBarFill.fillAmount - hungerRatio) > 0.002f) _hungerBarFill.fillAmount = hungerRatio;
                 }
                 else
                 {
@@ -515,21 +551,28 @@ namespace TheLastEmpire
 
             if (_hungerTextText != null)
             {
-                _hungerTextText.text = $"HUNGER: {Mathf.RoundToInt(player.CurrentHunger)} / {Mathf.RoundToInt(player.MaxHunger)}";
+                int hCur = Mathf.RoundToInt(player.CurrentHunger);
+                int hMax = Mathf.RoundToInt(player.MaxHunger);
+                if (hCur != _lastHungerCur || hMax != _lastHungerMax)
+                {
+                    _lastHungerCur = hCur;
+                    _lastHungerMax = hMax;
+                    _hungerTextText.text = $"HUNGER: {hCur} / {hMax}";
+                }
             }
 
             // 2.5 Update Sanity Bar (Brain / Eye Slider)
             float sanityRatio = player.MaxSanity > 0f ? Mathf.Clamp01(player.CurrentSanity / player.MaxSanity) : 0f;
             if (_sanitySlider != null)
             {
-                _sanitySlider.maxValue = player.MaxSanity;
-                _sanitySlider.value = player.CurrentSanity;
+                if (!Mathf.Approximately(_sanitySlider.maxValue, player.MaxSanity)) _sanitySlider.maxValue = player.MaxSanity;
+                if (Mathf.Abs(_sanitySlider.value - player.CurrentSanity) > 0.05f) _sanitySlider.value = player.CurrentSanity;
             }
             else if (_sanityBarFill != null)
             {
                 if (_sanityBarFill.type == UnityEngine.UI.Image.Type.Filled)
                 {
-                    _sanityBarFill.fillAmount = sanityRatio;
+                    if (Mathf.Abs(_sanityBarFill.fillAmount - sanityRatio) > 0.002f) _sanityBarFill.fillAmount = sanityRatio;
                 }
                 else
                 {
@@ -539,21 +582,28 @@ namespace TheLastEmpire
 
             if (_sanityText != null)
             {
-                _sanityText.text = $"SANITY: {Mathf.RoundToInt(player.CurrentSanity)} / {Mathf.RoundToInt(player.MaxSanity)}";
+                int sCur = Mathf.RoundToInt(player.CurrentSanity);
+                int sMax = Mathf.RoundToInt(player.MaxSanity);
+                if (sCur != _lastSanityCur || sMax != _lastSanityMax)
+                {
+                    _lastSanityCur = sCur;
+                    _lastSanityMax = sMax;
+                    _sanityText.text = $"SANITY: {sCur} / {sMax}";
+                }
             }
 
             // 2.7 Update Water Bar (Thirst / Hydration)
             float waterRatio = player.MaxWater > 0f ? Mathf.Clamp01(player.CurrentWater / player.MaxWater) : 0f;
             if (_waterSlider != null)
             {
-                _waterSlider.maxValue = player.MaxWater;
-                _waterSlider.value = player.CurrentWater;
+                if (!Mathf.Approximately(_waterSlider.maxValue, player.MaxWater)) _waterSlider.maxValue = player.MaxWater;
+                if (Mathf.Abs(_waterSlider.value - player.CurrentWater) > 0.05f) _waterSlider.value = player.CurrentWater;
             }
             else if (_waterBarFill != null)
             {
                 if (_waterBarFill.type == UnityEngine.UI.Image.Type.Filled)
                 {
-                    _waterBarFill.fillAmount = waterRatio;
+                    if (Mathf.Abs(_waterBarFill.fillAmount - waterRatio) > 0.002f) _waterBarFill.fillAmount = waterRatio;
                 }
                 else
                 {
@@ -563,17 +613,29 @@ namespace TheLastEmpire
 
             if (_waterText != null)
             {
-                _waterText.text = $"WATER: {Mathf.RoundToInt(player.CurrentWater)} / {Mathf.RoundToInt(player.MaxWater)}";
+                int wCur = Mathf.RoundToInt(player.CurrentWater);
+                int wMax = Mathf.RoundToInt(player.MaxWater);
+                if (wCur != _lastWaterCur || wMax != _lastWaterMax)
+                {
+                    _lastWaterCur = wCur;
+                    _lastWaterMax = wMax;
+                    _waterText.text = $"WATER: {wCur} / {wMax}";
+                }
             }
 
             // 3. Update Weapon & Ammo Visuals
             UpdateWeaponAndAmmoVisuals();
 
-            // 4. Update Character Badge & Shift Ability
+            // 4. Update Character Badge & Shift Ability (only rebuild badge string when operative changes)
             if (_charBadgeText != null && player.ActiveCharacterData != null)
             {
-                string hex = ColorUtility.ToHtmlStringRGB(player.ActiveCharacterData.themeColor);
-                _charBadgeText.text = $"<color=#{hex}><b>[{player.ActiveCharacterData.characterName.ToUpper()}]</b></color> <size=11>{player.ActiveCharacterData.roleCategory.ToUpper()}</size>";
+                string charId = player.ActiveCharacterData.characterName;
+                if (!string.Equals(_lastCharBadgeId, charId, System.StringComparison.Ordinal))
+                {
+                    _lastCharBadgeId = charId;
+                    string hex = ColorUtility.ToHtmlStringRGB(player.ActiveCharacterData.themeColor);
+                    _charBadgeText.text = $"<color=#{hex}><b>[{player.ActiveCharacterData.characterName.ToUpper()}]</b></color> <size=11>{player.ActiveCharacterData.roleCategory.ToUpper()}</size>";
+                }
             }
 
             UpdateShiftAbilityDisplay();
@@ -583,140 +645,167 @@ namespace TheLastEmpire
         {
             if (player == null) return;
 
+            int mode;
             string currentWeaponName = "";
             string currentAmmoType = "";
-            Sprite weaponSprite = null;
-            Sprite ammoSprite = null;
+            int mag = 0;
+            int reserve = 0;
+            bool reloading = false;
+            int consumableCount = 0;
 
             if (player.IsHoldingConsumable)
             {
-                currentWeaponName = player.HeldConsumableName;
-                if (!string.IsNullOrEmpty(currentWeaponName) && ItemDatabase.Instance != null)
-                {
-                    ItemData cData = ItemDatabase.Instance.GetItemByName(currentWeaponName);
-                    if (cData != null)
-                    {
-                        weaponSprite = cData.icon;
-                    }
-                }
-                ammoSprite = null; // No ammo sprite for consumables
+                mode = 1;
+                currentWeaponName = player.HeldConsumableName ?? "";
+                PlayerInventory inv = _cachedPlayerInventory != null ? _cachedPlayerInventory : (_cachedPlayerInventory = player.GetComponent<PlayerInventory>());
+                consumableCount = inv != null ? inv.GetItemCount(currentWeaponName) : 0;
             }
             else if (player.IsHoldingMelee)
             {
-                if (player.CurrentMeleeWeapon != null && !string.IsNullOrEmpty(player.CurrentMeleeWeapon.weaponName))
-                {
-                    currentWeaponName = player.CurrentMeleeWeapon.weaponName;
-                    weaponSprite = player.CurrentMeleeWeapon.icon;
-                }
-                else
-                {
-                    currentWeaponName = player.CurrentMeleeWeaponName;
-                }
-                ammoSprite = null; // Melee weapons do not consume ammo
+                mode = 2;
+                currentWeaponName = (player.CurrentMeleeWeapon != null && !string.IsNullOrEmpty(player.CurrentMeleeWeapon.weaponName))
+                    ? player.CurrentMeleeWeapon.weaponName
+                    : (player.CurrentMeleeWeaponName ?? "");
+            }
+            else if (player.CurrentWeapon != null && !string.IsNullOrEmpty(player.CurrentWeapon.weaponName))
+            {
+                mode = 3;
+                currentWeaponName = player.CurrentWeapon.weaponName;
+                currentAmmoType = player.CurrentWeapon.ammoType;
+                mag = player.CurrentMagazine;
+                reserve = player.CurrentReserveAmmo;
+                reloading = player.IsReloading;
             }
             else
             {
-                if (player.CurrentWeapon != null && !string.IsNullOrEmpty(player.CurrentWeapon.weaponName))
+                mode = 0;
+            }
+
+            bool weaponIdentityChanged = mode != _lastWeaponMode || !string.Equals(currentWeaponName, _lastWeaponName, System.StringComparison.Ordinal);
+            bool ammoStateChanged = weaponIdentityChanged ||
+                                    mag != _lastMag ||
+                                    reserve != _lastReserve ||
+                                    reloading != _lastReloading ||
+                                    consumableCount != _lastConsumableCount;
+
+            if (!ammoStateChanged) return;
+
+            _lastWeaponMode = mode;
+            _lastWeaponName = currentWeaponName;
+            _lastMag = mag;
+            _lastReserve = reserve;
+            _lastReloading = reloading;
+            _lastConsumableCount = consumableCount;
+
+            // Only re-resolve weapon & ammo icons when equipped weapon changes
+            if (weaponIdentityChanged)
+            {
+                Sprite weaponSprite = null;
+                Sprite ammoSprite = null;
+
+                if (mode == 1)
                 {
-                    currentWeaponName = player.CurrentWeapon.weaponName;
-                    currentAmmoType = player.CurrentWeapon.ammoType;
+                    if (!string.IsNullOrEmpty(currentWeaponName) && ItemDatabase.Instance != null)
+                    {
+                        ItemData cData = ItemDatabase.Instance.GetItemByName(currentWeaponName);
+                        if (cData != null) weaponSprite = cData.icon;
+                    }
+                }
+                else if (mode == 2)
+                {
+                    if (player.CurrentMeleeWeapon != null) weaponSprite = player.CurrentMeleeWeapon.icon;
+                }
+                else if (mode == 3 && player.CurrentWeapon != null)
+                {
                     weaponSprite = player.CurrentWeapon.icon;
                 }
-            }
 
-            // Lookup weapon icon in ItemDatabase if not assigned on weapon object
-            if (weaponSprite == null && !string.IsNullOrEmpty(currentWeaponName) && ItemDatabase.Instance != null)
-            {
-                ItemData wData = ItemDatabase.Instance.GetItemByName(currentWeaponName);
-                if (wData != null)
+                if (weaponSprite == null && !string.IsNullOrEmpty(currentWeaponName) && ItemDatabase.Instance != null)
                 {
-                    weaponSprite = wData.icon;
-                }
-            }
-
-            // Lookup ammo icon in ItemDatabase if wielding a firearm
-            if (player.IsHoldingRanged && player.CurrentWeapon != null)
-            {
-                if (string.IsNullOrEmpty(currentAmmoType))
-                {
-                    string lower = currentWeaponName.ToLower();
-                    if (lower.Contains("rifl")) currentAmmoType = "Rifle Ammo";
-                    else if (lower.Contains("shot")) currentAmmoType = "Shotgun Ammo";
-                    else currentAmmoType = "Pistol Ammo";
+                    ItemData wData = ItemDatabase.Instance.GetItemByName(currentWeaponName);
+                    if (wData != null) weaponSprite = wData.icon;
                 }
 
-                if (!string.IsNullOrEmpty(currentAmmoType) && ItemDatabase.Instance != null)
+                if (mode == 3 && player.IsHoldingRanged && player.CurrentWeapon != null)
                 {
-                    ItemData aData = ItemDatabase.Instance.GetItemByName(currentAmmoType);
-                    if (aData != null)
+                    if (string.IsNullOrEmpty(currentAmmoType))
                     {
-                        ammoSprite = aData.icon;
+                        if (currentWeaponName.IndexOf("rifl", System.StringComparison.OrdinalIgnoreCase) >= 0) currentAmmoType = "Rifle Ammo";
+                        else if (currentWeaponName.IndexOf("shot", System.StringComparison.OrdinalIgnoreCase) >= 0) currentAmmoType = "Shotgun Ammo";
+                        else currentAmmoType = "Pistol Ammo";
+                    }
+
+                    if (!string.IsNullOrEmpty(currentAmmoType) && ItemDatabase.Instance != null)
+                    {
+                        ItemData aData = ItemDatabase.Instance.GetItemByName(currentAmmoType);
+                        if (aData != null)
+                        {
+                            ammoSprite = aData.icon;
+                        }
+                        else
+                        {
+                            ItemData genericAmmo = ItemDatabase.Instance.GetItemByName("Ammo");
+                            if (genericAmmo != null) ammoSprite = genericAmmo.icon;
+                        }
+                    }
+                }
+
+                _lastWeaponSprite = weaponSprite;
+                _lastAmmoSprite = ammoSprite;
+
+                if (_weaponImage != null)
+                {
+                    if (weaponSprite != null)
+                    {
+                        _weaponImage.sprite = weaponSprite;
+                        _weaponImage.enabled = true;
+                        _weaponImage.preserveAspect = true;
+                        _weaponImage.color = Color.white;
                     }
                     else
                     {
-                        // Fallback check generic Ammo
-                        ItemData genericAmmo = ItemDatabase.Instance.GetItemByName("Ammo");
-                        if (genericAmmo != null) ammoSprite = genericAmmo.icon;
+                        _weaponImage.enabled = false;
+                    }
+                }
+
+                if (_ammoImage != null)
+                {
+                    if (ammoSprite != null && player.IsHoldingRanged)
+                    {
+                        _ammoImage.sprite = ammoSprite;
+                        _ammoImage.enabled = true;
+                        _ammoImage.preserveAspect = true;
+                        _ammoImage.color = Color.white;
+                    }
+                    else
+                    {
+                        _ammoImage.enabled = false;
                     }
                 }
             }
 
-            // Apply Weapon Image
-            if (_weaponImage != null)
-            {
-                if (weaponSprite != null)
-                {
-                    _weaponImage.sprite = weaponSprite;
-                    _weaponImage.enabled = true;
-                    _weaponImage.preserveAspect = true;
-                    _weaponImage.color = Color.white;
-                }
-                else
-                {
-                    _weaponImage.enabled = false;
-                }
-            }
-
-            // Apply Ammo Image
-            if (_ammoImage != null)
-            {
-                if (ammoSprite != null && player.IsHoldingRanged)
-                {
-                    _ammoImage.sprite = ammoSprite;
-                    _ammoImage.enabled = true;
-                    _ammoImage.preserveAspect = true;
-                    _ammoImage.color = Color.white;
-                }
-                else
-                {
-                    _ammoImage.enabled = false;
-                }
-            }
-
-            // Update Ammo / Weapon Text HUD
+            // Update Ammo / Weapon Text HUD (only reached when state actually changed!)
             if (_ammoText != null)
             {
-                if (player.IsHoldingConsumable)
+                if (mode == 1)
                 {
-                    PlayerInventory inv = player.GetComponent<PlayerInventory>();
-                    int count = inv != null ? inv.GetItemCount(player.HeldConsumableName) : 0;
-                    _ammoText.text = $"<color=#ffeb3b>x{count}</color> <color=#cfd8dc>USE</color>";
+                    _ammoText.text = $"<color=#ffeb3b>x{consumableCount}</color> <color=#cfd8dc>USE</color>";
                 }
-                else if (player.IsHoldingMelee)
+                else if (mode == 2)
                 {
-                    string meleeName = showWeaponName ? $"{player.CurrentMeleeWeaponName.ToUpper()}: " : "";
+                    string meleeName = showWeaponName ? $"{currentWeaponName.ToUpper()}: " : "";
                     _ammoText.text = $"{meleeName}<color=#a0e0a0>MELEE</color>";
                 }
-                else if (player.CurrentWeapon != null && !string.IsNullOrEmpty(player.CurrentWeapon.weaponName))
+                else if (mode == 3)
                 {
-                    string weaponPrefix = showWeaponName ? $"{player.CurrentWeaponName.ToUpper()}: " : "";
-                    if (player.IsReloading)
+                    string weaponPrefix = showWeaponName ? $"{currentWeaponName.ToUpper()}: " : "";
+                    if (reloading)
                     {
-                        _ammoText.text = $"{weaponPrefix}<color=yellow>RELOAD...</color> (<color=#cfd8dc>{player.CurrentReserveAmmo}</color>)";
+                        _ammoText.text = $"{weaponPrefix}<color=yellow>RELOAD...</color> (<color=#cfd8dc>{reserve}</color>)";
                     }
                     else
                     {
-                        _ammoText.text = $"{weaponPrefix}<color=#00e5ff>{player.CurrentMagazine}</color> / <color=#cfd8dc>{player.CurrentReserveAmmo}</color>";
+                        _ammoText.text = $"{weaponPrefix}<color=#00e5ff>{mag}</color> / <color=#cfd8dc>{reserve}</color>";
                     }
                 }
                 else

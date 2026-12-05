@@ -670,39 +670,37 @@ namespace TheLastEmpire
         }
 
         /// <summary>
+        /// Returns the current 24-hour in-game clock hour (0.0 to 24.0) with zero GC allocations.
+        /// Dawn: 06:00 - 12:00, Noon: 12:00 - 18:00, Dusk: 18:00 - 21:00, Night: 21:00 - 06:00.
+        /// </summary>
+        public float GetGameHour24()
+        {
+            switch (_currentPhase)
+            {
+                case TimePhase.Day:
+                    float dayProgress = PhaseProgress;
+                    return dayProgress < 0.5f
+                        ? (6.0f + (dayProgress * 2.0f) * 6.0f)
+                        : (12.0f + ((dayProgress - 0.5f) * 2.0f) * 6.0f);
+
+                case TimePhase.Dusk:
+                    return 18.0f + PhaseProgress * 3.0f;
+
+                case TimePhase.Night:
+                    return (21.0f + PhaseProgress * 9.0f) % 24.0f;
+
+                default:
+                    return 6.0f;
+            }
+        }
+
+        /// <summary>
         /// Converts the current cycle progress to a 24-hour in-game clock time string (e.g. "06:00" to "23:59").
         /// Dawn: 06:00 - 12:00, Noon: 12:00 - 18:00, Dusk: 18:00 - 21:00, Night: 21:00 - 06:00.
         /// </summary>
         public string GetClockTimeString(bool includeSeconds = false)
         {
-            float totalHours = 6.0f;
-
-            switch (_currentPhase)
-            {
-                case TimePhase.Day:
-                    float dayProgress = PhaseProgress;
-                    if (dayProgress < 0.5f)
-                    {
-                        // 06:00 -> 12:00 (Dawn)
-                        totalHours = 6.0f + (dayProgress * 2.0f) * 6.0f;
-                    }
-                    else
-                    {
-                        // 12:00 -> 18:00 (Noon / Afternoon)
-                        totalHours = 12.0f + ((dayProgress - 0.5f) * 2.0f) * 6.0f;
-                    }
-                    break;
-
-                case TimePhase.Dusk:
-                    // 18:00 -> 21:00 (Dusk)
-                    totalHours = 18.0f + PhaseProgress * 3.0f;
-                    break;
-
-                case TimePhase.Night:
-                    // 21:00 -> 06:00 next day (Night, spans 9 hours, wraps midnight 00:00)
-                    totalHours = (21.0f + PhaseProgress * 9.0f) % 24.0f;
-                    break;
-            }
+            float totalHours = GetGameHour24();
 
             int hours = Mathf.FloorToInt(totalHours) % 24;
             float remainderMinutes = (totalHours - Mathf.Floor(totalHours)) * 60f;
@@ -717,35 +715,47 @@ namespace TheLastEmpire
             return $"{hours:D2}:{minutes:D2}";
         }
 
+        private int _lastUiClockMinute = -1;
+        private int _lastUiPeriodIdx = -1;
+
         private void UpdateUIText(float currentDuration)
         {
             if (timeText == null) return;
 
-            string clock = GetClockTimeString();
+            int periodIdx;
             Color labelColor;
 
             switch (_currentPhase)
             {
                 case TimePhase.Dusk:
+                    periodIdx = 2;
                     labelColor = new Color(1f, 0.55f, 0.20f); // Sunset orange
                     break;
                 case TimePhase.Night:
+                    periodIdx = 3;
                     labelColor = new Color(0.50f, 0.80f, 1f); // Moonlit blue
                     break;
                 case TimePhase.Day:
                 default:
                     if (PhaseProgress < 0.5f)
                     {
+                        periodIdx = 0;
                         labelColor = new Color(1f, 0.88f, 0.42f); // Warm Dawn golden-yellow
                     }
                     else
                     {
+                        periodIdx = 1;
                         labelColor = new Color(1f, 0.98f, 0.55f); // Bright Noon yellow
                     }
                     break;
             }
 
-            timeText.text = clock;
+            int clockMinute = Mathf.FloorToInt(GetGameHour24() * 60f);
+            if (clockMinute == _lastUiClockMinute && periodIdx == _lastUiPeriodIdx) return;
+            _lastUiClockMinute = clockMinute;
+            _lastUiPeriodIdx = periodIdx;
+
+            timeText.text = GetClockTimeString();
             timeText.color = labelColor;
         }
 
