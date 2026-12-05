@@ -22,6 +22,7 @@ namespace TheLastEmpire
         private const string MuzzleKey = "Image/VFX/VFX_InkMuzzleFlash";
         private const string ImpactKey = "Image/VFX/VFX_InkImpactBurst";
         private const string ShockRingKey = "Image/VFX/VFX_InkShockRing";
+        private const string BulletKey = "Image/VFX/VFX_StylizedBullet";
         private const int PrewarmCount = 24;
         private const int MaxPoolSize = 48;
 
@@ -30,6 +31,7 @@ namespace TheLastEmpire
         private static readonly int PropGlowColor = Shader.PropertyToID("_GlowColor");
         private static readonly int PropCoreColor = Shader.PropertyToID("_CoreColor");
         private static readonly int PropEmissionStrength = Shader.PropertyToID("_EmissionStrength");
+        private static readonly int PropInkStrength = Shader.PropertyToID("_InkStrength");
         private static readonly int PropProgress = Shader.PropertyToID("_Progress");
         private static readonly int PropOpacity = Shader.PropertyToID("_Opacity");
 
@@ -39,10 +41,18 @@ namespace TheLastEmpire
 
         private static Mesh s_muzzleCrossMesh;
         private static Mesh s_centeredQuadMesh;
+        private static Mesh s_bulletCrossMesh;
         private static Material s_muzzleMat;
         private static Material s_impactMat;
         private static Material s_shockRingMat;
+        private static Material s_bulletMat;
         private static Camera s_cachedCam;
+
+        // Zero-GC cached TrailRenderer gradients per weapon style
+        private static Gradient s_trailGold;
+        private static Gradient s_trailShotgun;
+        private static Gradient s_trailSniper;
+        private static Gradient s_trailRocket;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -52,10 +62,16 @@ namespace TheLastEmpire
             s_poolRoot = null;
             s_muzzleCrossMesh = null;
             s_centeredQuadMesh = null;
+            s_bulletCrossMesh = null;
             s_muzzleMat = null;
             s_impactMat = null;
             s_shockRingMat = null;
+            s_bulletMat = null;
             s_cachedCam = null;
+            s_trailGold = null;
+            s_trailShotgun = null;
+            s_trailSniper = null;
+            s_trailRocket = null;
         }
 
         /// <summary>
@@ -124,7 +140,280 @@ namespace TheLastEmpire
                 inkColor: new Color(0.02f, 0.015f, 0.03f, 1f),
                 glowColor: glowCol,
                 coreColor: coreCol,
-                emission: emission);
+                emission: emission,
+                inkStrength: 0f);
+        }
+
+        /// <summary>
+        /// Pre-creates the inactive StylizedBulletVfx child mesh/renderer & MaterialPropertyBlock on a pooled Projectile
+        /// during ObjectPoolManager initialization so firing causes zero runtime GameObject/Component allocations.
+        /// </summary>
+        public static void PrewarmBulletVfx(
+            Transform projectileRoot,
+            ref MeshRenderer cachedRenderer,
+            ref MaterialPropertyBlock cachedMpb)
+        {
+            if (projectileRoot == null) return;
+
+            EnsureSharedAssets();
+            EnsureTrailGradients();
+            if (s_bulletCrossMesh == null || s_bulletMat == null) return;
+
+            EnsureBulletVfxChild(projectileRoot, ref cachedRenderer, ref cachedMpb);
+            if (cachedRenderer != null && cachedRenderer.gameObject.activeSelf)
+            {
+                cachedRenderer.gameObject.SetActive(false);
+            }
+        }
+
+        private static void EnsureBulletVfxChild(
+            Transform projectileRoot,
+            ref MeshRenderer cachedRenderer,
+            ref MaterialPropertyBlock cachedMpb)
+        {
+            if (cachedRenderer == null)
+            {
+                Transform existing = projectileRoot.Find("StylizedBulletVfx");
+                GameObject go;
+                if (existing != null)
+                {
+                    go = existing.gameObject;
+                    cachedRenderer = go.GetComponent<MeshRenderer>();
+                }
+                else
+                {
+                    go = new GameObject("StylizedBulletVfx");
+                    go.transform.SetParent(projectileRoot, false);
+                    go.transform.localPosition = Vector3.zero;
+                    go.transform.localRotation = Quaternion.identity;
+
+                    MeshFilter mf = go.AddComponent<MeshFilter>();
+                    mf.sharedMesh = s_bulletCrossMesh;
+
+                    cachedRenderer = go.AddComponent<MeshRenderer>();
+                    cachedRenderer.sharedMaterial = s_bulletMat;
+                    cachedRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                    cachedRenderer.receiveShadows = false;
+                    cachedRenderer.lightProbeUsage = LightProbeUsage.Off;
+                    cachedRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                }
+            }
+
+            if (cachedMpb == null)
+            {
+                cachedMpb = new MaterialPropertyBlock();
+            }
+        }
+
+        /// <summary>
+        /// Configures (and lazily creates once per pooled Projectile) a stylized glowing 2D crossed-ribbon
+        /// bullet tracer bolt + weapon-matched TrailRenderer gradient. Zero per-shot allocations!
+        /// </summary>
+        public static void ConfigureProjectileBulletVfx(
+            Transform projectileRoot,
+            TrailRenderer trail,
+            string weaponName,
+            bool isExplosive,
+            bool enable,
+            ref MeshRenderer cachedRenderer,
+            ref MaterialPropertyBlock cachedMpb)
+        {
+            if (projectileRoot == null) return;
+
+            if (!enable)
+            {
+                if (cachedRenderer != null && cachedRenderer.gameObject.activeSelf)
+                {
+                    cachedRenderer.gameObject.SetActive(false);
+                }
+                return;
+            }
+
+            EnsureSharedAssets();
+            if (s_bulletCrossMesh == null || s_bulletMat == null) return;
+
+            EnsureBulletVfxChild(projectileRoot, ref cachedRenderer, ref cachedMpb);
+
+            if (cachedRenderer == null) return;
+
+            if (!cachedRenderer.gameObject.activeSelf)
+            {
+                cachedRenderer.gameObject.SetActive(true);
+            }
+
+            ResolveBulletStyle(
+                weaponName,
+                isExplosive,
+                out Color glowCol,
+                out Color coreCol,
+                out float emission,
+                out float widthScale,
+                out float lengthScale,
+                out Gradient trailGrad,
+                out float trailWidth,
+                out float trailDuration);
+
+            // Counteract tiny prefab root scales so bullet energy streak always reads crisply in world units
+            Vector3 parentScale = projectileRoot.localScale;
+            float invX = Mathf.Abs(parentScale.x) > 0.001f ? (1f / Mathf.Abs(parentScale.x)) : 1f;
+            float invY = Mathf.Abs(parentScale.y) > 0.001f ? (1f / Mathf.Abs(parentScale.y)) : 1f;
+            float invZ = Mathf.Abs(parentScale.z) > 0.001f ? (1f / Mathf.Abs(parentScale.z)) : 1f;
+            cachedRenderer.transform.localScale = new Vector3(widthScale * invX, widthScale * invY, lengthScale * invZ);
+
+            if (cachedMpb == null) cachedMpb = new MaterialPropertyBlock();
+            cachedMpb.SetColor(PropInkColor, Color.black);
+            cachedMpb.SetColor(PropGlowColor, glowCol);
+            cachedMpb.SetColor(PropCoreColor, coreCol);
+            cachedMpb.SetFloat(PropEmissionStrength, emission);
+            cachedMpb.SetFloat(PropInkStrength, 0f);
+            cachedMpb.SetFloat(PropProgress, 0f);
+            cachedMpb.SetFloat(PropOpacity, 1f);
+            cachedRenderer.SetPropertyBlock(cachedMpb);
+
+            if (trail != null)
+            {
+                trail.enabled = true;
+                trail.startWidth = trailWidth;
+                trail.endWidth = 0f;
+                trail.time = trailDuration;
+                if (trailGrad != null)
+                {
+                    trail.colorGradient = trailGrad;
+                }
+            }
+        }
+
+        private static void ResolveBulletStyle(
+            string weaponName,
+            bool isExplosive,
+            out Color glowColor,
+            out Color coreColor,
+            out float emission,
+            out float widthScale,
+            out float lengthScale,
+            out Gradient trailGradient,
+            out float trailWidth,
+            out float trailDuration)
+        {
+            string w = (weaponName ?? "").ToLowerInvariant();
+            EnsureTrailGradients();
+
+            // Default (Pistol / Revolver): Crisp Molten Gold-White anime tracer bolt
+            glowColor = new Color(1.00f, 0.72f, 0.16f, 1f);
+            coreColor = new Color(1.00f, 0.99f, 0.90f, 1f);
+            emission = 1.95f;
+            widthScale = 0.34f;
+            lengthScale = 1.20f;
+            trailGradient = s_trailGold;
+            trailWidth = 0.10f;
+            trailDuration = 0.12f;
+
+            if (isExplosive || w.Contains("rocket"))
+            {
+                glowColor = new Color(1.00f, 0.38f, 0.08f, 1f);
+                coreColor = new Color(1.00f, 0.96f, 0.78f, 1f);
+                emission = 2.20f;
+                widthScale = 0.62f;
+                lengthScale = 1.85f;
+                trailGradient = s_trailRocket;
+                trailWidth = 0.26f;
+                trailDuration = 0.22f;
+            }
+            else if (w.Contains("sniper"))
+            {
+                glowColor = new Color(0.20f, 0.86f, 1.00f, 1f);
+                coreColor = new Color(0.95f, 0.99f, 1.00f, 1f);
+                emission = 2.35f;
+                widthScale = 0.42f;
+                lengthScale = 2.35f;
+                trailGradient = s_trailSniper;
+                trailWidth = 0.14f;
+                trailDuration = 0.20f;
+            }
+            else if (w.Contains("shotgun"))
+            {
+                glowColor = new Color(1.00f, 0.42f, 0.12f, 1f);
+                coreColor = new Color(1.00f, 0.95f, 0.76f, 1f);
+                emission = 2.05f;
+                widthScale = 0.30f;
+                lengthScale = 0.95f;
+                trailGradient = s_trailShotgun;
+                trailWidth = 0.09f;
+                trailDuration = 0.09f;
+            }
+            else if (w.Contains("rifle") || w.Contains("ak"))
+            {
+                glowColor = new Color(1.00f, 0.64f, 0.14f, 1f);
+                coreColor = new Color(1.00f, 0.98f, 0.88f, 1f);
+                emission = 2.05f;
+                widthScale = 0.38f;
+                lengthScale = 1.55f;
+                trailGradient = s_trailGold;
+                trailWidth = 0.12f;
+                trailDuration = 0.14f;
+            }
+            else if (w.Contains("smg") || w.Contains("uzi"))
+            {
+                glowColor = new Color(1.00f, 0.78f, 0.22f, 1f);
+                coreColor = new Color(1.00f, 0.99f, 0.92f, 1f);
+                emission = 1.85f;
+                widthScale = 0.26f;
+                lengthScale = 1.05f;
+                trailGradient = s_trailGold;
+                trailWidth = 0.075f;
+                trailDuration = 0.095f;
+            }
+        }
+
+        private static void EnsureTrailGradients()
+        {
+            if (s_trailGold == null)
+            {
+                s_trailGold = BuildTrailGradient(
+                    new Color(1.00f, 0.98f, 0.88f),
+                    new Color(1.00f, 0.72f, 0.16f),
+                    new Color(1.00f, 0.40f, 0.05f));
+            }
+            if (s_trailShotgun == null)
+            {
+                s_trailShotgun = BuildTrailGradient(
+                    new Color(1.00f, 0.95f, 0.75f),
+                    new Color(1.00f, 0.42f, 0.10f),
+                    new Color(0.85f, 0.14f, 0.04f));
+            }
+            if (s_trailSniper == null)
+            {
+                s_trailSniper = BuildTrailGradient(
+                    new Color(0.96f, 0.99f, 1.00f),
+                    new Color(0.24f, 0.86f, 1.00f),
+                    new Color(0.08f, 0.40f, 0.95f));
+            }
+            if (s_trailRocket == null)
+            {
+                s_trailRocket = BuildTrailGradient(
+                    new Color(1.00f, 0.94f, 0.72f),
+                    new Color(1.00f, 0.44f, 0.08f),
+                    new Color(0.45f, 0.12f, 0.04f));
+            }
+        }
+
+        private static Gradient BuildTrailGradient(Color head, Color mid, Color tail)
+        {
+            Gradient g = new Gradient();
+            g.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(head, 0.0f),
+                    new GradientColorKey(mid, 0.35f),
+                    new GradientColorKey(tail, 1.0f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.95f, 0.0f),
+                    new GradientAlphaKey(0.65f, 0.45f),
+                    new GradientAlphaKey(0.0f, 1.0f)
+                });
+            return g;
         }
 
         /// <summary>
@@ -348,7 +637,8 @@ namespace TheLastEmpire
             Color inkColor,
             Color glowColor,
             Color coreColor,
-            float emission)
+            float emission,
+            float inkStrength = 1f)
         {
             _kind = kind;
             _elapsed = 0f;
@@ -378,6 +668,7 @@ namespace TheLastEmpire
             _mpb.SetColor(PropGlowColor, glowColor);
             _mpb.SetColor(PropCoreColor, coreColor);
             _mpb.SetFloat(PropEmissionStrength, emission);
+            _mpb.SetFloat(PropInkStrength, inkStrength);
             _mpb.SetFloat(PropProgress, 0f);
             _mpb.SetFloat(PropOpacity, 1f);
             _meshRenderer.SetPropertyBlock(_mpb);
@@ -473,8 +764,12 @@ namespace TheLastEmpire
             {
                 s_centeredQuadMesh = BuildCenteredQuadMesh();
             }
+            if (s_bulletCrossMesh == null)
+            {
+                s_bulletCrossMesh = BuildBulletCrossedQuadMesh();
+            }
 
-            if (s_muzzleMat == null || s_impactMat == null || s_shockRingMat == null)
+            if (s_muzzleMat == null || s_impactMat == null || s_shockRingMat == null || s_bulletMat == null)
             {
                 Shader sh = Shader.Find(ShaderName) ?? Shader.Find("Universal Render Pipeline/Unlit");
                 if (sh != null)
@@ -498,6 +793,13 @@ namespace TheLastEmpire
                         Texture2D shockTex = LoadVfxTexture(ShockRingKey, "VFX_InkShockRing");
                         s_shockRingMat = new Material(sh) { name = "Mat_StylizedInkShockRing_Shared" };
                         if (shockTex != null) s_shockRingMat.SetTexture(PropMainTex, shockTex);
+                    }
+
+                    if (s_bulletMat == null)
+                    {
+                        Texture2D bulletTex = LoadVfxTexture(BulletKey, "VFX_StylizedBullet");
+                        s_bulletMat = new Material(sh) { name = "Mat_StylizedBullet_Shared" };
+                        if (bulletTex != null) s_bulletMat.SetTexture(PropMainTex, bulletTex);
                     }
                 }
             }
@@ -525,9 +827,9 @@ namespace TheLastEmpire
         /// </summary>
         private static Mesh BuildMuzzleCrossedQuadMesh()
         {
-            const float halfW = 0.56f;
-            const float zStart = -0.06f;
-            const float zEnd = 1.18f;
+            const float halfW = 0.62f;
+            const float zStart = -0.24f;
+            const float zEnd = 1.16f;
 
             Vector3[] verts = new Vector3[8];
             Vector2[] uvs = new Vector2[8];
@@ -560,6 +862,56 @@ namespace TheLastEmpire
             }
 
             Mesh m = new Mesh { name = "StylizedMuzzleCrossQuad" };
+            m.vertices = verts;
+            m.uv = uvs;
+            m.triangles = tris;
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            return m;
+        }
+
+        /// <summary>
+        /// Builds 2 crossed directional quads along the +Z bullet travel axis (u=0 tail at z=-1.10 -> u=1 nose at z=+0.18)
+        /// tilted ±28° so the glowing anime bullet bolt reads sharply from top-down and angled cameras.
+        /// </summary>
+        private static Mesh BuildBulletCrossedQuadMesh()
+        {
+            const float halfW = 0.50f;
+            const float zTail = -1.10f;
+            const float zHead = 0.18f;
+
+            Vector3[] verts = new Vector3[8];
+            Vector2[] uvs = new Vector2[8];
+            int[] tris = new int[12];
+
+            float[] tilts = { 28f * Mathf.Deg2Rad, -28f * Mathf.Deg2Rad };
+            for (int q = 0; q < 2; q++)
+            {
+                float c = Mathf.Cos(tilts[q]);
+                float s = Mathf.Sin(tilts[q]);
+                int vi = q * 4;
+
+                verts[vi + 0] = new Vector3(-halfW * c, -halfW * s, zTail);
+                verts[vi + 1] = new Vector3( halfW * c,  halfW * s, zTail);
+                verts[vi + 2] = new Vector3(-halfW * c, -halfW * s, zHead);
+                verts[vi + 3] = new Vector3( halfW * c,  halfW * s, zHead);
+
+                // VFX_StylizedBullet.png runs left(u=0, tail) -> right(u=1, nose)
+                uvs[vi + 0] = new Vector2(0f, 0f);
+                uvs[vi + 1] = new Vector2(0f, 1f);
+                uvs[vi + 2] = new Vector2(1f, 0f);
+                uvs[vi + 3] = new Vector2(1f, 1f);
+
+                int ti = q * 6;
+                tris[ti + 0] = vi + 0;
+                tris[ti + 1] = vi + 2;
+                tris[ti + 2] = vi + 1;
+                tris[ti + 3] = vi + 1;
+                tris[ti + 4] = vi + 2;
+                tris[ti + 5] = vi + 3;
+            }
+
+            Mesh m = new Mesh { name = "StylizedBulletCrossQuad" };
             m.vertices = verts;
             m.uv = uvs;
             m.triangles = tris;

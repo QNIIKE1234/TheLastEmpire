@@ -7,6 +7,7 @@ Shader "Custom/StylizedInkBurst"
         _GlowColor("Main Flame/Spark Color", Color) = (1.0, 0.65, 0.14, 1.0)
         _CoreColor("Hot Core Color", Color) = (1.0, 0.98, 0.88, 1.0)
         _EmissionStrength("Glow Intensity", Range(0.5, 4.0)) = 1.65
+        _InkStrength("Black Ink Outline Strength", Range(0.0, 1.0)) = 1.0
         _Progress("Anim Progress (0..1)", Range(0.0, 1.0)) = 0.0
         _Opacity("Master Opacity", Range(0.0, 1.0)) = 1.0
     }
@@ -45,6 +46,7 @@ Shader "Custom/StylizedInkBurst"
                 half4 _GlowColor;
                 half4 _CoreColor;
                 half _EmissionStrength;
+                half _InkStrength;
                 half _Progress;
                 half _Opacity;
             CBUFFER_END
@@ -97,16 +99,19 @@ Shader "Custom/StylizedInkBurst"
                 // Luminance cleanly distinguishes Jet-Black Ink Contour from Glowing Core
                 half luma = max(tex.r, max(tex.g, tex.b));
                 half whiteHot = smoothstep(0.55h, 0.92h, min(tex.r, min(tex.g, tex.b)) + luma * 0.35h);
-                half glowWeight = smoothstep(0.14h, 0.42h, luma);
+                half inkBlend = smoothstep(0.14h, 0.42h, luma);
+                half glowWeight = lerp(1.0h, inkBlend, _InkStrength);
 
-                // Crisp anime ink-erosion dissolve in the second half of lifetime
-                float dissolveT = smoothstep(0.38, 1.0, _Progress);
-                float n = SimpleNoise(input.uv * 11.0 + float2(_Progress * 2.0, -_Progress * 1.5)) * 0.65
-                        + SimpleNoise(input.uv * 23.0) * 0.35;
-                // Erodes outer flames slightly before the bold black ink rim vanishes
-                float erodeMask = smoothstep(dissolveT * 1.15 - 0.14, dissolveT * 1.15 + 0.04, n + (1.0 - dissolveT) * 0.35);
-
-                half alpha = baseAlpha * (half)erodeMask * (1.0h - smoothstep(0.84h, 1.0h, _Progress)) * _Opacity;
+                // Crisp anime ink-erosion dissolve in the second half of lifetime (skipped when _Progress == 0 e.g. flying bullet)
+                half alpha = baseAlpha * _Opacity;
+                if (_Progress > 0.01h)
+                {
+                    float dissolveT = smoothstep(0.38, 1.0, _Progress);
+                    float n = SimpleNoise(input.uv * 11.0 + float2(_Progress * 2.0, -_Progress * 1.5)) * 0.65
+                            + SimpleNoise(input.uv * 23.0) * 0.35;
+                    float erodeMask = smoothstep(dissolveT * 1.15 - 0.14, dissolveT * 1.15 + 0.04, n + (1.0 - dissolveT) * 0.35);
+                    alpha *= (half)erodeMask * (1.0h - smoothstep(0.84h, 1.0h, _Progress));
+                }
                 clip(alpha - 0.02h);
 
                 half3 glowingRgb = lerp(_GlowColor.rgb, _CoreColor.rgb, whiteHot) * _EmissionStrength;

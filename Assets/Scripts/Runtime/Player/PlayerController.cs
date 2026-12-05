@@ -2697,9 +2697,12 @@ namespace TheLastEmpire
                 }
 
                 GameObject bullet = null;
-                if (weaponProjectilePrefab != null && !string.IsNullOrEmpty(weaponProjectilePrefab.PoolKey) && ObjectPoolManager.Instance != null)
+                string resolvedPoolKey = (weaponProjectilePrefab != null && !string.IsNullOrEmpty(weaponProjectilePrefab.PoolKey))
+                    ? weaponProjectilePrefab.PoolKey.Trim()
+                    : (isArcedThrowWeapon ? "ThrowingWeapon" : "Bullet001");
+                if (ObjectPoolManager.Instance != null && !string.IsNullOrEmpty(resolvedPoolKey))
                 {
-                    bullet = ObjectPoolManager.Instance.SpawnFromPool(weaponProjectilePrefab.PoolKey, spawnPos, Quaternion.LookRotation(bulletDir));
+                    bullet = ObjectPoolManager.Instance.SpawnFromPool(resolvedPoolKey, spawnPos, Quaternion.LookRotation(bulletDir));
                 }
 
                 if (bullet == null && weaponProjectilePrefab != null)
@@ -2740,6 +2743,12 @@ namespace TheLastEmpire
                 Projectile proj = bullet.GetComponent<Projectile>();
                 if (proj != null)
                 {
+                    if (ObjectPoolManager.Instance != null && !string.IsNullOrEmpty(resolvedPoolKey) && ObjectPoolManager.Instance.HasPool(resolvedPoolKey))
+                    {
+                        proj.PoolKey = resolvedPoolKey;
+                    }
+
+                    float syncedWeaponRange = activeWeapon != null ? (activeWeapon.range + artifactMods.bonusRange) : 2.0f;
                     if (activeWeapon != null)
                     {
                         // Base player damage from active operative or fallback 10
@@ -2777,6 +2786,7 @@ namespace TheLastEmpire
                         }
                         float finalDamage = (basePlayerDamage + itemDamage + artifactMods.bonusDamage) * (1f + artifactMods.damageMultiplier);
                         weaponRange += artifactMods.bonusRange;
+                        syncedWeaponRange = weaponRange;
                         bool effectivePierce = activeWeapon.canPierce || artifactMods.grantPierce;
 
                         // Effective falloff range (e.g. standard 14m, snipers extend further)
@@ -2844,9 +2854,8 @@ namespace TheLastEmpire
                             if (wItem != null) itemNetDmg = wItem.damage;
                         }
                         float netDmg = (baseNetDmg + itemNetDmg + artifactMods.bonusDamage) * (1f + artifactMods.damageMultiplier);
-                        float netRange = activeWeapon.range + artifactMods.bonusRange;
                         bool netPierce = activeWeapon.canPierce || artifactMods.grantPierce;
-                        NotifyNetworkShoot(spawnPos, _aimDirection, _aimTargetPoint, activeWeapon.weaponName, netDmg, netRange, isRocket, pellets, spread, netPierce, arcVisualId);
+                        NotifyNetworkShoot(spawnPos, _aimDirection, _aimTargetPoint, activeWeapon.weaponName, netDmg, syncedWeaponRange, isRocket, pellets, spread, netPierce, arcVisualId);
                     }
                 }
             }
@@ -4430,6 +4439,7 @@ namespace TheLastEmpire
                 }
             }
 
+            StylizedGunVfx.SpawnMuzzleFlash(spawnPos + Vector3.up * 0.35f, dir, activeWeapon.weaponName, 0.85f);
             TriggerMuzzleFlashLight();
             NotifyNetworkShoot(spawnPos, dir, spawnPos + dir * maxRange, activeWeapon.weaponName, dmg, lifetime, false, 1, 0f, canPierce, activeWeapon.projectileVisualId);
         }

@@ -80,12 +80,12 @@ namespace TheLastEmpire
             // Do not spawn 0 damage numbers unless it's a special status like "BLOCKED"
             if (amount <= 0f && string.IsNullOrEmpty(overrideText)) return;
 
-            FloatingDamageNumber number;
-            if (_pool.Count > 0)
+            FloatingDamageNumber number = null;
+            while (_pool.Count > 0 && number == null)
             {
                 number = _pool.Dequeue();
             }
-            else
+            if (number == null)
             {
                 number = CreateNewDamageNumber();
             }

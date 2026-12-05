@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -15,10 +16,25 @@ namespace TheLastEmpire
         private float _initialScaleMultiplier = 1f;
         public static float GlobalScaleMultiplier = 1.5f; // ขยายขนาดตัวเลขดาเมจเพิ่ม 50% (1.5x)
         private Color _baseColor;
-        private Color _shadowColor = new Color(0f, 0f, 0f, 0.85f);
+        private Color _shadowColor = new Color(0f, 0f, 0f, 0.90f);
         private System.Action<FloatingDamageNumber> _onCompleteCallback;
 
         private static TMP_FontAsset _cachedFontAsset;
+        private static Camera _cachedCamera;
+        private static readonly Dictionary<TMP_FontAsset, Material> _sharedOutlineMaterials = new Dictionary<TMP_FontAsset, Material>();
+
+        // Bold stylized comic black outline matching the game's black-ink VFX aesthetic
+        private const float OutlineWidthValue = 0.30f;
+        private const float OutlineSoftnessValue = 0.02f;
+        private const float FaceDilateValue = 0.08f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            _cachedFontAsset = null;
+            _cachedCamera = null;
+            _sharedOutlineMaterials.Clear();
+        }
 
         private void Awake()
         {
@@ -49,19 +65,72 @@ namespace TheLastEmpire
             return _cachedFontAsset;
         }
 
+        /// <summary>
+        /// Returns a single shared TMP Distance Field material per font with OUTLINE_ON enabled
+        /// so every pooled damage number renders a crisp black outline with zero per-instance material leaks.
+        /// </summary>
+        private static Material GetOrCreateSharedOutlineMaterial(TMP_FontAsset fontAsset)
+        {
+            if (fontAsset == null || fontAsset.material == null) return null;
+
+            if (_sharedOutlineMaterials.TryGetValue(fontAsset, out Material cached) && cached != null)
+            {
+                return cached;
+            }
+
+            Material outlineMat = new Material(fontAsset.material)
+            {
+                name = $"Mat_DamageNumber_BlackOutline_{fontAsset.name}"
+            };
+
+            // TextMeshPro/Mobile/Distance Field requires OUTLINE_ON keyword to render _OutlineWidth/_OutlineColor
+            outlineMat.EnableKeyword(ShaderUtilities.Keyword_Outline);
+            outlineMat.SetColor(ShaderUtilities.ID_OutlineColor, new Color(0f, 0f, 0f, 1f));
+            outlineMat.SetFloat(ShaderUtilities.ID_OutlineWidth, OutlineWidthValue);
+            outlineMat.SetFloat(ShaderUtilities.ID_OutlineSoftness, OutlineSoftnessValue);
+            outlineMat.SetFloat(ShaderUtilities.ID_FaceDilate, FaceDilateValue);
+
+            _sharedOutlineMaterials[fontAsset] = outlineMat;
+            return outlineMat;
+        }
+
+        private void ApplyFontAndOutline(TMP_FontAsset fontAsset)
+        {
+            if (fontAsset == null) return;
+
+            Material outlineMat = GetOrCreateSharedOutlineMaterial(fontAsset);
+
+            if (_mainText != null)
+            {
+                if (_mainText.font != fontAsset) _mainText.font = fontAsset;
+                if (outlineMat != null && _mainText.fontSharedMaterial != outlineMat)
+                {
+                    _mainText.fontSharedMaterial = outlineMat;
+                }
+            }
+
+            if (_shadowText != null)
+            {
+                if (_shadowText.font != fontAsset) _shadowText.font = fontAsset;
+                if (outlineMat != null && _shadowText.fontSharedMaterial != outlineMat)
+                {
+                    _shadowText.fontSharedMaterial = outlineMat;
+                }
+            }
+        }
+
         private void SetupComponents()
         {
             if (_mainText != null) return;
 
             TMP_FontAsset fontAsset = ResolveDamageFont();
 
-            // Drop shadow TMP object (rendered directly behind main text for crisp readability)
+            // Drop shadow TMP object (rendered directly behind main text for extra depth on bright surfaces)
             GameObject shadowObj = new GameObject("ShadowText");
             shadowObj.transform.SetParent(transform, false);
-            shadowObj.transform.localPosition = new Vector3(0.032f, -0.032f, 0.02f);
+            shadowObj.transform.localPosition = new Vector3(0.038f, -0.042f, 0.025f);
 
             _shadowText = shadowObj.AddComponent<TextMeshPro>();
-            if (fontAsset != null) _shadowText.font = fontAsset;
             _shadowText.alignment = TextAlignmentOptions.Center;
             _shadowText.textWrappingMode = TextWrappingModes.NoWrap;
             _shadowText.extraPadding = true;
@@ -74,14 +143,13 @@ namespace TheLastEmpire
             {
                 _mainText = gameObject.AddComponent<TextMeshPro>();
             }
-            if (fontAsset != null) _mainText.font = fontAsset;
             _mainText.alignment = TextAlignmentOptions.Center;
             _mainText.textWrappingMode = TextWrappingModes.NoWrap;
             _mainText.extraPadding = true;
             _mainText.sortingOrder = 551;
             _mainText.rectTransform.sizeDelta = new Vector2(8f, 2f);
-            _mainText.outlineWidth = 0.22f;
-            _mainText.outlineColor = new Color32(10, 10, 14, 240);
+
+            ApplyFontAndOutline(fontAsset);
         }
 
         public void Initialize(
@@ -95,13 +163,8 @@ namespace TheLastEmpire
             _onCompleteCallback = onComplete;
             _age = 0f;
 
-            // Keep font synced with current TMP default font asset (e.g. if switched via Global Font Switcher)
-            TMP_FontAsset activeFont = ResolveDamageFont();
-            if (activeFont != null)
-            {
-                if (_mainText.font != activeFont) _mainText.font = activeFont;
-                if (_shadowText != null && _shadowText.font != activeFont) _shadowText.font = activeFont;
-            }
+            // Keep font & shared black-outline material synced with current TMP default font asset
+            ApplyFontAndOutline(ResolveDamageFont());
 
             // Add subtle random jitter to spawn position so consecutive hits don't overlap directly
             Vector3 jitter = new Vector3(Random.Range(-0.35f, 0.35f), Random.Range(0.1f, 0.35f), Random.Range(-0.2f, 0.2f));
@@ -211,11 +274,14 @@ namespace TheLastEmpire
 
         private void UpdateBillboard()
         {
-            Camera cam = Camera.main;
-            if (cam != null)
+            if (_cachedCamera == null || !_cachedCamera.isActiveAndEnabled)
+            {
+                _cachedCamera = Camera.main;
+            }
+            if (_cachedCamera != null)
             {
                 // Align rotation to match camera facing plane
-                transform.rotation = cam.transform.rotation;
+                transform.rotation = _cachedCamera.transform.rotation;
             }
         }
 

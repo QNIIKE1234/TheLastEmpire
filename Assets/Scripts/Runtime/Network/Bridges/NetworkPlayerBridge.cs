@@ -200,15 +200,40 @@ namespace TheLastEmpire.Network
                 return;
             }
 
-            if (!isFireballSkill)
+            string wLower = (payload.weaponName ?? "").ToLowerInvariant();
+            string vLower = visualId.Trim().ToLowerInvariant();
+            bool isThrowingWeapon = vLower == "grenade" || wLower.Contains("grenade") || wLower.Contains("molotov") || wLower.Contains("dynamite");
+            bool isCrossbowBolt = vLower == "arrow" || wLower.Contains("crossbow") || wLower.Contains("bow");
+
+            if (!isFireballSkill && !isThrowingWeapon && !isCrossbowBolt)
             {
-                string wLower = (payload.weaponName ?? "").ToLowerInvariant();
-                bool isThrowing = wLower.Contains("grenade") || wLower.Contains("molotov") || wLower.Contains("crossbow") || wLower.Contains("bow");
-                if (!isThrowing)
-                {
-                    StylizedGunVfx.SpawnMuzzleFlash(payload.spawnPosition + Vector3.up * 0.35f, baseDir, payload.weaponName);
-                }
+                StylizedGunVfx.SpawnMuzzleFlash(payload.spawnPosition + Vector3.up * 0.35f, baseDir, payload.weaponName);
             }
+
+            string poolKey;
+            string fallbackPrefabPath;
+            if (isFireballSkill)
+            {
+                poolKey = "FlamethrowerFireball";
+                fallbackPrefabPath = "Prefabs/Item/FlamethrowerFireballPrefabs";
+            }
+            else if (isThrowingWeapon)
+            {
+                poolKey = "ThrowingWeapon";
+                fallbackPrefabPath = "Prefabs/Item/ThrowingWeaponPrefabs";
+            }
+            else if (isCrossbowBolt)
+            {
+                poolKey = "Bolt001";
+                fallbackPrefabPath = "Prefabs/Item/BoltPrefabs";
+            }
+            else
+            {
+                poolKey = "Bullet001";
+                fallbackPrefabPath = "Prefabs/Item/BulletPrefabs";
+            }
+
+            Collider shooterCol = shooter != null ? shooter.GetComponent<Collider>() : null;
 
             for (int i = 0; i < pellets; i++)
             {
@@ -220,53 +245,65 @@ namespace TheLastEmpire.Network
                 }
 
                 GameObject bulletObj = null;
-                if (isFireballSkill)
+                if (ObjectPoolManager.Instance != null)
                 {
-                    if (ObjectPoolManager.Instance != null)
-                    {
-                        bulletObj = ObjectPoolManager.Instance.SpawnFromPool("FlamethrowerFireball", payload.spawnPosition, Quaternion.LookRotation(bulletDir));
-                    }
-                    if (bulletObj == null)
-                    {
-                        GameObject fbPrefab = AddressableManager.LoadAsset<GameObject>("Prefabs/Item/FlamethrowerFireballPrefabs");
-                        if (fbPrefab != null) bulletObj = Instantiate(fbPrefab, payload.spawnPosition, Quaternion.LookRotation(bulletDir));
-                    }
+                    bulletObj = ObjectPoolManager.Instance.SpawnFromPool(poolKey, payload.spawnPosition, Quaternion.LookRotation(bulletDir));
                 }
-                else
+                if (bulletObj == null)
                 {
-                    if (ObjectPoolManager.Instance != null)
+                    GameObject prefab = AddressableManager.LoadAsset<GameObject>(fallbackPrefabPath);
+                    if (prefab != null)
                     {
-                        bulletObj = ObjectPoolManager.Instance.SpawnFromPool("Bullet", payload.spawnPosition, Quaternion.LookRotation(bulletDir));
-                    }
-                    if (bulletObj == null)
-                    {
-                        GameObject prefab = AddressableManager.LoadAsset<GameObject>("Prefabs/Item/BulletPrefabs");
-                        if (prefab != null)
-                        {
-                            bulletObj = Instantiate(prefab, payload.spawnPosition, Quaternion.LookRotation(bulletDir));
-                        }
+                        bulletObj = Instantiate(prefab, payload.spawnPosition, Quaternion.LookRotation(bulletDir));
                     }
                 }
 
                 if (bulletObj != null)
                 {
+                    if (shooterCol != null)
+                    {
+                        Collider bulletCol = bulletObj.GetComponent<Collider>();
+                        if (bulletCol != null)
+                        {
+                            Physics.IgnoreCollision(bulletCol, shooterCol, true);
+                        }
+                    }
+
                     Projectile proj = bulletObj.GetComponent<Projectile>();
                     if (proj != null)
                     {
                         // กระสุนที่รีเพลย์จากเพื่อนเป็น Visual Only 100% (ห้ามคำนวณดาเมจหลอกและห้ามเปิด I-frame 0.25s บนศัตรู
                         // เพราะดาเมจจริงที่ Client ยิงโดนศัตรู Puppet ส่งตรงผ่าน EnemyDamageRequest มายัง Host)
+                        proj.PoolKey = ObjectPoolManager.Instance != null ? poolKey : "";
                         proj.SetStats(0f, payload.weaponRange, payload.canPierce, payload.weaponName, DamageCalculator.DEFAULT_MAX_FALLOFF_RANGE, isFireballSkill ? "" : visualId);
                         proj.SetVisualOnly(true);
                         if (isFireballSkill)
                         {
-                            proj.PoolKey = "FlamethrowerFireball";
                             proj.SetSpeed(25f);
                         }
                         else if (payload.isRocketLauncher)
                         {
                             proj.ConfigureExplosiveOverride(13f, 2.5f, "Explosion");
                         }
-                        proj.Setup(bulletDir, payload.aimTargetPoint, shooter != null ? shooter.gameObject : null, isFireballSkill ? "" : visualId);
+
+                        Vector3 shotTargetPoint = payload.aimTargetPoint;
+                        if (proj.Trajectory == TrajectoryMode.Arced && pellets > 1)
+                        {
+                            float throwDist = Vector3.Distance(
+                                new Vector3(payload.spawnPosition.x, 0f, payload.spawnPosition.z),
+                                new Vector3(payload.aimTargetPoint.x, 0f, payload.aimTargetPoint.z));
+                            Vector3 flatDir = new Vector3(bulletDir.x, 0f, bulletDir.z);
+                            if (flatDir.sqrMagnitude > 0.001f)
+                            {
+                                flatDir.Normalize();
+                                shotTargetPoint = new Vector3(
+                                    payload.spawnPosition.x + flatDir.x * throwDist,
+                                    payload.aimTargetPoint.y,
+                                    payload.spawnPosition.z + flatDir.z * throwDist);
+                            }
+                        }
+
+                        proj.Setup(bulletDir, shotTargetPoint, shooter != null ? shooter.gameObject : null, isFireballSkill ? "" : visualId);
                     }
                 }
             }

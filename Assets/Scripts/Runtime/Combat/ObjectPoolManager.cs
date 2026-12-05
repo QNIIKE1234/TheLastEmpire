@@ -65,10 +65,45 @@ namespace TheLastEmpire
             Debug.Log("[ObjectPoolManager] Pools successfully cleaned and rebuilt for the new scene.");
         }
 
+        private static string NormalizePoolKey(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return string.Empty;
+            string trimmedKey = key.Trim();
+            if (trimmedKey.Equals("PistalFlash", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return "PistolFlash";
+            }
+            if (trimmedKey.Equals("Bullet", System.StringComparison.OrdinalIgnoreCase) ||
+                trimmedKey.Equals("BulletPrefabs", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return "Bullet001";
+            }
+            return trimmedKey;
+        }
+
+        private static void PrewarmInstanceIfProjectile(GameObject obj, string normalizedKey)
+        {
+            if (obj == null) return;
+            Projectile proj = obj.GetComponent<Projectile>();
+            if (proj != null)
+            {
+                if (!string.IsNullOrEmpty(normalizedKey))
+                {
+                    proj.PoolKey = normalizedKey;
+                }
+                proj.PrewarmPooledVisuals();
+            }
+        }
+
         private void InitializePools()
         {
             _poolDictionary = new Dictionary<string, Queue<GameObject>>();
             _prefabDictionary = new Dictionary<string, GameObject>();
+
+            // Pre-warm 2D Stylized Black-Ink Gun & Melee VFX pools first so shared bullet meshes/materials
+            // are ready when gun bullet pools are instantiated below (zero first-shot/first-swing allocation spikes)
+            StylizedGunVfx.Prewarm();
+            StylizedMeleeSlashVfx.Prewarm();
 
             if (pools != null)
             {
@@ -76,7 +111,7 @@ namespace TheLastEmpire
                 {
                     if (pool.prefab == null || string.IsNullOrEmpty(pool.key)) continue;
 
-                    string trimmedKey = pool.key.Trim();
+                    string trimmedKey = NormalizePoolKey(pool.key);
 
                     if (!_prefabDictionary.ContainsKey(trimmedKey))
                     {
@@ -90,6 +125,7 @@ namespace TheLastEmpire
                         GameObject obj = Instantiate(pool.prefab);
                         obj.SetActive(false);
                         obj.transform.SetParent(transform);
+                        PrewarmInstanceIfProjectile(obj, trimmedKey);
                         objectPool.Enqueue(obj);
                     }
 
@@ -99,6 +135,11 @@ namespace TheLastEmpire
                     }
                 }
             }
+
+            // Guarantee core gun & weapon projectile pools exist and have enough prewarmed capacity for Co-op bursts
+            EnsurePrewarmedProjectilePool("Bullet001", "Prefabs/Item/BulletPrefabs", 48);
+            EnsurePrewarmedProjectilePool("Bolt001", "Prefabs/Item/BoltPrefabs", 20);
+            EnsurePrewarmedProjectilePool("ThrowingWeapon", "Prefabs/Item/ThrowingWeaponPrefabs", 15);
 
             // Auto pre-populate EnemyAlien pools if not already registered
             string[] defaultAlienKeys = new string[] {
@@ -118,33 +159,49 @@ namespace TheLastEmpire
             }
 
             // Auto pre-populate FlamethrowerFireball pool for Legendary Flamethrower RMB skill
-            if (!_poolDictionary.ContainsKey("FlamethrowerFireball"))
-            {
-                GameObject fireballPrefab = AddressableManager.LoadAsset<GameObject>("Prefabs/Item/FlamethrowerFireballPrefabs");
-                if (fireballPrefab != null)
-                {
-                    CreatePool("FlamethrowerFireball", fireballPrefab, 10);
-                }
-            }
+            EnsurePrewarmedProjectilePool("FlamethrowerFireball", "Prefabs/Item/FlamethrowerFireballPrefabs", 10);
 
             // Auto pre-populate Spitter 3D projectile & impact splash pools (ZombieAcidSpit, AlienBioPlasma, ZombieAcidSplash, AlienPlasmaBurst)
             SpitterProjectileVisual.EnsurePoolsRegistered(this);
+        }
 
-            // Pre-warm 2D Stylized Black-Ink Gun & Melee VFX pools (zero first-shot/first-swing allocation spikes)
-            StylizedGunVfx.Prewarm();
-            StylizedMeleeSlashVfx.Prewarm();
+        private void EnsurePrewarmedProjectilePool(string poolKey, string addressablePath, int minSize)
+        {
+            string normalizedKey = NormalizePoolKey(poolKey);
+            if (_poolDictionary.TryGetValue(normalizedKey, out Queue<GameObject> existingQueue))
+            {
+                if (existingQueue.Count < minSize && _prefabDictionary.TryGetValue(normalizedKey, out GameObject existingPrefab) && existingPrefab != null)
+                {
+                    int toAdd = minSize - existingQueue.Count;
+                    for (int i = 0; i < toAdd; i++)
+                    {
+                        GameObject obj = Instantiate(existingPrefab);
+                        obj.SetActive(false);
+                        obj.transform.SetParent(transform);
+                        PrewarmInstanceIfProjectile(obj, normalizedKey);
+                        existingQueue.Enqueue(obj);
+                    }
+                }
+                return;
+            }
+
+            GameObject loadedPrefab = AddressableManager.LoadAsset<GameObject>(addressablePath);
+            if (loadedPrefab != null)
+            {
+                CreatePool(normalizedKey, loadedPrefab, minSize);
+            }
         }
 
         public bool HasPool(string key)
         {
             if (string.IsNullOrEmpty(key) || _poolDictionary == null) return false;
-            return _poolDictionary.ContainsKey(key.Trim());
+            return _poolDictionary.ContainsKey(NormalizePoolKey(key));
         }
 
         public void CreatePool(string key, GameObject prefab, int size = 15)
         {
             if (prefab == null || string.IsNullOrEmpty(key)) return;
-            string trimmedKey = key.Trim();
+            string trimmedKey = NormalizePoolKey(key);
 
             if (_poolDictionary == null) _poolDictionary = new Dictionary<string, Queue<GameObject>>();
             if (_prefabDictionary == null) _prefabDictionary = new Dictionary<string, GameObject>();
@@ -159,6 +216,7 @@ namespace TheLastEmpire
                 GameObject obj = Instantiate(prefab);
                 obj.SetActive(false);
                 obj.transform.SetParent(transform);
+                PrewarmInstanceIfProjectile(obj, trimmedKey);
                 objectPool.Enqueue(obj);
             }
 
@@ -169,24 +227,33 @@ namespace TheLastEmpire
         public GameObject SpawnFromPool(string key, Vector3 position, Quaternion rotation)
         {
             if (string.IsNullOrEmpty(key)) return null;
-            
-            string trimmedKey = key.Trim();
-            if (trimmedKey.Equals("PistalFlash", System.StringComparison.OrdinalIgnoreCase))
-            {
-                trimmedKey = "PistolFlash";
-            }
+
+            string trimmedKey = NormalizePoolKey(key);
 
             if (_poolDictionary == null || !_poolDictionary.ContainsKey(trimmedKey))
             {
-                // Auto-fallback check: Try loading from Addressables (or Resources fallback) Prefabs/Item/{trimmedKey} or BoltPrefabs
-                GameObject loadedPrefab = AddressableManager.LoadAsset<GameObject>($"Prefabs/Item/{trimmedKey}");
-                if (loadedPrefab == null && trimmedKey.Equals("Bolt001", System.StringComparison.OrdinalIgnoreCase))
+                // Auto-fallback check: Try loading from Addressables (or Resources fallback) Prefabs/Item/{trimmedKey} or known projectile prefabs
+                GameObject loadedPrefab = null;
+                if (trimmedKey.Equals("Bullet001", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    loadedPrefab = AddressableManager.LoadAsset<GameObject>("Prefabs/Item/BulletPrefabs");
+                }
+                else if (trimmedKey.Equals("Bolt001", System.StringComparison.OrdinalIgnoreCase))
                 {
                     loadedPrefab = AddressableManager.LoadAsset<GameObject>("Prefabs/Item/BoltPrefabs");
                 }
-                if (loadedPrefab == null && trimmedKey.Equals("FlamethrowerFireball", System.StringComparison.OrdinalIgnoreCase))
+                else if (trimmedKey.Equals("ThrowingWeapon", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    loadedPrefab = AddressableManager.LoadAsset<GameObject>("Prefabs/Item/ThrowingWeaponPrefabs");
+                }
+                else if (trimmedKey.Equals("FlamethrowerFireball", System.StringComparison.OrdinalIgnoreCase))
                 {
                     loadedPrefab = AddressableManager.LoadAsset<GameObject>("Prefabs/Item/FlamethrowerFireballPrefabs");
+                }
+
+                if (loadedPrefab == null)
+                {
+                    loadedPrefab = AddressableManager.LoadAsset<GameObject>($"Prefabs/Item/{trimmedKey}");
                 }
                 if (loadedPrefab == null)
                 {
@@ -195,7 +262,7 @@ namespace TheLastEmpire
 
                 if (loadedPrefab != null)
                 {
-                    int fallbackPoolSize = trimmedKey.Contains("Leader") ? 3 : 15;
+                    int fallbackPoolSize = trimmedKey.Contains("Leader") ? 3 : (trimmedKey.Equals("Bullet001", System.StringComparison.OrdinalIgnoreCase) ? 48 : 15);
                     CreatePool(trimmedKey, loadedPrefab, fallbackPoolSize);
                 }
                 else
@@ -206,23 +273,25 @@ namespace TheLastEmpire
             }
 
             Queue<GameObject> poolQueue = _poolDictionary[trimmedKey];
-            GameObject objectToSpawn;
+            GameObject objectToSpawn = null;
+
+            while (poolQueue.Count > 0 && objectToSpawn == null)
+            {
+                objectToSpawn = poolQueue.Dequeue();
+            }
 
             // Dynamically grow the pool if it runs out of items
-            if (poolQueue.Count == 0)
+            if (objectToSpawn == null)
             {
-                if (_prefabDictionary.TryGetValue(trimmedKey, out GameObject prefab))
+                if (_prefabDictionary.TryGetValue(trimmedKey, out GameObject prefab) && prefab != null)
                 {
                     objectToSpawn = Instantiate(prefab);
+                    PrewarmInstanceIfProjectile(objectToSpawn, trimmedKey);
                 }
                 else
                 {
                     return null;
                 }
-            }
-            else
-            {
-                objectToSpawn = poolQueue.Dequeue();
             }
 
             objectToSpawn.transform.SetPositionAndRotation(position, rotation);
@@ -233,22 +302,26 @@ namespace TheLastEmpire
 
         public void ReturnToPool(string key, GameObject obj)
         {
+            if (obj == null) return;
+
             if (string.IsNullOrEmpty(key))
             {
                 Destroy(obj);
                 return;
             }
 
-            string trimmedKey = key.Trim();
-            if (trimmedKey.Equals("PistalFlash", System.StringComparison.OrdinalIgnoreCase))
-            {
-                trimmedKey = "PistolFlash";
-            }
+            string trimmedKey = NormalizePoolKey(key);
 
             if (_poolDictionary == null || !_poolDictionary.ContainsKey(trimmedKey))
             {
                 Debug.LogWarning($"[ObjectPoolManager] Pool with key '{trimmedKey}' does not exist. Destroying object instead.");
                 Destroy(obj);
+                return;
+            }
+
+            // Prevent duplicate enqueue if DeactivateProjectile is invoked twice in the same physics frame
+            if (!obj.activeSelf && obj.transform.parent == transform)
+            {
                 return;
             }
 

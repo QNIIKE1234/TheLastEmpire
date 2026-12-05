@@ -99,6 +99,13 @@ namespace TheLastEmpire
         private Vector3 _baseLocalScale = Vector3.one;
         private bool _hasBaseLocalScale = false;
         private System.Collections.Generic.List<IDamageable> _hitTargets = new System.Collections.Generic.List<IDamageable>();
+        private static Material s_sharedDefaultTrailMat;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            s_sharedDefaultTrailMat = null;
+        }
 
         public string PoolKey
         {
@@ -222,6 +229,7 @@ namespace TheLastEmpire
                 if (child == transform) continue;
                 if (child.name.Equals("Sphere", System.StringComparison.OrdinalIgnoreCase)) continue;
                 if (child.name.Equals("FrontLight", System.StringComparison.OrdinalIgnoreCase)) continue;
+                if (child.name.Equals("StylizedBulletVfx", System.StringComparison.OrdinalIgnoreCase)) continue;
                 if (child.name.Equals("default", System.StringComparison.OrdinalIgnoreCase)) continue;
 
                 // ตรวจสอบว่า child ตัวนี้หรือลูกของมันมี Renderer
@@ -307,6 +315,8 @@ namespace TheLastEmpire
             _bonusKnockback = 0f;
             _bonusStagger = 0f;
             _lifestealOnHit = 0f;
+            _canPierce = false;
+            _weaponName = "";
             _isVisualOnly = false;
             _isEnemyProjectile = false;
             if (_trail != null)
@@ -367,6 +377,7 @@ namespace TheLastEmpire
                 bulletLight.intensity = Mathf.Max(lightIntensity, 4f);
                 bulletLight.enabled = true;
             }
+            RefreshStylizedBulletVfx();
         }
 
         private void SetupTrailRenderer()
@@ -384,16 +395,23 @@ namespace TheLastEmpire
 
                 if (trailMaterial != null)
                 {
-                    _trail.material = trailMaterial;
+                    _trail.sharedMaterial = trailMaterial;
                 }
                 else
                 {
-                    Shader shader = Shader.Find("Sprites/Default");
-                    if (shader == null) shader = Shader.Find("Mobile/Particles/Additive");
-                    if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
-                    if (shader != null)
+                    if (s_sharedDefaultTrailMat == null)
                     {
-                        _trail.material = new Material(shader);
+                        Shader shader = Shader.Find("Sprites/Default");
+                        if (shader == null) shader = Shader.Find("Mobile/Particles/Additive");
+                        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+                        if (shader != null)
+                        {
+                            s_sharedDefaultTrailMat = new Material(shader) { name = "Mat_ProjectileTrail_Shared" };
+                        }
+                    }
+                    if (s_sharedDefaultTrailMat != null)
+                    {
+                        _trail.sharedMaterial = s_sharedDefaultTrailMat;
                     }
                 }
 
@@ -415,6 +433,26 @@ namespace TheLastEmpire
         }
 
         private string _activeVisualId = "";
+        private MeshRenderer _stylizedBulletRenderer;
+        private MaterialPropertyBlock _stylizedBulletMpb;
+
+        /// <summary>
+        /// Called by ObjectPoolManager during pool prewarming to pre-build the pooled StylizedBulletVfx child
+        /// so combat shots incur zero GameObject/MeshRenderer allocations.
+        /// </summary>
+        public void PrewarmPooledVisuals()
+        {
+            if (trajectoryMode == TrajectoryMode.Arced) return;
+            string trimmedKey = string.IsNullOrEmpty(poolKey) ? "" : poolKey.Trim().ToLowerInvariant();
+            if (trimmedKey.Contains("bolt") || trimmedKey.Contains("arrow") ||
+                trimmedKey.Contains("throw") || trimmedKey.Contains("fireball") ||
+                trimmedKey.Contains("acid") || trimmedKey.Contains("plasma"))
+            {
+                return;
+            }
+
+            StylizedGunVfx.PrewarmBulletVfx(transform, ref _stylizedBulletRenderer, ref _stylizedBulletMpb);
+        }
 
         private void OnEnable()
         {
@@ -573,6 +611,7 @@ namespace TheLastEmpire
                     if (child == transform) continue;
                     if (child.name.Equals("Sphere", System.StringComparison.OrdinalIgnoreCase)) continue;
                     if (child.name.Equals("FrontLight", System.StringComparison.OrdinalIgnoreCase)) continue;
+                    if (child.name.Equals("StylizedBulletVfx", System.StringComparison.OrdinalIgnoreCase)) continue;
 
                     string cName = child.name.Trim().ToLower();
                     string cNorm = NormalizeVisualKey(cName);
@@ -651,6 +690,45 @@ namespace TheLastEmpire
             {
                 bulletLight.enabled = false;
             }
+
+            if (_stylizedBulletRenderer != null)
+            {
+                _stylizedBulletRenderer.gameObject.SetActive(false);
+            }
+        }
+
+        private void RefreshStylizedBulletVfx()
+        {
+            bool enable = ShouldUseStylizedBulletVfx();
+            StylizedGunVfx.ConfigureProjectileBulletVfx(
+                transform,
+                _trail,
+                _weaponName,
+                _activeIsExplosive,
+                enable,
+                ref _stylizedBulletRenderer,
+                ref _stylizedBulletMpb);
+        }
+
+        private bool ShouldUseStylizedBulletVfx()
+        {
+            if (trajectoryMode == TrajectoryMode.Arced) return false;
+            if (IsEnemyShot) return false;
+
+            string vis = (_activeVisualId ?? "").Trim().ToLowerInvariant();
+            if (vis == "flamecone" || vis == "hidden") return false;
+
+            string visNorm = NormalizeVisualKey(vis);
+            if (visNorm == "arrow" || visNorm == "grenade") return false;
+
+            string wep = (_weaponName ?? "").Trim().ToLowerInvariant();
+            if (wep.Contains("flame") || wep.Contains("bow") || wep.Contains("grenade") ||
+                wep.Contains("molotov") || wep.Contains("dynamite") || wep.Contains("fireball"))
+            {
+                return false;
+            }
+
+            return true;
         }
 
         private static string NormalizeVisualKey(string rawId)
@@ -736,6 +814,8 @@ namespace TheLastEmpire
                     transform.forward = direction.normalized;
                 }
             }
+
+            RefreshStylizedBulletVfx();
         }
 
         public void SetVisualOnly(bool visualOnly)
@@ -746,6 +826,10 @@ namespace TheLastEmpire
         public void SetEnemyProjectile(bool isEnemy)
         {
             _isEnemyProjectile = isEnemy;
+            if (isEnemy && _stylizedBulletRenderer != null)
+            {
+                _stylizedBulletRenderer.gameObject.SetActive(false);
+            }
         }
 
         public bool IsEnemyShot => _isEnemyProjectile || (_owner != null && _owner.CompareTag("Enemy"));
@@ -1038,11 +1122,16 @@ namespace TheLastEmpire
             {
                 bulletLight.enabled = false;
             }
-
-            if (!string.IsNullOrEmpty(poolKey) && ObjectPoolManager.Instance != null)
+            if (_stylizedBulletRenderer != null && _stylizedBulletRenderer.gameObject.activeSelf)
             {
-                _rb.linearVelocity = Vector3.zero;
-                ObjectPoolManager.Instance.ReturnToPool(poolKey, gameObject);
+                _stylizedBulletRenderer.gameObject.SetActive(false);
+            }
+
+            string trimmedKey = string.IsNullOrEmpty(poolKey) ? "" : poolKey.Trim();
+            if (!string.IsNullOrEmpty(trimmedKey) && ObjectPoolManager.Instance != null)
+            {
+                if (_rb != null) _rb.linearVelocity = Vector3.zero;
+                ObjectPoolManager.Instance.ReturnToPool(trimmedKey, gameObject);
             }
             else
             {
