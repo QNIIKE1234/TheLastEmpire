@@ -1472,8 +1472,8 @@ namespace TheLastEmpire
         }
 
         /// <summary>
-        /// Builds a clean 3D ground-projected Tactical Flashlight SpotLight rig (zero milky mesh wash)
-        /// shared by both the local player and remote Co-op teammates.
+        /// Builds a clean 3D Tactical Flashlight SpotLight rig (zero hazy cone mesh; crisp cone visibility is opened
+        /// directly through the night darkness overlay) shared by both Local & Co-op teammates.
         /// </summary>
         public static GameObject CreateFlashlightConeRig(Transform parent, string name, out Light spotLight, out Material coneMat)
         {
@@ -1483,19 +1483,18 @@ namespace TheLastEmpire
                 root.transform.SetParent(parent, false);
             }
 
-            // Pure 3D Tactical SpotLight positioned so its cone intersects the flat ground as a TRUE forward wedge/cone
-            // starting right in front of the player (z ~ 0.5m) and fanning cleanly outward (no floating round circle or dark gap!)
+            // Clean 3D SpotLight clearly in front of the player to illuminate 3D ground, props & enemies inside the darkness cone cutout
             GameObject spotObj = new GameObject("SpotLight");
             spotObj.transform.SetParent(root.transform, false);
-            spotObj.transform.localPosition = new Vector3(0f, 0.80f, -0.45f);
-            spotObj.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+            spotObj.transform.localPosition = new Vector3(0f, 1.45f, 0.75f);
+            spotObj.transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
             spotLight = spotObj.AddComponent<Light>();
             spotLight.type = LightType.Spot;
-            spotLight.color = new Color(1.0f, 0.96f, 0.86f);
+            spotLight.color = new Color(0.96f, 0.98f, 1.0f);
             spotLight.spotAngle = 56f;
-            spotLight.innerSpotAngle = 22f;
-            spotLight.range = 16f;
-            spotLight.intensity = 44f;
+            spotLight.innerSpotAngle = 24f;
+            spotLight.range = 15f;
+            spotLight.intensity = 16f;
             spotLight.shadows = LightShadows.None;
 
             coneMat = null;
@@ -1506,10 +1505,12 @@ namespace TheLastEmpire
         {
             float a = Mathf.Clamp01(alpha01);
             float rm = Mathf.Clamp(rangeMultiplier, 0.5f, 1.25f);
+            float dimMult = rm < 0.99f ? 0.78f : 1f;
+
             if (spotLight != null)
             {
-                spotLight.range = 16f * rm;
-                spotLight.intensity = 44f * a * (rm < 0.99f ? 0.78f : 1f);
+                spotLight.range = 15f * rm;
+                spotLight.intensity = 16f * a * dimMult;
             }
         }
 

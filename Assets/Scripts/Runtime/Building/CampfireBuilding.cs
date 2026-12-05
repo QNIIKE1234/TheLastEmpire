@@ -29,20 +29,20 @@ namespace TheLastEmpire
             get => fireLight;
             set => fireLight = value;
         }
-        [SerializeField] private float minIntensity = 5.5f;
-        [SerializeField] private float maxIntensity = 8.0f;
+        [SerializeField] private float minIntensity = 4.5f;
+        [SerializeField] private float maxIntensity = 6.5f;
         [SerializeField] private float lightRange = 18.0f;
         [SerializeField] private Color lightColor = new Color(1.0f, 0.68f, 0.30f);
 
         [Header("Night Vision Expansion")]
-        [Tooltip("เปอร์เซ็นต์ขยายระยะการมองเห็นตอนกลางคืนเมื่ออยู่ใกล้กองไฟ (0.70 = +70%)")]
-        [SerializeField] private float nightVisionBonus = 0.70f;
+        [Tooltip("เปอร์เซ็นต์ขยายระยะการมองเห็นตอนกลางคืนเมื่ออยู่ใกล้กองไฟ")]
+        [SerializeField] private float nightVisionBonus = 0.35f;
 
         [Tooltip("รัศมีตรวจจับว่าผู้เล่นอยู่ใกล้กองไฟ (เมตร)")]
-        [SerializeField] private float visionAuraRadius = 14.0f;
+        [SerializeField] private float visionAuraRadius = 8.5f;
 
-        [Tooltip("รัศมีวงสว่างของกองไฟบนหน้าจอ Shader เทียบเท่าระยะเลนส์ Night Vision")]
-        [SerializeField] private float lightHoleRadius = 0.92f;
+        [Tooltip("รัศมีวงสว่างของกองไฟบนหน้าจอ Shader (+30% พร้อมขอบเฟดนุ่ม)")]
+        [SerializeField] private float lightHoleRadius = 0.73f;
 
         public float VisionAuraRadius => visionAuraRadius;
         public float NightVisionBonus => nightVisionBonus;

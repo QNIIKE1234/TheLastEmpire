@@ -1,14 +1,14 @@
-่้Shader "Custom/NightDarknessOverlay"
+Shader "Custom/NightDarknessOverlay"
 {
     Properties
     {
         [HideInInspector] _MainTex("Texture", 2D) = "white" {}
         [HideInInspector] _Color("Color", Color) = (1, 1, 1, 1)
-        _NightColor("Night Ambiance Color", Color) = (0.01, 0.02, 0.04, 1.0)
+        _NightColor("Night Ambiance Color", Color) = (0.004, 0.008, 0.016, 1.0)
         _DuskColor("Dusk Sunset Tint", Color) = (0.9, 0.45, 0.15, 0.35)
-        _InnerRadius("Inner Bright Radius", Range(0.05, 0.5)) = 0.10
-        _OuterRadius("Outer Fade Radius", Range(0.15, 1.2)) = 0.45
-        _MaxDarkness("Max Darkness (90% Dark)", Range(0.3, 0.98)) = 0.90
+        _InnerRadius("Inner Bright Radius", Range(0.02, 0.5)) = 0.05
+        _OuterRadius("Outer Fade Radius", Range(0.10, 1.2)) = 0.225
+        _MaxDarkness("Max Darkness (96% Dark)", Range(0.3, 0.99)) = 0.96
         _FlickerAmount("Torch Flicker Amount", Range(0, 0.04)) = 0.008
     }
 
@@ -92,10 +92,10 @@
                 if (dist < 0.001) return 0.0;
 
                 float cosAng = dot(d / dist, dir);
-                // Crisp conical flashlight beam (~21 deg bright inner core, feathering cleanly out to ~32 deg)
-                float angMask = smoothstep(0.845, 0.935, cosAng);
+                // Soft conical flashlight beam cutout with smooth darkness fade at the edges
+                float angMask = smoothstep(0.79, 0.935, cosAng);
                 float nearMask = smoothstep(0.004, 0.028, dist);
-                float farMask = 1.0 - smoothstep(coneReach * 0.45, coneReach, dist);
+                float farMask = 1.0 - smoothstep(coneReach * 0.42, coneReach, dist);
                 return angMask * nearMask * farMask * strength;
             }
 
@@ -125,23 +125,20 @@
                 // Slightly tighten personal back-halo while directional Tactical Flashlight is ON so the forward cone reads crisply
                 float haloScale = lerp(1.0, 0.62, flashlight);
                 float inner = max(0.01, (_InnerRadius * haloScale) + flicker);
-                float outer = max(inner + 0.06, (_OuterRadius * haloScale) + flicker);
+                float outer = max(inner + 0.04, (_OuterRadius * haloScale) + flicker);
 
                 float playerFalloff = smoothstep(inner, outer, dist);
                 float finalFalloff = playerFalloff;
 
-                // 2. Campfire dynamic Night-Vision-wide light cut-through anchored directly on the Campfire itself!
+                // 2. Campfire dynamic Night-Vision-sized light zone anchored directly on the Campfire itself!
+                // Soft smooth fade from clear center around the campfire out into night darkness.
                 float campfireMask = 1.0;
                 if (_GlobalCampfireScreenPos.w > 0.5)
                 {
-                    float2 cDiff = input.uv - _GlobalCampfireScreenPos.xy;
-                    cDiff.x *= _GlobalAspect;
-                    float cDist = length(cDiff);
-                    float cRadius = max(0.35, _GlobalCampfireScreenPos.z);
-                    float cFlicker = flicker * 0.65;
-                    float cInner = max(0.05, cRadius * 0.68 + cFlicker);
-                    float cOuter = max(cInner + 0.14, cRadius + cFlicker);
-                    campfireMask = smoothstep(cInner, cOuter, cDist);
+                    float cfScale = max(0.25, _GlobalCampfireScreenPos.z / 0.56);
+                    float2 cfUv = ((input.uv - _GlobalCampfireScreenPos.xy) * 2.0 * float2(1.04, 0.98)) / cfScale;
+                    float cfDist = length(cfUv);
+                    campfireMask = pow(smoothstep(0.50, 1.25, cfDist + flicker * 1.6), 1.15);
                     finalFalloff = min(finalFalloff, campfireMask);
                 }
 
@@ -168,7 +165,7 @@
                 finalFalloff = pow(finalFalloff, 1.2);
 
                 float hasTorch = saturate(max(_GlobalHasTorchLight, anyFlashlight));
-                float maxDark = lerp(0.96, _MaxDarkness, hasTorch);
+                float maxDark = lerp(0.985, _MaxDarkness, hasTorch);
                 float darkness = lerp(maxDark, finalFalloff * maxDark, hasTorch);
                 // Campfire ALWAYS clears night darkness around itself even if player's personal torch is OFF!
                 darkness *= campfireMask;
@@ -198,7 +195,7 @@
                     float rimEdge = smoothstep(0.92, 1.08, nvgDist);
                     float3 lensRgb = lerp(float3(0.16, 0.92, 0.36) * scanline, float3(0.02, 0.18, 0.06), rimEdge * 0.85);
                     float3 nvgRgb = lerp(lensRgb, _NightColor.rgb, nvgCornerMask);
-                    float nvgAlpha = nvg * lerp(0.045, 0.94, nvgCornerMask);
+                    float nvgAlpha = nvg * lerp(0.045, 0.97, nvgCornerMask);
                     outRgb = lerp(outRgb, nvgRgb, nvg);
                     outAlpha = saturate(max(outAlpha, nvgAlpha));
                 }

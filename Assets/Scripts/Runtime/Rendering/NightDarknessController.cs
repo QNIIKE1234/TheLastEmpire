@@ -24,11 +24,11 @@ namespace TheLastEmpire
 
         [Header("Gradual Distance Falloff & Environment Visibility")]
         [Tooltip("Center bright radius around player")]
-        [Range(0.05f, 0.4f)] public float innerRadius = 0.10f;
+        [Range(0.02f, 0.4f)] public float innerRadius = 0.05f;
         [Tooltip("Outer fade radius where darkness reaches max level")]
-        [Range(0.15f, 1.2f)] public float outerRadius = 0.45f;
-        [Tooltip("Max darkness opacity outside light (0.90 = 90% dark)")]
-        [Range(0.3f, 0.98f)] public float maxDarkness = 0.90f;
+        [Range(0.10f, 1.2f)] public float outerRadius = 0.225f;
+        [Tooltip("Max darkness opacity outside light (0.96 = 96% dark)")]
+        [Range(0.3f, 0.99f)] public float maxDarkness = 0.96f;
 
         private PlayerController _cachedPlayer;
         private float _playerSearchTimer = 0f;
@@ -242,12 +242,12 @@ namespace TheLastEmpire
             float currentOuter = outerRadius * _currentVisionMultiplier;
             float currentMaxDarkness = maxDarkness;
 
-            // ส่งพิกัดของกองไฟเข้า Shader เพื่อเปิดวงสว่างขนาดเท่า Night Vision ออกมาจากตัวกองไฟเอง (margin กว้างกันไฟดับกระตุกตอนเดินออกขอบจอ)
+            // ส่งพิกัดของกองไฟเข้า Shader เพื่อเปิดวงสว่าง (+30% พร้อมขอบเฟดนุ่ม) ออกมาจากตัวกองไฟเอง
             Camera mainCam = Camera.main;
-            if (closestCampfire != null && mainCam != null && closestDist < 55f)
+            if (closestCampfire != null && mainCam != null && closestDist < 36f)
             {
                 Vector3 vp = mainCam.WorldToViewportPoint(closestCampfire.transform.position + Vector3.up * 0.4f);
-                if (vp.z > 0 && vp.x >= -1.2f && vp.x <= 2.2f && vp.y >= -1.2f && vp.y <= 2.2f)
+                if (vp.z > 0 && vp.x >= -0.95f && vp.x <= 1.95f && vp.y >= -0.95f && vp.y <= 1.95f)
                 {
                     Shader.SetGlobalVector(PropCampfireScreenPos, new Vector4(vp.x, vp.y, closestCampfire.LightHoleRadius, 1f));
                 }
