@@ -51,6 +51,7 @@ namespace TheLastEmpire
         [Header("Transition UI (Optional)")]
         [SerializeField] private GameObject transitionScreen;
 
+        public static readonly System.Collections.Generic.List<TransitionPortal> ActivePortals = new System.Collections.Generic.List<TransitionPortal>();
         public static TransitionDirection LastTransitionEntryDirection { get; private set; } = TransitionDirection.South;
         public static Vector3 LastPlayerWarpInPos { get; private set; } = new Vector3(0, 0.5f, -6f);
         public static bool HasValidWarpHistory { get; private set; } = false;
@@ -95,8 +96,17 @@ namespace TheLastEmpire
             return true;
         }
 
+        private void OnEnable()
+        {
+            if (IsWorldPortal(this) && !ActivePortals.Contains(this))
+            {
+                ActivePortals.Add(this);
+            }
+        }
+
         private void OnDisable()
         {
+            ActivePortals.Remove(this);
             // Portal hidden/disabled (no path in this stage) -> never keep a stale "in range" flag
             _playerInRange = false;
         }
@@ -158,6 +168,7 @@ namespace TheLastEmpire
 
         private void OnDestroy()
         {
+            ActivePortals.Remove(this);
             if (WorldMapManager.Instance != null)
             {
                 WorldMapManager.Instance.OnStageChanged -= UpdatePortalVisibility;

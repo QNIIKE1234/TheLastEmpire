@@ -171,9 +171,15 @@ namespace TheLastEmpire
         // ซอมบี้ระดับบอสและ Tank เปิดใช้งานระบบเดินอ้อมสิ่งกีดขวางอัจฉริยะ
         public override bool UseSmartObstacleAvoidance => useSmartObstacleAvoidance || HasHeavyBossKit;
 
+        private static readonly System.Collections.Generic.List<ZombieAI> s_activeLeaders = new System.Collections.Generic.List<ZombieAI>();
+
         protected override void OnEnable()
         {
             base.OnEnable();
+            if (zombieType == ZombieType.Leader && !s_activeLeaders.Contains(this))
+            {
+                s_activeLeaders.Add(this);
+            }
             HideBossTelegraphVisual();
             HideBoomerTelegraphVisual();
             _isExploding = false;
@@ -835,16 +841,16 @@ namespace TheLastEmpire
 
             if (zombieType == ZombieType.Leader) return; // Leaders cannot buff themselves
 
-            // Find if any Zombie Leaders are close
-            ZombieAI[] allZombies = Object.FindObjectsByType<ZombieAI>(FindObjectsSortMode.None);
+            // Check only active Zombie Leaders via static registry (O(Leaders), zero FindObjectsByType/GC)
             _hasLeaderBuff = false;
-
-            foreach (var zombie in allZombies)
+            float buffSqr = buffRadius * buffRadius;
+            Vector3 myPos = transform.position;
+            for (int i = 0; i < s_activeLeaders.Count; i++)
             {
-                if (zombie != null && zombie.zombieType == ZombieType.Leader && zombie != this)
+                ZombieAI leader = s_activeLeaders[i];
+                if (leader != null && leader != this && leader.isActiveAndEnabled && leader.zombieType == ZombieType.Leader)
                 {
-                    float dist = Vector3.Distance(transform.position, zombie.transform.position);
-                    if (dist <= buffRadius)
+                    if ((myPos - leader.transform.position).sqrMagnitude <= buffSqr)
                     {
                         _hasLeaderBuff = true;
                         break;
@@ -869,6 +875,7 @@ namespace TheLastEmpire
 
         protected override void OnDisable()
         {
+            s_activeLeaders.Remove(this);
             base.OnDisable();
             HideBossTelegraphVisual();
             _isStompTelegraphing = false;
@@ -912,6 +919,7 @@ namespace TheLastEmpire
 
         protected override void OnDestroy()
         {
+            s_activeLeaders.Remove(this);
             HideBossTelegraphVisual();
             HideBoomerTelegraphVisual();
             base.OnDestroy();

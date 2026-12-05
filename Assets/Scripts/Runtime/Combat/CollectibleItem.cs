@@ -62,6 +62,23 @@ namespace TheLastEmpire
         /// - ปิดแม่เหล็กดูดอัตโนมัติ (ไม่ดูดกลับเข้าตัว)
         /// - ต้องเดินเข้าใกล้แล้วกด [E] เพื่อเก็บเข้ากระเป๋า (เก็บทีเดียวได้ครบทั้งจำนวน เช่น x100)
         /// </summary>
+        public static readonly System.Collections.Generic.List<CollectibleItem> ActiveCollectibles = new System.Collections.Generic.List<CollectibleItem>();
+
+        private void OnEnable()
+        {
+            if (!ActiveCollectibles.Contains(this)) ActiveCollectibles.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            ActiveCollectibles.Remove(this);
+        }
+
+        private void OnDestroy()
+        {
+            ActiveCollectibles.Remove(this);
+        }
+
         public void ConfigureAsPlayerDroppedItem()
         {
             RequireManualPickup = true;
@@ -360,39 +377,7 @@ namespace TheLastEmpire
             }
         }
 
-        private void OnGUI()
-        {
-            // LootUI now handles the sleek key-only "E" hint for manual-pickup items.
-            if (LootUI.HasInstance) return;
-            if (_isCollected || !RequireManualPickup || promptText != null) return;
-            if (_playerTransform == null || !IsPlayerInRange()) return;
-            if (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) return;
-
-            Camera cam = Camera.main;
-            if (cam == null) return;
-
-            Vector3 screenPos = cam.WorldToScreenPoint(transform.position + Vector3.up * 0.9f);
-            if (screenPos.z <= 0f) return;
-
-            if (_manualPromptStyle == null)
-            {
-                _manualPromptStyle = new GUIStyle(GUI.skin.box)
-                {
-                    fontSize = 13,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleCenter
-                };
-                _manualPromptStyle.normal.textColor = new Color(1f, 0.92f, 0.25f, 1f);
-            }
-
-            string label = isMoney ? $"[E] Pick up ${moneyAmount}" : $"[E] Pick up {itemName} x{quantity}";
-            float width = Mathf.Max(160f, label.Length * 8.5f);
-            Rect rect = new Rect(screenPos.x - width * 0.5f, Screen.height - screenPos.y - 26f, width, 26f);
-            Color prevBg = GUI.backgroundColor;
-            GUI.backgroundColor = new Color(0.06f, 0.08f, 0.12f, 0.90f);
-            GUI.Box(rect, label, _manualPromptStyle);
-            GUI.backgroundColor = prevBg;
-        }
+        // Legacy OnGUI() prompt removed: LootUI handles all world pickup prompts cleanly without per-item OnGUI overhead.
 
         private void OnTriggerEnter(Collider other)
         {

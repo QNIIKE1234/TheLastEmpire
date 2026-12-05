@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using TheLastEmpire.Network;
 
@@ -69,6 +70,11 @@ namespace TheLastEmpire
             }
         }
 
+        public static readonly List<BuildingDoorWarpTrigger> ActiveTriggers = new List<BuildingDoorWarpTrigger>();
+        private static readonly Dictionary<InteriorTheme, Material> s_sharedBeaconMaterials = new Dictionary<InteriorTheme, Material>();
+        private const float BeaconLightActiveSqrDist = 100f; // Enable DoorGlowLight only within 10m of local player
+        private const float TriggerCheckMaxSqrDist = 25f;    // Skip ClosestPoint physics query when player > 5m away
+
         private GameObject _beaconRoot;
         private Light _beaconLight;
         private Color _beaconColor = new Color(1f, 0.80f, 0.36f, 1f);
@@ -107,6 +113,7 @@ namespace TheLastEmpire
 
         private void OnEnable()
         {
+            if (!ActiveTriggers.Contains(this)) ActiveTriggers.Add(this);
             BuildingInteractionRegistry.Register(this);
             // If placed manually in a scene with alwaysEnterable=true and never configured by EnvironmentManager
             if (alwaysEnterable && !_wasConfiguredByManager)
@@ -126,12 +133,14 @@ namespace TheLastEmpire
 
         private void OnDisable()
         {
+            ActiveTriggers.Remove(this);
             _localPlayerInTrigger = false;
             BuildingInteractionRegistry.Unregister(this);
         }
 
         private void OnDestroy()
         {
+            ActiveTriggers.Remove(this);
             BuildingInteractionRegistry.Unregister(this);
         }
 
@@ -250,14 +259,20 @@ namespace TheLastEmpire
                 Renderer rend = matObj.GetComponent<Renderer>();
                 if (rend != null && shader != null)
                 {
-                    Material m = new Material(shader);
-                    m.color = _beaconColor * 0.85f;
-                    if (m.HasProperty("_EmissionColor"))
+                    rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    rend.receiveShadows = false;
+                    if (!s_sharedBeaconMaterials.TryGetValue(Theme, out Material sharedMat) || sharedMat == null)
                     {
-                        m.EnableKeyword("_EMISSION");
-                        m.SetColor("_EmissionColor", _beaconColor * 1.15f);
+                        sharedMat = new Material(shader) { name = $"DoorBeacon_{Theme}" };
+                        sharedMat.color = _beaconColor * 0.85f;
+                        if (sharedMat.HasProperty("_EmissionColor"))
+                        {
+                            sharedMat.EnableKeyword("_EMISSION");
+                            sharedMat.SetColor("_EmissionColor", _beaconColor * 1.15f);
+                        }
+                        s_sharedBeaconMaterials[Theme] = sharedMat;
                     }
-                    rend.material = m;
+                    rend.sharedMaterial = sharedMat;
                 }
 
                 GameObject lightObj = new GameObject("DoorGlowLight");
@@ -269,6 +284,8 @@ namespace TheLastEmpire
                 _beaconLight.range = 4.0f;
                 _beaconLight.intensity = 1.75f;
                 _beaconLight.shadows = LightShadows.None;
+                // Keep off by default until local player comes within 10m (prevents 50+ simultaneous URP point lights!)
+                _beaconLight.enabled = false;
             }
 
             _beaconRoot.SetActive(true);
@@ -307,28 +324,53 @@ namespace TheLastEmpire
 
         private void Update()
         {
-            if (_beaconLight != null && _beaconRoot != null && _beaconRoot.activeSelf)
-            {
-                _beaconLight.intensity = 1.75f * (0.82f + 0.18f * Mathf.Sin(Time.time * 2.6f));
-            }
-
             // Safety sync against missed exit / spawn-inside-trigger edge cases
             if (!_isUnlockedInStage && !alwaysEnterable)
             {
                 _localPlayerInTrigger = false;
+                if (_beaconLight != null && _beaconLight.enabled) _beaconLight.enabled = false;
                 return;
             }
 
             if (BuildingInteriorManager.IsInsideInterior)
             {
                 _localPlayerInTrigger = false;
+                if (_beaconLight != null && _beaconLight.enabled) _beaconLight.enabled = false;
                 return;
             }
 
             PlayerController localPlayer = PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
-            if (localPlayer != null && _triggerCollider != null && _triggerCollider.enabled)
+            if (localPlayer == null) return;
+
+            Vector3 pPos = localPlayer.transform.position;
+            Vector3 myPos = transform.position;
+            float dx = pPos.x - myPos.x;
+            float dz = pPos.z - myPos.z;
+            float sqrDistXZ = dx * dx + dz * dz;
+
+            // Distance-cull DoorGlowLight so only doors within 10m of the player add URP real-time lights
+            if (_beaconLight != null && _beaconRoot != null && _beaconRoot.activeSelf)
             {
-                Vector3 pPos = localPlayer.transform.position;
+                bool shouldLight = sqrDistXZ <= BeaconLightActiveSqrDist;
+                if (_beaconLight.enabled != shouldLight)
+                {
+                    _beaconLight.enabled = shouldLight;
+                }
+                if (shouldLight)
+                {
+                    _beaconLight.intensity = 1.75f * (0.82f + 0.18f * Mathf.Sin(Time.time * 2.6f));
+                }
+            }
+
+            // Fast distance reject before calling expensive Collider.ClosestPoint
+            if (sqrDistXZ > TriggerCheckMaxSqrDist)
+            {
+                _localPlayerInTrigger = false;
+                return;
+            }
+
+            if (_triggerCollider != null && _triggerCollider.enabled)
+            {
                 Vector3 sample = new Vector3(pPos.x, _triggerCollider.bounds.center.y, pPos.z);
                 Vector3 closest = _triggerCollider.ClosestPoint(sample);
                 float sqrDist = (sample - closest).sqrMagnitude;

@@ -473,9 +473,9 @@ namespace TheLastEmpire
 
         private static bool IsLocalPlayerNearUnlockedDoor(Vector3 playerPos, float maxDist)
         {
-            BuildingDoorWarpTrigger[] doors = FindObjectsByType<BuildingDoorWarpTrigger>(FindObjectsSortMode.None);
+            var doors = BuildingDoorWarpTrigger.ActiveTriggers;
             float maxSqr = maxDist * maxDist;
-            for (int i = 0; i < doors.Length; i++)
+            for (int i = 0; i < doors.Count; i++)
             {
                 BuildingDoorWarpTrigger d = doors[i];
                 if (d == null || !d.isActiveAndEnabled) continue;

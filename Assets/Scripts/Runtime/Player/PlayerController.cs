@@ -1543,7 +1543,7 @@ namespace TheLastEmpire
             muzzleFlashLight.color = muzzleLightColor;
             muzzleFlashLight.range = muzzleLightRange;
             muzzleFlashLight.intensity = 0f;
-            muzzleFlashLight.shadows = LightShadows.Soft;
+            muzzleFlashLight.shadows = LightShadows.None;
             muzzleFlashLight.renderMode = LightRenderMode.ForcePixel;
             muzzleFlashLight.enabled = false;
         }
@@ -7497,6 +7497,9 @@ namespace TheLastEmpire
             Debug.Log($"[PlayerController] Added {amount} reserve ammo. Total: {(CurrentWeapon != null ? CurrentWeapon.currentReserveAmmo : _currentReserveAmmo)}");
         }
 
+        private float _interactionPromptTimer = 0f;
+        private const float InteractionPromptInterval = 0.08f; // 12.5 Hz (zero-GC static registries)
+
         private void UpdateInteractionPrompt()
         {
             bool isMenuOpen = PopUpManager.Instance != null && PopUpManager.Instance.HasActivePopUps;
@@ -7507,17 +7510,31 @@ namespace TheLastEmpire
                 _closestBuilding = null;
                 _closestContainer = null;
                 _closestNpc = null;
+                _interactionPromptTimer = 0f;
                 return;
             }
 
-            // 1. Scan Loot Containers
-            LootContainer[] containers = Object.FindObjectsByType<LootContainer>(FindObjectsSortMode.None);
+            _interactionPromptTimer -= Time.unscaledDeltaTime;
+            if (_interactionPromptTimer > 0f) return;
+            _interactionPromptTimer = InteractionPromptInterval;
+
+            Vector3 myPos = transform.position;
+
+            // 1. Scan Loot Containers (zero-GC static registry + fast XZ reject before Collider.ClosestPoint)
+            var containers = LootContainer.ActiveContainers;
             LootContainer closestContainer = null;
             float minContainerDist = float.MaxValue;
-            foreach (LootContainer container in containers)
+            for (int i = 0; i < containers.Count; i++)
             {
-                if (container == null) continue;
-                float dist = container.GetDistanceToPoint(transform.position);
+                LootContainer container = containers[i];
+                if (container == null || !container.isActiveAndEnabled) continue;
+                Vector3 cPos = container.transform.position;
+                float dx = myPos.x - cPos.x;
+                float dz = myPos.z - cPos.z;
+                // Wide 7m pre-filter accounts for large vehicles (bus/truck) while skipping distant containers
+                if (dx * dx + dz * dz > 49f) continue;
+
+                float dist = container.GetDistanceToPoint(myPos);
                 float radius = container.interactionRadius > 0f ? container.interactionRadius : 2.5f;
                 if (dist <= radius && dist < minContainerDist)
                 {
@@ -7526,15 +7543,16 @@ namespace TheLastEmpire
                 }
             }
 
-            // 2. Scan NPC Controllers
-            NPCController[] npcs = Object.FindObjectsByType<NPCController>(FindObjectsSortMode.None);
+            // 2. Scan NPC Controllers (zero-GC static registry)
+            var npcs = NPCController.ActiveNPCs;
             NPCController closestNpc = null;
             float minNpcDist = float.MaxValue;
-            foreach (NPCController npc in npcs)
+            for (int i = 0; i < npcs.Count; i++)
             {
-                if (npc != null && npc.CanInteract && npc.IsPlayerInRange(transform.position))
+                NPCController npc = npcs[i];
+                if (npc != null && npc.CanInteract && npc.IsPlayerInRange(myPos))
                 {
-                    float dist = Vector3.Distance(transform.position, npc.transform.position);
+                    float dist = Vector3.Distance(myPos, npc.transform.position);
                     if (dist < minNpcDist)
                     {
                         minNpcDist = dist;
@@ -7551,7 +7569,7 @@ namespace TheLastEmpire
                 var building = BuildingInteractionRegistry.ActiveInteractables[i];
                 if (building == null || !building.CanInteract || building.InteractionTransform == null) continue;
 
-                float dist = Vector3.Distance(transform.position, building.InteractionTransform.position);
+                float dist = Vector3.Distance(myPos, building.InteractionTransform.position);
                 if (dist <= building.InteractionDistance && dist < minBuildingDist)
                 {
                     minBuildingDist = dist;
@@ -7604,14 +7622,14 @@ namespace TheLastEmpire
                 }
             }
 
-            // Priority 0: TransitionPortal warp zone -> show "E"
+            // Priority 0: TransitionPortal warp zone -> show "E" (zero-GC static registry)
             if (WorldMapManager.Instance != null)
             {
-                TransitionPortal[] portals = Object.FindObjectsByType<TransitionPortal>(FindObjectsSortMode.None);
-                for (int i = 0; i < portals.Length; i++)
+                var portals = TransitionPortal.ActivePortals;
+                for (int i = 0; i < portals.Count; i++)
                 {
                     TransitionPortal portal = portals[i];
-                    if (TransitionPortal.IsWorldPortal(portal) && portal.IsPlayerInRange(this))
+                    if (portal != null && portal.IsPlayerInRange(this))
                     {
                         LootUI.Instance.ShowKeyHint("E", transform, Vector3.up * 2.1f);
                         return;
@@ -7619,17 +7637,17 @@ namespace TheLastEmpire
                 }
             }
 
-            // Check if a manual-pickup dropped item is in range ("E")
+            // Check if a manual-pickup dropped item is in range ("E") (zero-GC static registry)
             CollectibleItem closestManualItem = null;
             if (_bestInteractableType == TargetInteractableType.None)
             {
-                CollectibleItem[] droppedItems = Object.FindObjectsByType<CollectibleItem>(FindObjectsSortMode.None);
+                var droppedItems = CollectibleItem.ActiveCollectibles;
                 float minDropDist = float.MaxValue;
-                for (int i = 0; i < droppedItems.Length; i++)
+                for (int i = 0; i < droppedItems.Count; i++)
                 {
                     CollectibleItem item = droppedItems[i];
                     if (item == null || !item.RequireManualPickup || !item.IsPlayerInRange()) continue;
-                    float d = Vector3.Distance(transform.position, item.transform.position);
+                    float d = Vector3.Distance(myPos, item.transform.position);
                     if (d < minDropDist)
                     {
                         minDropDist = d;
@@ -7681,9 +7699,10 @@ namespace TheLastEmpire
                 return;
             }
 
-            NPCController[] npcs = Object.FindObjectsByType<NPCController>(FindObjectsSortMode.None);
-            foreach (NPCController npc in npcs)
+            var npcs = NPCController.ActiveNPCs;
+            for (int i = 0; i < npcs.Count; i++)
             {
+                NPCController npc = npcs[i];
                 if (npc != null && npc.CanInteract && npc.IsPlayerInRange(transform.position))
                 {
                     if (npc.HasDialogue)

@@ -11,18 +11,22 @@ namespace TheLastEmpire
         [SerializeField] private LayerMask checkLayers = ~0; // Cast against all layers
 
         private Transform _playerTransform;
-        private Camera _camera;
-        private Dictionary<Renderer, FadedObject> _fadedObjects = new Dictionary<Renderer, FadedObject>();
+        private readonly Dictionary<Renderer, FadedObject> _fadedObjects = new Dictionary<Renderer, FadedObject>();
+
+        // Pre-allocated zero-GC buffers
+        private readonly RaycastHit[] _hitBuffer = new RaycastHit[32];
+        private readonly List<Renderer> _rendererBuffer = new List<Renderer>(32);
+        private readonly List<Renderer> _activeRenderersBuffer = new List<Renderer>(32);
+        private readonly List<Renderer> _toRemoveBuffer = new List<Renderer>(32);
 
         private void Start()
         {
-            _camera = GetComponent<Camera>();
             FindPlayer();
         }
 
         private void FindPlayer()
         {
-            PlayerController player = Object.FindFirstObjectByType<PlayerController>();
+            PlayerController player = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
             if (player != null)
             {
                 _playerTransform = player.transform;
@@ -37,13 +41,13 @@ namespace TheLastEmpire
                 if (_playerTransform == null) return;
             }
 
-            // Raycast from camera to player
+            // Raycast from camera to player (zero-GC NonAlloc)
             Vector3 camPos = transform.position;
-            Vector3 playerPos = _playerTransform.position + new Vector3(0f, 0.8f, 0f); // Target torso level
+            Vector3 playerPos = _playerTransform.position + new Vector3(0f, 0.8f, 0f);
             Vector3 dir = playerPos - camPos;
             float distance = dir.magnitude;
+            if (distance <= 0.01f) return;
 
-            // Reset targeted state on all registered objects
             foreach (var pair in _fadedObjects)
             {
                 if (pair.Value != null)
@@ -52,55 +56,59 @@ namespace TheLastEmpire
                 }
             }
 
-            // Perform raycast
-            RaycastHit[] hits = Physics.RaycastAll(camPos, dir.normalized, distance, checkLayers);
-            foreach (RaycastHit hit in hits)
+            int hitCount = Physics.RaycastNonAlloc(camPos, dir / distance, _hitBuffer, distance, checkLayers, QueryTriggerInteraction.Ignore);
+            for (int h = 0; h < hitCount; h++)
             {
-                // Skip player, triggers, and ground/water
-                if (hit.collider == null || hit.collider.isTrigger) continue;
-                if (hit.collider.CompareTag("Player") || hit.collider.CompareTag("Enemy") || hit.collider.CompareTag("Ground")) continue;
+                Collider col = _hitBuffer[h].collider;
+                if (col == null || col.isTrigger) continue;
+                if (col.CompareTag("Player") || col.CompareTag("Enemy") || col.CompareTag("Ground")) continue;
 
-                // Find all renderers in the hit object or its parent/children
-                Transform rootHit = hit.transform;
-                
-                // If it is part of procedural generation, find the high-level parent under GeneratedEnvironment
+                Transform rootHit = _hitBuffer[h].transform;
                 if (rootHit.parent != null && rootHit.parent.name == "GeneratedEnvironment")
                 {
-                    // Keep rootHit as is
+                    // Keep rootHit
                 }
                 else if (rootHit.parent != null && rootHit.parent.parent != null && rootHit.parent.parent.name == "GeneratedEnvironment")
                 {
                     rootHit = rootHit.parent;
                 }
 
-                Renderer[] renderers = rootHit.GetComponentsInChildren<Renderer>(true);
-                foreach (Renderer rend in renderers)
+                _rendererBuffer.Clear();
+                rootHit.GetComponentsInChildren(true, _rendererBuffer);
+                for (int r = 0; r < _rendererBuffer.Count; r++)
                 {
+                    Renderer rend = _rendererBuffer[r];
                     if (rend == null || !rend.enabled) continue;
-                    
-                    // Register if not already tracked
-                    if (!_fadedObjects.ContainsKey(rend))
+
+                    if (!_fadedObjects.TryGetValue(rend, out FadedObject faded))
                     {
-                        _fadedObjects[rend] = new FadedObject(rend);
+                        faded = new FadedObject(rend);
+                        _fadedObjects[rend] = faded;
                     }
-                    _fadedObjects[rend].isTargeted = true;
+                    faded.isTargeted = true;
                 }
             }
 
-            // Clean up and update fade values
-            List<Renderer> toRemove = new List<Renderer>();
-            List<Renderer> activeRenderers = new List<Renderer>(_fadedObjects.Keys);
+            if (_fadedObjects.Count == 0) return;
 
-            foreach (Renderer rend in activeRenderers)
+            _toRemoveBuffer.Clear();
+            _activeRenderersBuffer.Clear();
+            foreach (var key in _fadedObjects.Keys)
             {
+                _activeRenderersBuffer.Add(key);
+            }
+
+            for (int i = 0; i < _activeRenderersBuffer.Count; i++)
+            {
+                Renderer rend = _activeRenderersBuffer[i];
                 FadedObject faded = _fadedObjects[rend];
                 if (rend == null || faded == null)
                 {
-                    toRemove.Add(rend);
+                    faded?.DestroyClonedMaterials();
+                    _toRemoveBuffer.Add(rend);
                     continue;
                 }
 
-                // Interpolate alpha
                 float target = faded.isTargeted ? targetAlpha : 1.0f;
                 float newAlpha = Mathf.MoveTowards(faded.currentAlpha, target, Time.deltaTime * fadeSpeed);
 
@@ -108,45 +116,37 @@ namespace TheLastEmpire
                 {
                     faded.ApplyAlpha(newAlpha);
                 }
-                else if (!faded.isTargeted && Mathf.Abs(faded.currentAlpha - 1.0f) < 0.01f)
+
+                if (!faded.isTargeted && faded.currentAlpha >= 0.995f)
                 {
-                    // Fully restored to opaque, clean up tracking
-                    faded.ApplyAlpha(1.0f);
-                    toRemove.Add(rend);
+                    // Restore original sharedMaterials and destroy cloned fade materials so SRP Batcher & VRAM stay clean!
+                    faded.CleanUp();
+                    _toRemoveBuffer.Add(rend);
                 }
             }
 
-            // Remove untracked objects
-            foreach (Renderer rend in toRemove)
+            for (int i = 0; i < _toRemoveBuffer.Count; i++)
             {
-                _fadedObjects.Remove(rend);
+                _fadedObjects.Remove(_toRemoveBuffer[i]);
             }
         }
 
         private void OnDestroy()
         {
-            // Restore everything on destroy
             foreach (var pair in _fadedObjects)
             {
-                if (pair.Value != null)
-                {
-                    pair.Value.CleanUp();
-                }
+                pair.Value?.CleanUp();
             }
             _fadedObjects.Clear();
         }
 
         private class FadedObject
         {
-            public Renderer renderer;
-            public List<Material> materials = new List<Material>();
-            public List<Color> originalColors = new List<Color>();
-            public List<float> originalSurfaces = new List<float>();
-            public List<int> originalSrcBlends = new List<int>();
-            public List<int> originalDstBlends = new List<int>();
-            public List<int> originalZWrites = new List<int>();
-            public List<int> originalQueues = new List<int>();
-            public List<string[]> originalKeywords = new List<string[]>();
+            public readonly Renderer renderer;
+            private readonly Material[] _originalSharedMaterials;
+            private readonly Material[] _clonedMaterials;
+            private readonly Color[] _originalColors;
+            private bool _cleanedUp = false;
 
             public float currentAlpha = 1.0f;
             public bool isTargeted = false;
@@ -154,72 +154,82 @@ namespace TheLastEmpire
             public FadedObject(Renderer rend)
             {
                 renderer = rend;
-                foreach (Material mat in rend.materials)
+                _originalSharedMaterials = rend.sharedMaterials;
+                int count = _originalSharedMaterials != null ? _originalSharedMaterials.Length : 0;
+                _clonedMaterials = new Material[count];
+                _originalColors = new Color[count];
+
+                for (int i = 0; i < count; i++)
                 {
-                    materials.Add(mat);
-                    originalColors.Add(mat.HasProperty("_Color") ? mat.color : (mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : Color.white));
-                    originalSurfaces.Add(mat.HasProperty("_Surface") ? mat.GetFloat("_Surface") : 0f);
-                    originalSrcBlends.Add(mat.HasProperty("_SrcBlend") ? mat.GetInt("_SrcBlend") : (int)UnityEngine.Rendering.BlendMode.One);
-                    originalDstBlends.Add(mat.HasProperty("_DstBlend") ? mat.GetInt("_DstBlend") : (int)UnityEngine.Rendering.BlendMode.Zero);
-                    originalZWrites.Add(mat.HasProperty("_ZWrite") ? mat.GetInt("_ZWrite") : 1);
-                    originalQueues.Add(mat.renderQueue);
-                    originalKeywords.Add(mat.shaderKeywords);
+                    Material src = _originalSharedMaterials[i];
+                    if (src == null) continue;
+
+                    Material clone = new Material(src);
+                    clone.SetFloat("_Surface", 1f);
+                    clone.SetFloat("_Blend", 0f);
+                    clone.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    clone.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    clone.SetInt("_ZWrite", 0);
+                    clone.DisableKeyword("_ALPHATEST_ON");
+                    clone.EnableKeyword("_ALPHABLEND_ON");
+                    clone.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry + 100;
+
+                    _clonedMaterials[i] = clone;
+                    _originalColors[i] = src.HasProperty("_BaseColor")
+                        ? src.GetColor("_BaseColor")
+                        : (src.HasProperty("_Color") ? src.color : Color.white);
+                }
+
+                if (count > 0)
+                {
+                    rend.sharedMaterials = _clonedMaterials;
                 }
             }
 
             public void ApplyAlpha(float alpha)
             {
                 currentAlpha = alpha;
-                for (int i = 0; i < materials.Count; i++)
+                for (int i = 0; i < _clonedMaterials.Length; i++)
                 {
-                    Material mat = materials[i];
+                    Material mat = _clonedMaterials[i];
                     if (mat == null) continue;
 
-                    if (alpha < 0.99f)
-                    {
-                        mat.SetFloat("_Surface", 1); // Transparent
-                        mat.SetFloat("_Blend", 0); // Alpha blend
-                        mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                        mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                        mat.SetInt("_ZWrite", 0);
-                        mat.DisableKeyword("_ALPHATEST_ON");
-                        mat.EnableKeyword("_ALPHABLEND_ON");
-                        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry + 100;
-                    }
-                    else
-                    {
-                        mat.SetFloat("_Surface", originalSurfaces[i]);
-                        mat.SetInt("_SrcBlend", originalSrcBlends[i]);
-                        mat.SetInt("_DstBlend", originalDstBlends[i]);
-                        mat.SetInt("_ZWrite", originalZWrites[i]);
-                        mat.renderQueue = originalQueues[i];
-                        
-                        foreach (string kw in originalKeywords[i])
-                        {
-                            mat.EnableKeyword(kw);
-                        }
-                        if (originalSurfaces[i] == 0f)
-                        {
-                            mat.DisableKeyword("_ALPHABLEND_ON");
-                        }
-                    }
-
-                    Color col = originalColors[i];
-                    col.a = originalColors[i].a * alpha;
-                    if (mat.HasProperty("_Color"))
-                    {
-                        mat.color = col;
-                    }
-                    else if (mat.HasProperty("_BaseColor"))
+                    Color col = _originalColors[i];
+                    col.a = _originalColors[i].a * alpha;
+                    if (mat.HasProperty("_BaseColor"))
                     {
                         mat.SetColor("_BaseColor", col);
+                    }
+                    else if (mat.HasProperty("_Color"))
+                    {
+                        mat.color = col;
                     }
                 }
             }
 
             public void CleanUp()
             {
-                ApplyAlpha(1.0f);
+                if (_cleanedUp) return;
+                _cleanedUp = true;
+
+                if (renderer != null && _originalSharedMaterials != null)
+                {
+                    renderer.sharedMaterials = _originalSharedMaterials;
+                }
+                DestroyClonedMaterials();
+            }
+
+            public void DestroyClonedMaterials()
+            {
+                if (_clonedMaterials == null) return;
+                for (int i = 0; i < _clonedMaterials.Length; i++)
+                {
+                    if (_clonedMaterials[i] != null)
+                    {
+                        Destroy(_clonedMaterials[i]);
+                        _clonedMaterials[i] = null;
+                    }
+                }
             }
         }
     }

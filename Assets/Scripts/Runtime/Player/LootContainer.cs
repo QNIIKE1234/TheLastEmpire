@@ -39,6 +39,8 @@ namespace TheLastEmpire
 
     public class LootContainer : MonoBehaviour
     {
+        public static readonly List<LootContainer> ActiveContainers = new List<LootContainer>();
+
         [Header("Loot Container Details")]
         [Tooltip("Name of the container displayed in the UI (e.g. Wooden Crate, Locker, Dead Corpse).")]
         public string containerName = "Wood Crate";
@@ -199,6 +201,21 @@ namespace TheLastEmpire
                 itemsInside[slotIndex] = slot;
             }
             return true;
+        }
+
+        private void OnEnable()
+        {
+            if (!ActiveContainers.Contains(this)) ActiveContainers.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            ActiveContainers.Remove(this);
+        }
+
+        private void OnDestroy()
+        {
+            ActiveContainers.Remove(this);
         }
 
         private void Start()

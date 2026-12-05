@@ -171,6 +171,19 @@ namespace TheLastEmpire
             }
         }
 
+        public static readonly System.Collections.Generic.List<NPCController> ActiveNPCs = new System.Collections.Generic.List<NPCController>();
+        private float _fallbackPlayerFindTimer = 0f;
+
+        private void OnEnable()
+        {
+            if (!ActiveNPCs.Contains(this)) ActiveNPCs.Add(this);
+        }
+
+        private void OnDestroy()
+        {
+            ActiveNPCs.Remove(this);
+        }
+
         private void Update()
         {
             PlayerController localPlayer = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
@@ -180,8 +193,13 @@ namespace TheLastEmpire
             }
             else if (_playerTransform == null)
             {
-                PlayerController player = UnityEngine.Object.FindFirstObjectByType<PlayerController>();
-                if (player != null && !player.IsRemotePlayer) _playerTransform = player.transform;
+                _fallbackPlayerFindTimer -= Time.deltaTime;
+                if (_fallbackPlayerFindTimer <= 0f)
+                {
+                    _fallbackPlayerFindTimer = 1.0f;
+                    PlayerController player = UnityEngine.Object.FindFirstObjectByType<PlayerController>();
+                    if (player != null && !player.IsRemotePlayer) _playerTransform = player.transform;
+                }
             }
 
             // For cool stand pose & Talk animation, react to the closest visible player (local OR co-op teammate!)
@@ -309,6 +327,7 @@ namespace TheLastEmpire
 
         private void OnDisable()
         {
+            ActiveNPCs.Remove(this);
             if (LootUI.HasInstance)
             {
                 LootUI.Instance.HideDialogHint(transform);

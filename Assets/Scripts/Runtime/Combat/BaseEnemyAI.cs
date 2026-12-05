@@ -508,10 +508,13 @@ namespace TheLastEmpire
             enemyAnimator.CrossFadeInFixedTime(attackState, 0.06f, 0);
         }
 
+        private bool _hasSearchedAnimator = false;
+
         protected virtual void UpdateEnemyAnimator()
         {
-            if (enemyAnimator == null)
+            if (enemyAnimator == null && !_hasSearchedAnimator)
             {
+                _hasSearchedAnimator = true;
                 enemyAnimator = GetComponentInChildren<Animator>();
                 if (enemyAnimator != null) enemyAnimator.applyRootMotion = false;
             }

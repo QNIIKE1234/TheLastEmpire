@@ -133,25 +133,51 @@ namespace TheLastEmpire
             UpdateShiftAbilityDisplay();
         }
 
+        private int _lastShiftDisplayState = -1;
+        private int _lastShiftCooldownTenths = -1;
+        private string _lastShiftSkillNameUpper;
+
         private void UpdateShiftAbilityDisplay()
         {
-            if (_shiftSkillText == null || player == null) return;
+            if (_shiftSkillText == null || player == null || player.ActiveShiftAbility == null) return;
 
-            if (player.ActiveShiftAbility != null)
+            string rawName = player.ActiveCharacterData != null ? player.ActiveCharacterData.shiftAbilityName : "ABILITY";
+            int state;
+            int tenths = -1;
+            if (player.ActiveShiftAbility.IsActive)
             {
-                string skillName = player.ActiveCharacterData != null ? player.ActiveCharacterData.shiftAbilityName : "ABILITY";
-                if (player.ActiveShiftAbility.IsActive)
-                {
-                    _shiftSkillText.text = $"<color=#00FFAA>[SHIFT] {skillName.ToUpper()} (ACTIVE)</color>";
-                }
-                else if (player.ActiveShiftAbility.CooldownRemaining > 0.05f)
-                {
-                    _shiftSkillText.text = $"<color=#FFAA00>[SHIFT] {skillName.ToUpper()} ({player.ActiveShiftAbility.CooldownRemaining:F1}s)</color>";
-                }
-                else
-                {
-                    _shiftSkillText.text = $"<color=#C084FC>[SHIFT] {skillName.ToUpper()} (READY)</color>";
-                }
+                state = 1;
+            }
+            else if (player.ActiveShiftAbility.CooldownRemaining > 0.05f)
+            {
+                state = 2;
+                tenths = Mathf.CeilToInt(player.ActiveShiftAbility.CooldownRemaining * 10f);
+            }
+            else
+            {
+                state = 0;
+            }
+
+            if (state == _lastShiftDisplayState && tenths == _lastShiftCooldownTenths && _lastShiftSkillNameUpper != null)
+            {
+                return;
+            }
+
+            _lastShiftDisplayState = state;
+            _lastShiftCooldownTenths = tenths;
+            if (_lastShiftSkillNameUpper == null) _lastShiftSkillNameUpper = rawName.ToUpper();
+
+            if (state == 1)
+            {
+                _shiftSkillText.text = $"<color=#00FFAA>[SHIFT] {_lastShiftSkillNameUpper} (ACTIVE)</color>";
+            }
+            else if (state == 2)
+            {
+                _shiftSkillText.text = $"<color=#FFAA00>[SHIFT] {_lastShiftSkillNameUpper} ({tenths * 0.1f:F1}s)</color>";
+            }
+            else
+            {
+                _shiftSkillText.text = $"<color=#C084FC>[SHIFT] {_lastShiftSkillNameUpper} (READY)</color>";
             }
         }
 
