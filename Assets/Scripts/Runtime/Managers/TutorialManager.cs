@@ -54,19 +54,35 @@ namespace TheLastEmpire
         private const string JsonResourcePath = "Tutorial/tutorial_steps";
 
         /// <summary>
-        /// Set true by MainMenuManager when player clicks PLAY on the first-launch tutorial prompt.
+        /// Set true by MainMenuManager when player clicks PLAY on the first-launch tutorial prompt
+        /// or selects Tutorial from SelectMode_HUD.
         /// </summary>
         public static bool PendingAutoStartTutorial { get; set; } = false;
 
         /// <summary>
+        /// When true, ignores previously saved step flags so Tutorial replays cleanly from Step 1.
+        /// </summary>
+        public static bool PendingReplayReset { get; set; } = false;
+
+        /// <summary>
+        /// Prepares Tutorial mode for either first-launch or replay from SelectMode_HUD.
+        /// </summary>
+        public static void PrepareStartOrReplayTutorial()
+        {
+            GameModeManager.SetMode(GameMode.Tutorial);
+            PendingAutoStartTutorial = true;
+            PendingReplayReset = true;
+        }
+
+        /// <summary>
         /// True while running the dedicated Solo 3x3 (9-tile) Tutorial Sandbox.
-        /// Always false in Multiplayer/Co-op so Co-op worlds are never restricted.
+        /// Always false in Multiplayer/Co-op and in Survival/Story modes so normal worlds are never restricted.
         /// </summary>
         public static bool IsTutorialSandboxActive =>
             !EmpireNetworkManager.IsMultiplayer &&
             (PendingAutoStartTutorial ||
-             (Instance != null && Instance._isTutorialSandboxSession) ||
-             (!HasCompletedOrSkipped && IsGameplayScene(SceneManager.GetActiveScene().name)));
+             GameModeManager.IsTutorial ||
+             (Instance != null && Instance._isTutorialSandboxSession));
 
         public static bool IsCompleted => PlayerPrefs.GetInt(PrefCompleted, 0) == 1;
         public static bool IsSkipped => PlayerPrefs.GetInt(PrefSkipped, 0) == 1;
@@ -252,7 +268,15 @@ namespace TheLastEmpire
         private void OnEnteredGameplayScene()
         {
             if (_config == null) LoadConfig();
-            LoadSavedStepFlags();
+            if (PendingReplayReset)
+            {
+                _completedStepIds.Clear();
+                PendingReplayReset = false;
+            }
+            else
+            {
+                LoadSavedStepFlags();
+            }
 
             _hasLastPlayerPos = false;
             _hasRecordedInitialStage = false;
@@ -266,7 +290,7 @@ namespace TheLastEmpire
             _meleeSwingCount = 0;
 
             bool shouldStart = PendingAutoStartTutorial ||
-                               (!HasCompletedOrSkipped && _config != null && _config.autoStartOnNewGame);
+                               (GameModeManager.IsTutorial && !EmpireNetworkManager.IsMultiplayer);
             _isTutorialSandboxSession = shouldStart && !EmpireNetworkManager.IsMultiplayer;
             PendingAutoStartTutorial = false;
 
@@ -615,6 +639,7 @@ namespace TheLastEmpire
         {
             _isActive = false;
             _isTutorialSandboxSession = false;
+            GameModeManager.SetMode(GameMode.Survival);
             PlayerPrefs.SetInt(PrefCompleted, 1);
             PlayerPrefs.Save();
             RefreshWorldPortalsAfterSandboxEnd();
@@ -656,6 +681,8 @@ namespace TheLastEmpire
         public static void MarkSkipped()
         {
             PendingAutoStartTutorial = false;
+            PendingReplayReset = false;
+            GameModeManager.SetMode(GameMode.Survival);
             PlayerPrefs.SetInt(PrefSkipped, 1);
             PlayerPrefs.Save();
 

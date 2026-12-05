@@ -41,6 +41,8 @@ namespace TheLastEmpire
         [SerializeField] private Button quitBtn;
         [SerializeField] private GameObject controlsModalObj;
         [SerializeField] private GameObject settingsModalObj;
+        [Tooltip("หน้าต่างเลือกโหมดเกม (SelectMode_HUD: Tutorial / Survival / Story) เปิดเมื่อกด PLAY OFFLINE")]
+        [SerializeField] private GameObject selectModeModalObj;
         [SerializeField] private GameObject characterSelectModalObj;
         [SerializeField] private TMP_Text titleLabel;
         [SerializeField] private Button closeControlsBtn;
@@ -174,11 +176,7 @@ namespace TheLastEmpire
 
         private void StartFirstLaunchTutorial()
         {
-            if (_isTransitioning) return;
-            CharacterManager.SelectedCharacterId = TutorialManager.TutorialCharacterId;
-            TutorialManager.PendingAutoStartTutorial = true;
-            ShouldLoadSave = false;
-            StartCoroutine(TransitionRoutine(gameplaySceneName));
+            StartTutorialMode();
         }
 
         private void SkipFirstLaunchTutorial()
@@ -396,6 +394,73 @@ namespace TheLastEmpire
         {
             if (_isTransitioning) return;
             TheLastEmpire.Network.EmpireNetworkManager.Instance?.DisconnectSession();
+
+            EnsureSelectModeModalReference();
+            if (selectModeModalObj != null)
+            {
+                OpenSelectModeModal();
+                return;
+            }
+
+            StartSurvivalCharacterSelect();
+        }
+
+        public void OpenSelectModeModal()
+        {
+            EnsureSelectModeModalReference();
+            if (selectModeModalObj == null) return;
+
+            SelectModeHUD hud = selectModeModalObj.GetComponent<SelectModeHUD>();
+            if (hud != null)
+            {
+                hud.Open();
+            }
+            else
+            {
+                selectModeModalObj.SetActive(true);
+            }
+        }
+
+        public void CloseSelectModeModal()
+        {
+            if (selectModeModalObj == null) return;
+
+            SelectModeHUD hud = selectModeModalObj.GetComponent<SelectModeHUD>();
+            if (hud != null)
+            {
+                hud.Close();
+            }
+            else
+            {
+                selectModeModalObj.SetActive(false);
+            }
+        }
+
+        public void StartTutorialMode()
+        {
+            if (_isTransitioning) return;
+            TheLastEmpire.Network.EmpireNetworkManager.Instance?.DisconnectSession();
+            CloseSelectModeModal();
+            if (characterSelectModalObj != null)
+            {
+                characterSelectModalObj.SetActive(false);
+            }
+
+            TutorialManager.PrepareStartOrReplayTutorial();
+            CharacterManager.SelectedCharacterId = TutorialManager.TutorialCharacterId;
+            ShouldLoadSave = false;
+            StartCoroutine(TransitionRoutine(gameplaySceneName));
+        }
+
+        public void StartSurvivalCharacterSelect()
+        {
+            if (_isTransitioning) return;
+            TheLastEmpire.Network.EmpireNetworkManager.Instance?.DisconnectSession();
+            CloseSelectModeModal();
+
+            GameModeManager.SetMode(GameMode.Survival);
+            TutorialManager.PendingAutoStartTutorial = false;
+
             if (characterSelectModalObj != null)
             {
                 characterSelectModalObj.SetActive(true);
@@ -407,6 +472,26 @@ namespace TheLastEmpire
             }
         }
 
+        public void OnClickStoryMode(
+            string title = "STORY MODE",
+            string message = "STORY MODE IS COMING SOON!\nSTAY TUNED FOR FUTURE UPDATES.")
+        {
+            if (_isTransitioning) return;
+            NotificationHUD.ShowInfo(title, message, okLabel: "OK");
+        }
+
+        private void EnsureSelectModeModalReference()
+        {
+            if (selectModeModalObj != null || menuCanvas == null) return;
+
+            Transform existingSelectMode = menuCanvas.transform.Find("SelectMode_HUD")
+                                        ?? menuCanvas.transform.Find("SelectModeModal");
+            if (existingSelectMode != null)
+            {
+                selectModeModalObj = existingSelectMode.gameObject;
+            }
+        }
+
         public void OnClickOnline()
         {
             if (_isTransitioning) return;
@@ -415,6 +500,8 @@ namespace TheLastEmpire
             {
                 ConfirmAndCloseChangeName(changeNameInputField.text);
             }
+            GameModeManager.SetMode(GameMode.Survival);
+            TutorialManager.PendingAutoStartTutorial = false;
             ShouldLoadSave = false;
             string targetLobbyScene = string.IsNullOrEmpty(onlineLobbySceneName) ? "Lobby_NetCode" : onlineLobbySceneName;
             StartCoroutine(TransitionRoutine(targetLobbyScene));
@@ -552,6 +639,8 @@ namespace TheLastEmpire
         public void StartGameWithCharacter(string characterId)
         {
             if (_isTransitioning) return;
+            GameModeManager.SetMode(GameMode.Survival);
+            TutorialManager.PendingAutoStartTutorial = false;
             CharacterManager.SelectedCharacterId = characterId;
             ShouldLoadSave = false;
             StartCoroutine(TransitionRoutine(gameplaySceneName));
@@ -562,6 +651,8 @@ namespace TheLastEmpire
             if (_isTransitioning) return;
             if (!SaveSystem.HasSaveFile()) return;
 
+            GameModeManager.SetMode(GameMode.Survival);
+            TutorialManager.PendingAutoStartTutorial = false;
             ShouldLoadSave = true;
             StartCoroutine(TransitionRoutine(gameplaySceneName));
         }
@@ -770,6 +861,16 @@ namespace TheLastEmpire
             {
                 _fadeOverlayObj = fadeOverlayObj;
                 _fadeOverlayGroup = fadeOverlayGroup ?? fadeOverlayObj.GetComponent<CanvasGroup>();
+            }
+
+            EnsureSelectModeModalReference();
+            if (selectModeModalObj != null)
+            {
+                if (selectModeModalObj.GetComponent<SelectModeHUD>() == null)
+                {
+                    selectModeModalObj.AddComponent<SelectModeHUD>();
+                }
+                selectModeModalObj.SetActive(false);
             }
 
             if (characterSelectModalObj == null && menuCanvas != null)
