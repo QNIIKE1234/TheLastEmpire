@@ -5,31 +5,40 @@ using UnityEngine.Rendering;
 namespace TheLastEmpire
 {
     /// <summary>
-    /// 2D Stylized Black-Ink & Molten-Fire Flamethrower Cone VFX (ZERO ParticleSystem, ZERO per-frame GC).
-    /// Emits world-space pooled camera-facing 2D swirling comic flame puffs (VFX_StylizedFlame + Custom/StylizedInkBurst)
-    /// so sweeping the flamethrower leaves dramatic curving fire plumes with zero opaque backing sheet.
-    /// Automatically silences/disables any legacy ParticleSystem attached on prefab children.
+    /// 8-Frame Animated 2D Stylized Jagged Flamethrower Stream VFX (ZERO ParticleSystem, ZERO per-frame GC).
+    /// Renders a sleek, long jagged roaring fire jet anchored at the gun barrel using an 8-frame (2x4) flipbook
+    /// sprite sheet (VFX_FlamethrowerStream_8F + Custom/StylizedFlipbookVfx, 1 draw call, 0 shadows).
+    /// Also hosts the shared zero-GC StylizedFlamePuff pool reused by FlamethrowerFireballVfx & StylizedGunVfx explosions.
     /// </summary>
     public class FlamethrowerConeVfx : MonoBehaviour
     {
-        [Header("Cone Fire Settings (ปรับแต่งใน Inspector ได้ทันที)")]
+        [Header("8-Frame Jagged Flame Stream Settings")]
         [SerializeField] private float coneAngle = 20f;
         [SerializeField] private float coneRadius = 0.12f;
         [SerializeField] private float flameSpeed = 11.5f;
         [SerializeField] private float flameLifetime = 0.45f;
-        [SerializeField] private float emissionRate = 40f;
-        [SerializeField] private float startSize = 0.56f;
+        [SerializeField] private float streamLength = 5.4f;
+        [SerializeField] private float streamWidth = 1.65f;
+        [SerializeField] private float flipbookFps = 18f;
         [SerializeField] private bool enableLight = true;
         [SerializeField] private float lightIntensity = 3.2f;
         [SerializeField] private float lightRange = 6.5f;
 
+        private const string FlipbookShaderName = "Custom/StylizedFlipbookVfx";
+        private const string StreamTexKey = "Image/VFX/VFX_FlamethrowerStream_8F";
+        private const int StreamCols = 2;
+        private const int StreamRows = 4;
+        private const int StreamTotalFrames = StreamCols * StreamRows;
+
         private const string PuffShaderName = "Custom/StylizedInkBurst";
-        private const string FlameTexKey = "Image/VFX/VFX_StylizedFlame";
-        private const int PrewarmPuffCount = 40;
-        private const int MaxPuffPoolSize = 80;
+        private const string FlamePuffTexKey = "Image/VFX/VFX_StylizedFlame";
+        private const int PrewarmPuffCount = 24;
+        private const int MaxPuffPoolSize = 64;
 
         // Shader property IDs
         private static readonly int PropMainTex = Shader.PropertyToID("_MainTex");
+        private static readonly int PropTintColor = Shader.PropertyToID("_TintColor");
+        private static readonly int PropUvRect = Shader.PropertyToID("_UvRect");
         private static readonly int PropInkColor = Shader.PropertyToID("_InkColor");
         private static readonly int PropGlowColor = Shader.PropertyToID("_GlowColor");
         private static readonly int PropCoreColor = Shader.PropertyToID("_CoreColor");
@@ -38,22 +47,30 @@ namespace TheLastEmpire
         private static readonly int PropProgress = Shader.PropertyToID("_Progress");
         private static readonly int PropOpacity = Shader.PropertyToID("_Opacity");
 
-        // Shared static mesh/material (1 material -> SRP Batcher friendly, 0 leaks)
+        // Shared static meshes/materials (1 material per shader -> SRP Batcher friendly, 0 leaks)
+        private static Mesh s_streamCrossMesh;
+        private static Material s_sharedStreamMaterial;
+        private static Texture2D s_sharedStreamTexture;
+
         private static Mesh s_puffQuadMesh;
         private static Material s_sharedPuffMaterial;
-        private static Texture2D s_sharedFlameTexture;
+        private static Texture2D s_sharedFlamePuffTexture;
         private static Camera s_cachedCam;
 
-        // Global zero-GC pool for billowing 2D stylized flame puffs (shared across all players & fireballs)
+        // Global zero-GC pool for billowing 2D stylized flame puffs (used by Fireball trail & 2D Explosions)
         private static readonly Queue<StylizedFlamePuff> s_puffPool = new Queue<StylizedFlamePuff>(MaxPuffPoolSize);
         private static readonly List<StylizedFlamePuff> s_activePuffs = new List<StylizedFlamePuff>(MaxPuffPoolSize);
         private static Transform s_puffPoolRoot;
 
+        private MeshRenderer _streamRenderer;
+        private MaterialPropertyBlock _streamMpb;
         private Light _flameLight;
+
         private bool _isFiring = false;
         private bool _isConfigured = false;
-        private float _lightFade = 0f;
-        private float _puffEmitAccumulator = 0f;
+        private float _streamIntensity = 0f;
+        private float _frameAccumulator = 0f;
+        private int _currentFrame = 0;
         private float _seedOffset = 0f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -62,14 +79,17 @@ namespace TheLastEmpire
             s_puffPool.Clear();
             s_activePuffs.Clear();
             s_puffPoolRoot = null;
+            s_streamCrossMesh = null;
+            s_sharedStreamMaterial = null;
+            s_sharedStreamTexture = null;
             s_puffQuadMesh = null;
             s_sharedPuffMaterial = null;
-            s_sharedFlameTexture = null;
+            s_sharedFlamePuffTexture = null;
             s_cachedCam = null;
         }
 
         /// <summary>
-        /// Pre-allocates pooled 2D stylized flame puffs & shared mesh/material during ObjectPoolManager initialization.
+        /// Pre-allocates shared 8-frame flame stream assets & pooled 2D flame puffs during ObjectPoolManager initialization.
         /// </summary>
         public static void Prewarm(int count = PrewarmPuffCount)
         {
@@ -123,18 +143,53 @@ namespace TheLastEmpire
         private void OnDisable()
         {
             _isFiring = false;
-            _lightFade = 0f;
-            _puffEmitAccumulator = 0f;
+            _streamIntensity = 0f;
+            if (_streamRenderer != null) _streamRenderer.enabled = false;
             if (_flameLight != null) _flameLight.enabled = false;
         }
 
         public void EnsureConfigured()
         {
-            if (_isConfigured) return;
+            if (_isConfigured && _streamRenderer != null) return;
 
             // Silence and disable any legacy ParticleSystem or old jet backing mesh on this object/children
             DisableLegacyVisuals();
             EnsureSharedAssets();
+
+            Transform streamChild = transform.Find("StylizedFlameStream8F");
+            GameObject streamGo;
+            if (streamChild != null)
+            {
+                streamGo = streamChild.gameObject;
+                _streamRenderer = streamGo.GetComponent<MeshRenderer>();
+            }
+            else
+            {
+                streamGo = new GameObject("StylizedFlameStream8F");
+                streamGo.transform.SetParent(transform, false);
+                streamGo.transform.localPosition = Vector3.zero;
+                streamGo.transform.localRotation = Quaternion.identity;
+
+                MeshFilter mf = streamGo.AddComponent<MeshFilter>();
+                mf.sharedMesh = s_streamCrossMesh;
+
+                _streamRenderer = streamGo.AddComponent<MeshRenderer>();
+                _streamRenderer.sharedMaterial = s_sharedStreamMaterial;
+                _streamRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                _streamRenderer.receiveShadows = false;
+                _streamRenderer.lightProbeUsage = LightProbeUsage.Off;
+                _streamRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            }
+
+            if (_streamRenderer != null)
+            {
+                MeshFilter mf = _streamRenderer.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh == null) mf.sharedMesh = s_streamCrossMesh;
+                if (_streamRenderer.sharedMaterial == null) _streamRenderer.sharedMaterial = s_sharedStreamMaterial;
+                _streamRenderer.enabled = false;
+            }
+
+            if (_streamMpb == null) _streamMpb = new MaterialPropertyBlock();
 
             if (enableLight)
             {
@@ -143,7 +198,7 @@ namespace TheLastEmpire
                 {
                     GameObject lightGo = new GameObject("FlameLight");
                     lightGo.transform.SetParent(transform, false);
-                    lightGo.transform.localPosition = new Vector3(0f, 0.1f, 1.2f);
+                    lightGo.transform.localPosition = new Vector3(0f, 0.1f, 1.4f);
                     _flameLight = lightGo.AddComponent<Light>();
                     _flameLight.type = LightType.Point;
                     _flameLight.shadows = LightShadows.None;
@@ -205,16 +260,15 @@ namespace TheLastEmpire
             bool wasFiring = _isFiring;
             _isFiring = firing;
 
-            if (firing && !wasFiring && Application.isPlaying)
+            if (firing && !wasFiring)
             {
-                // Instant ignition burst at nozzle so tap-firing feels punchy
-                EmitConePuff();
-                _puffEmitAccumulator = 0f;
+                _currentFrame = Random.Range(0, StreamTotalFrames);
+                _frameAccumulator = 0f;
             }
             else if (!firing && immediate)
             {
-                _lightFade = 0f;
-                _puffEmitAccumulator = 0f;
+                _streamIntensity = 0f;
+                if (_streamRenderer != null) _streamRenderer.enabled = false;
                 if (_flameLight != null) _flameLight.enabled = false;
             }
         }
@@ -228,61 +282,66 @@ namespace TheLastEmpire
 
             if (_isFiring)
             {
-                _lightFade = Mathf.MoveTowards(_lightFade, 1f, dt * 12f);
-
-                float rate = Mathf.Clamp(emissionRate, 24f, 44f);
-                _puffEmitAccumulator += dt * rate;
-                int maxSpawnsThisFrame = 4;
-                while (_puffEmitAccumulator >= 1f && maxSpawnsThisFrame-- > 0)
-                {
-                    _puffEmitAccumulator -= 1f;
-                    EmitConePuff();
-                }
+                _streamIntensity = Mathf.MoveTowards(_streamIntensity, 1f, dt * 13f);
             }
             else
             {
-                _lightFade = Mathf.MoveTowards(_lightFade, 0f, dt * 6.5f);
-                _puffEmitAccumulator = 0f;
+                _streamIntensity = Mathf.MoveTowards(_streamIntensity, 0f, dt * 7.5f);
+            }
+
+            bool showStream = _streamIntensity > 0.01f;
+            if (_streamRenderer != null)
+            {
+                if (_streamRenderer.enabled != showStream) _streamRenderer.enabled = showStream;
+                if (showStream)
+                {
+                    float fps = Mathf.Clamp(flipbookFps, 10f, 30f);
+                    _frameAccumulator += dt * fps;
+                    if (_frameAccumulator >= 1f)
+                    {
+                        int step = Mathf.FloorToInt(_frameAccumulator);
+                        _frameAccumulator -= step;
+                        _currentFrame = (_currentFrame + step) % StreamTotalFrames;
+                    }
+
+                    // Smooth length ignite punch-in + subtle flame pulse
+                    float baseLen = streamLength > 0.5f ? streamLength : Mathf.Max(4.2f, flameSpeed * flameLifetime);
+                    float baseWid = streamWidth > 0.3f ? streamWidth : 1.65f;
+                    float pulse = 0.96f + Mathf.PerlinNoise(Time.time * 22f + _seedOffset, 1.1f) * 0.10f;
+                    float lenScale = baseLen * Mathf.Lerp(0.32f, 1.0f, _streamIntensity) * pulse;
+                    float widScale = baseWid * Mathf.Lerp(0.55f, 1.0f, _streamIntensity);
+                    _streamRenderer.transform.localScale = new Vector3(widScale, widScale, lenScale);
+
+                    // Compute UV sub-rect for current frame (2 cols x 4 rows, Unity UV bottom-left origin)
+                    int col = _currentFrame % StreamCols;
+                    int rowFromTop = _currentFrame / StreamCols;
+                    int rowFromBottom = (StreamRows - 1) - rowFromTop;
+                    float sx = 1f / StreamCols;
+                    float sy = 1f / StreamRows;
+
+                    if (_streamMpb == null) _streamMpb = new MaterialPropertyBlock();
+                    _streamMpb.SetColor(PropTintColor, Color.white);
+                    _streamMpb.SetFloat(PropEmissionStrength, 1.38f);
+                    _streamMpb.SetFloat(PropOpacity, _streamIntensity);
+                    _streamMpb.SetVector(PropUvRect, new Vector4(sx, sy, col * sx, rowFromBottom * sy));
+                    _streamRenderer.SetPropertyBlock(_streamMpb);
+                }
             }
 
             if (_flameLight != null)
             {
-                bool showLight = enableLight && _lightFade > 0.02f;
+                bool showLight = enableLight && _streamIntensity > 0.02f;
                 if (_flameLight.enabled != showLight) _flameLight.enabled = showLight;
                 if (showLight)
                 {
                     float noise = 0.85f + Mathf.PerlinNoise(Time.time * 18f + _seedOffset, 0.5f) * 0.35f;
-                    _flameLight.intensity = lightIntensity * _lightFade * noise;
+                    _flameLight.intensity = lightIntensity * _streamIntensity * noise;
                 }
             }
         }
 
-        private void EmitConePuff()
-        {
-            Vector3 fwd = transform.forward;
-            fwd.y = 0f;
-            if (fwd.sqrMagnitude < 0.0001f) fwd = Vector3.forward;
-            fwd.Normalize();
-
-            float halfAngle = Mathf.Clamp(coneAngle, 6f, 40f);
-            float yawOffset = Random.Range(-halfAngle, halfAngle);
-            Vector3 dir = Quaternion.Euler(0f, yawOffset, 0f) * fwd;
-
-            float spd = flameSpeed * Random.Range(0.84f, 1.18f);
-            Vector3 vel = dir * spd + Vector3.up * Random.Range(0.18f, 0.60f);
-
-            float lateralJitter = Random.Range(-coneRadius, coneRadius);
-            Vector3 spawnPos = transform.position + transform.right * lateralJitter + fwd * Random.Range(0.04f, 0.22f);
-
-            float s0 = Mathf.Max(0.48f, startSize) * Random.Range(0.78f, 1.10f);
-            float s1 = s0 * Random.Range(2.25f, 2.95f);
-            float life = Mathf.Max(0.22f, flameLifetime) * Random.Range(0.78f, 1.08f);
-
-            SpawnFlamePuff(spawnPos, vel, s0, s1, life, emission: 1.85f);
-        }
-
         /// <summary>
-        /// Spawns a single world-space pooled 2D stylized black-ink flame puff (used by both FlamethrowerConeVfx & FlamethrowerFireballVfx).
+        /// Spawns a single world-space pooled 2D stylized flame puff (used by FlamethrowerFireballVfx & 2D Explosions).
         /// </summary>
         public static void SpawnFlamePuff(
             Vector3 worldPos,
@@ -290,7 +349,10 @@ namespace TheLastEmpire
             float startScale,
             float endScale,
             float lifetime,
-            float emission = 1.85f)
+            float emission = 1.85f,
+            Color? overrideGlow = null,
+            Color? overrideCore = null,
+            float inkStrength = 1f)
         {
             StylizedFlamePuff puff = AcquirePuff();
             if (puff == null || s_sharedPuffMaterial == null) return;
@@ -303,11 +365,14 @@ namespace TheLastEmpire
                 lifetime: lifetime,
                 rollDeg: Random.Range(0f, 360f),
                 rollSpeedDeg: Random.Range(-220f, 220f),
-                emission: emission);
+                emission: emission,
+                overrideGlow: overrideGlow,
+                overrideCore: overrideCore,
+                inkStrength: inkStrength);
         }
 
         // =========================================================================
-        //  Pooled 2D Stylized Flame Puff Lifecycle
+        //  Pooled 2D Stylized Flame Puff Lifecycle (Shared by Fireball & Explosions)
         // =========================================================================
 
         private static void EnsurePuffPoolRoot()
@@ -397,6 +462,10 @@ namespace TheLastEmpire
             private float _rollDeg;
             private float _rollSpeedDeg;
             private float _emission;
+            private float _inkStrength;
+            private bool _useOverrideColors;
+            private Color _overrideGlow;
+            private Color _overrideCore;
             private bool _playing;
 
             private static readonly Color InkBlack = new Color(0.02f, 0.015f, 0.02f, 1f);
@@ -430,7 +499,10 @@ namespace TheLastEmpire
                 float lifetime,
                 float rollDeg,
                 float rollSpeedDeg,
-                float emission)
+                float emission,
+                Color? overrideGlow,
+                Color? overrideCore,
+                float inkStrength)
             {
                 _velocity = velocity;
                 _elapsed = 0f;
@@ -440,6 +512,10 @@ namespace TheLastEmpire
                 _rollDeg = rollDeg;
                 _rollSpeedDeg = rollSpeedDeg;
                 _emission = emission;
+                _inkStrength = inkStrength;
+                _useOverrideColors = overrideGlow.HasValue;
+                _overrideGlow = overrideGlow ?? ColOrange;
+                _overrideCore = overrideCore ?? CoreHot;
                 _playing = true;
 
                 transform.position = pos;
@@ -456,10 +532,10 @@ namespace TheLastEmpire
                 _elapsed += dt;
                 float t = Mathf.Clamp01(_elapsed / _lifetime);
 
-                float drag = Mathf.Exp(-2.2f * dt);
+                float drag = Mathf.Exp(-2.6f * dt);
                 _velocity.x *= drag;
                 _velocity.z *= drag;
-                _velocity.y = Mathf.Min(_velocity.y + 0.85f * dt, 1.45f);
+                _velocity.y = Mathf.Min(_velocity.y + 0.85f * dt, 1.55f);
                 transform.position += _velocity * dt;
 
                 float easedScale = 1f - (1f - t) * (1f - t);
@@ -498,20 +574,21 @@ namespace TheLastEmpire
                 if (_mpb == null) _mpb = new MaterialPropertyBlock();
 
                 Color glow;
-                if (t < 0.30f)
+                Color core;
+                if (_useOverrideColors)
                 {
-                    glow = Color.Lerp(ColGold, ColOrange, t / 0.30f);
-                }
-                else if (t < 0.72f)
-                {
-                    glow = Color.Lerp(ColOrange, ColCrimson, (t - 0.30f) / 0.42f);
+                    glow = Color.Lerp(_overrideGlow, _overrideGlow * 0.42f, t);
+                    glow.a = 1f;
+                    core = Color.Lerp(_overrideCore, _overrideGlow, Mathf.Clamp01(t * 1.25f));
                 }
                 else
                 {
-                    glow = Color.Lerp(ColCrimson, ColEmber, (t - 0.72f) / 0.28f);
+                    if (t < 0.30f) glow = Color.Lerp(ColGold, ColOrange, t / 0.30f);
+                    else if (t < 0.72f) glow = Color.Lerp(ColOrange, ColCrimson, (t - 0.30f) / 0.42f);
+                    else glow = Color.Lerp(ColCrimson, ColEmber, (t - 0.72f) / 0.28f);
+                    core = Color.Lerp(CoreHot, CoreWarm, Mathf.Clamp01(t * 1.35f));
                 }
 
-                Color core = Color.Lerp(CoreHot, CoreWarm, Mathf.Clamp01(t * 1.35f));
                 float fadeIn = Mathf.Clamp01(t / 0.08f);
                 float emission = _emission * Mathf.Lerp(1.10f, 0.72f, t);
 
@@ -519,7 +596,7 @@ namespace TheLastEmpire
                 _mpb.SetColor(PropGlowColor, glow);
                 _mpb.SetColor(PropCoreColor, core);
                 _mpb.SetFloat(PropEmissionStrength, emission);
-                _mpb.SetFloat(PropInkStrength, 1f);
+                _mpb.SetFloat(PropInkStrength, _inkStrength);
                 _mpb.SetFloat(PropProgress, t);
                 _mpb.SetFloat(PropOpacity, fadeIn * 0.96f);
                 _mr.SetPropertyBlock(_mpb);
@@ -532,19 +609,40 @@ namespace TheLastEmpire
         }
 
         // =========================================================================
-        //  Shared Quad Mesh, Texture & Material
+        //  Shared Meshes, Textures & Materials
         // =========================================================================
 
         private static void EnsureSharedAssets()
         {
+            if (s_streamCrossMesh == null)
+            {
+                s_streamCrossMesh = BuildStreamCrossedQuadMesh();
+            }
             if (s_puffQuadMesh == null)
             {
                 s_puffQuadMesh = BuildCenteredQuadMesh();
             }
 
-            if (s_sharedFlameTexture == null)
+            if (s_sharedStreamTexture == null)
             {
-                s_sharedFlameTexture = LoadFlameTexture();
+                s_sharedStreamTexture = LoadVfxTexture(StreamTexKey, "VFX_FlamethrowerStream_8F");
+            }
+            if (s_sharedFlamePuffTexture == null)
+            {
+                s_sharedFlamePuffTexture = LoadVfxTexture(FlamePuffTexKey, "VFX_StylizedFlame");
+            }
+
+            if (s_sharedStreamMaterial == null)
+            {
+                Shader streamShader = Shader.Find(FlipbookShaderName) ?? Shader.Find("Universal Render Pipeline/Unlit");
+                if (streamShader != null)
+                {
+                    s_sharedStreamMaterial = new Material(streamShader) { name = "Mat_StylizedFlameStream8F_Shared" };
+                    if (s_sharedStreamTexture != null)
+                    {
+                        s_sharedStreamMaterial.SetTexture(PropMainTex, s_sharedStreamTexture);
+                    }
+                }
             }
 
             if (s_sharedPuffMaterial == null)
@@ -553,73 +651,78 @@ namespace TheLastEmpire
                 if (puffShader != null)
                 {
                     s_sharedPuffMaterial = new Material(puffShader) { name = "Mat_StylizedFlamePuff_Shared" };
-                    if (s_sharedFlameTexture != null)
+                    if (s_sharedFlamePuffTexture != null)
                     {
-                        s_sharedPuffMaterial.SetTexture(PropMainTex, s_sharedFlameTexture);
+                        s_sharedPuffMaterial.SetTexture(PropMainTex, s_sharedFlamePuffTexture);
                     }
                 }
             }
         }
 
-        private static Texture2D LoadFlameTexture()
+        private static Texture2D LoadVfxTexture(string addressableKey, string fileNameNoExt)
         {
-            Texture2D tex = AddressableManager.LoadAsset<Texture2D>(FlameTexKey);
+            Texture2D tex = AddressableManager.LoadAsset<Texture2D>(addressableKey);
             if (tex != null) return tex;
 
-            tex = Resources.Load<Texture2D>("VFX_StylizedFlame");
+            tex = Resources.Load<Texture2D>(fileNameNoExt);
             if (tex != null) return tex;
 
 #if UNITY_EDITOR
             tex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(
-                "Assets/Resources_Addressable/Image/VFX/VFX_StylizedFlame.png");
+                $"Assets/Resources_Addressable/Image/VFX/{fileNameNoExt}.png");
             if (tex != null) return tex;
 #endif
-            return BuildFallbackStylizedFlameTexture();
+            return null;
         }
 
-        private static Texture2D BuildFallbackStylizedFlameTexture()
+        /// <summary>
+        /// Builds 2 crossed directional quads anchored at nozzle (z=0) to stream tip (z=1),
+        /// tilted ±22° around +Z so the 8-frame jagged flame stream reads boldly from top-down cameras.
+        /// uv.x = 0 (left nozzle) -> 1 (right spiky flame tips), uv.y = 0..1 across flame width.
+        /// </summary>
+        private static Mesh BuildStreamCrossedQuadMesh()
         {
-            const int size = 128;
-            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            {
-                name = "Tex_StylizedFlame_Fallback",
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
-            };
-            float half = (size - 1) * 0.5f;
-            Color[] pixels = new Color[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float dx = (x - half) / half;
-                    float dy = (y - half) / half;
-                    float angle = Mathf.Atan2(dy, dx);
-                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
-                    float swirl = Mathf.Sin(angle * 6f + dist * 4.5f) * 0.14f + Mathf.Cos(angle * 3f - dist * 2.5f) * 0.08f;
-                    float radius = 0.78f + swirl;
+            const float halfW = 0.50f;
+            const float zStart = -0.05f;
+            const float zEnd = 1.00f;
 
-                    if (dist > radius)
-                    {
-                        pixels[y * size + x] = Color.clear;
-                    }
-                    else if (dist > radius - 0.10f)
-                    {
-                        pixels[y * size + x] = new Color(0.02f, 0.015f, 0.02f, 1f);
-                    }
-                    else
-                    {
-                        float heat = Mathf.Clamp01(1f - dist / (radius - 0.10f));
-                        Color col = heat > 0.58f
-                            ? Color.Lerp(new Color(1f, 0.72f, 0.12f, 1f), new Color(1f, 0.99f, 0.88f, 1f), (heat - 0.58f) / 0.42f)
-                            : Color.Lerp(new Color(0.95f, 0.25f, 0.04f, 1f), new Color(1f, 0.72f, 0.12f, 1f), heat / 0.58f);
-                        pixels[y * size + x] = col;
-                    }
-                }
+            Vector3[] verts = new Vector3[8];
+            Vector2[] uvs = new Vector2[8];
+            int[] tris = new int[12];
+
+            float[] tilts = { 22f * Mathf.Deg2Rad, -22f * Mathf.Deg2Rad };
+            for (int q = 0; q < 2; q++)
+            {
+                float c = Mathf.Cos(tilts[q]);
+                float s = Mathf.Sin(tilts[q]);
+                int vi = q * 4;
+
+                verts[vi + 0] = new Vector3(-halfW * c, -halfW * s, zStart);
+                verts[vi + 1] = new Vector3( halfW * c,  halfW * s, zStart);
+                verts[vi + 2] = new Vector3(-halfW * c, -halfW * s, zEnd);
+                verts[vi + 3] = new Vector3( halfW * c,  halfW * s, zEnd);
+
+                uvs[vi + 0] = new Vector2(0f, 0f);
+                uvs[vi + 1] = new Vector2(0f, 1f);
+                uvs[vi + 2] = new Vector2(1f, 0f);
+                uvs[vi + 3] = new Vector2(1f, 1f);
+
+                int ti = q * 6;
+                tris[ti + 0] = vi + 0;
+                tris[ti + 1] = vi + 2;
+                tris[ti + 2] = vi + 1;
+                tris[ti + 3] = vi + 1;
+                tris[ti + 4] = vi + 2;
+                tris[ti + 5] = vi + 3;
             }
-            tex.SetPixels(pixels);
-            tex.Apply();
-            return tex;
+
+            Mesh m = new Mesh { name = "StylizedFlameStream8FCrossQuad" };
+            m.vertices = verts;
+            m.uv = uvs;
+            m.triangles = tris;
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            return m;
         }
 
         private static Mesh BuildCenteredQuadMesh()
@@ -648,18 +751,15 @@ namespace TheLastEmpire
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = new Color(1f, 0.45f, 0.08f, 0.75f);
-            float dist = flameSpeed * flameLifetime;
+            float dist = streamLength > 0.5f ? streamLength : flameSpeed * flameLifetime;
             Vector3 origin = transform.position;
             Vector3 fwd = transform.forward;
             Vector3 right = transform.right;
-            Vector3 up = transform.up;
-            float endRadius = Mathf.Tan(coneAngle * Mathf.Deg2Rad) * dist + coneRadius;
+            float halfW = (streamWidth > 0.3f ? streamWidth : 1.65f) * 0.5f;
 
-            Gizmos.DrawLine(origin, origin + fwd * dist + right * endRadius);
-            Gizmos.DrawLine(origin, origin + fwd * dist - right * endRadius);
-            Gizmos.DrawLine(origin, origin + fwd * dist + up * endRadius);
-            Gizmos.DrawLine(origin, origin + fwd * dist - up * endRadius);
-            Gizmos.DrawWireSphere(origin + fwd * dist, endRadius * 0.5f);
+            Gizmos.DrawLine(origin, origin + fwd * dist + right * halfW);
+            Gizmos.DrawLine(origin, origin + fwd * dist - right * halfW);
+            Gizmos.DrawWireSphere(origin + fwd * dist, halfW * 0.5f);
         }
     }
 }

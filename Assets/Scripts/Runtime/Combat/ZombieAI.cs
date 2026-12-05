@@ -710,20 +710,8 @@ namespace TheLastEmpire
             HideBossTelegraphVisual();
             if (rb != null) rb.linearVelocity = Vector3.zero;
 
-            // Landing VFX + Camera Shake + AOE Impact
-            if (!string.IsNullOrEmpty(stompVfxPoolKey) && ObjectPoolManager.Instance != null)
-            {
-                GameObject vfx = ObjectPoolManager.Instance.SpawnFromPool(stompVfxPoolKey.Trim(), transform.position, Quaternion.identity);
-                if (vfx != null)
-                {
-                    PooledParticle pp = vfx.GetComponent<PooledParticle>();
-                    if (pp != null)
-                    {
-                        pp.SetPoolKey(stompVfxPoolKey.Trim());
-                        pp.ApplyScaleMultiplier(bossLeapLandRadius * 0.85f);
-                    }
-                }
-            }
+            // Landing VFX + Camera Shake + AOE Impact (2D Stylized ShockSlam — zero ParticleSystem)
+            StylizedGunVfx.SpawnExplosion(transform.position, bossLeapLandRadius, ExplosionVfxStyle.ShockSlam);
             CameraFollow.TriggerShake(IsRageMode ? 0.35f : 0.22f, 0.45f);
 
             Collider[] targets = Physics.OverlapSphere(transform.position, bossLeapLandRadius);
@@ -789,28 +777,8 @@ namespace TheLastEmpire
             Debug.Log($"[ZombieAI] Boomer exploded at {transform.position}!");
             HideBoomerTelegraphVisual();
 
-            // 💥 เสกเอฟเฟกต์ระเบิด
-            if (!string.IsNullOrEmpty(explosionVfxPoolKey) && ObjectPoolManager.Instance != null)
-            {
-                GameObject explosionVFX = ObjectPoolManager.Instance.SpawnFromPool(explosionVfxPoolKey, transform.position, Quaternion.identity);
-                if (explosionVFX != null)
-                {
-                    PooledParticle pooledParticle = explosionVFX.GetComponent<PooledParticle>();
-                    if (pooledParticle != null)
-                    {
-                        // อัปเดตชื่อ Pool Key ป้องกันลืมทางกลับ Pool
-                        pooledParticle.SetPoolKey(explosionVfxPoolKey);
-
-                        // ถ้าอยากให้ขนาดระเบิดสอดคล้องกับรัศมีดาเมจ ก็จับคูณได้เลย
-                        pooledParticle.ApplyScaleMultiplier(explosionRadius);
-                    }
-                    else
-                    {
-                        // Fallback กรณีไม่ได้แปะสคริปต์
-                        explosionVFX.transform.localScale = Vector3.one * explosionRadius;
-                    }
-                }
-            }
+            // 💥 เสกเอฟเฟกต์ระเบิดกรด 2D Stylized (zero ParticleSystem)
+            StylizedGunVfx.SpawnExplosion(transform.position, explosionRadius * Mathf.Max(0.5f, explosionVfxScaleMultiplier), ExplosionVfxStyle.AcidBile);
 
             // Perform circular overlap check for damage targets
             Collider[] targets = Physics.OverlapSphere(transform.position, explosionRadius);
@@ -953,24 +921,8 @@ namespace TheLastEmpire
 
             Debug.Log($"[ZombieAI] Boss performed Ground Stomp AOE with radius {stompRadius}m! (Rage: {IsRageMode})");
 
-            // 1. Spawn ground slam / explosion VFX
-            if (!string.IsNullOrEmpty(stompVfxPoolKey) && ObjectPoolManager.Instance != null)
-            {
-                GameObject stompVFX = ObjectPoolManager.Instance.SpawnFromPool(stompVfxPoolKey.Trim(), transform.position, Quaternion.identity);
-                if (stompVFX != null)
-                {
-                    PooledParticle pooledParticle = stompVFX.GetComponent<PooledParticle>();
-                    if (pooledParticle != null)
-                    {
-                        pooledParticle.SetPoolKey(stompVfxPoolKey.Trim());
-                        pooledParticle.ApplyScaleMultiplier(stompRadius);
-                    }
-                    else
-                    {
-                        stompVFX.transform.localScale = Vector3.one * stompRadius;
-                    }
-                }
-            }
+            // 1. Spawn ground slam 2D Stylized Shockwave VFX (zero ParticleSystem)
+            StylizedGunVfx.SpawnExplosion(transform.position, stompRadius, ExplosionVfxStyle.ShockSlam);
 
             // 2. Camera Shake (stronger in Rage Mode)
             CameraFollow.TriggerShake(IsRageMode ? 0.45f : 0.3f, IsRageMode ? 0.6f : 0.45f);
@@ -1080,11 +1032,8 @@ namespace TheLastEmpire
             // Dramatic screen shake
             CameraFollow.TriggerShake(0.45f, 0.55f);
 
-            // Spawn rage shockwave / burst effect
-            if (!string.IsNullOrEmpty(stompVfxPoolKey) && ObjectPoolManager.Instance != null)
-            {
-                ObjectPoolManager.Instance.SpawnFromPool(stompVfxPoolKey.Trim(), transform.position, Quaternion.identity);
-            }
+            // Spawn rage shockwave / burst effect (2D Stylized ShockSlam — zero ParticleSystem)
+            StylizedGunVfx.SpawnExplosion(transform.position, 3.2f, ExplosionVfxStyle.ShockSlam);
 
             // Update UI healthbar name to display [RAGE]
             if (nameText != null)

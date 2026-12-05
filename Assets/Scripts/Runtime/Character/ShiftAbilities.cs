@@ -1548,18 +1548,8 @@ namespace TheLastEmpire
 
             Vector3 explosionPos = transform.position;
 
-            if (ObjectPoolManager.Instance != null)
-            {
-                GameObject vfx = ObjectPoolManager.Instance.SpawnFromPool("EnemyExplosion", explosionPos, Quaternion.identity);
-                if (vfx != null)
-                {
-                    PooledParticle pp = vfx.GetComponent<PooledParticle>();
-                    if (pp != null)
-                    {
-                        pp.ApplyScaleMultiplier(_blastRadius * 0.8f);
-                    }
-                }
-            }
+            // 2D Stylized Black-Ink Explosion (zero ParticleSystem, zero GC)
+            StylizedGunVfx.SpawnExplosion(explosionPos, _blastRadius, ExplosionVfxStyle.Fire);
 
             Collider[] targets = Physics.OverlapSphere(explosionPos, _blastRadius);
             foreach (var col in targets)

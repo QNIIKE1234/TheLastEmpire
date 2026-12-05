@@ -2598,47 +2598,51 @@ namespace TheLastEmpire
                 _animator.Play("Shoot", shootLayer, 0f);
             }
 
-            // 📳 สั่นหน้าจอเบาๆ ตามแรงถีบของปืน (Screen Shake Recoil)
-            float shakeDur = 0.05f;
-            float shakeMag = 0.08f;
-            if (activeWeapon != null)
+            bool isFlamethrowerWeapon = activeWeapon != null && !string.IsNullOrEmpty(activeWeapon.weaponName) &&
+                                        activeWeapon.weaponName.IndexOf("Flamethrower", System.StringComparison.OrdinalIgnoreCase) >= 0;
+
+            // 📳 สั่นหน้าจอเบาๆ ตามแรงถีบของปืน (Screen Shake Recoil — ปิดการสั่นสำหรับ Flamethrower)
+            if (!isFlamethrowerWeapon)
             {
-                string lowerName = activeWeapon.weaponName.ToLower();
-                if (lowerName.Contains("shotgun"))
+                float shakeDur = 0.05f;
+                float shakeMag = 0.08f;
+                if (activeWeapon != null)
                 {
-                    shakeDur = 0.12f;
-                    shakeMag = 0.25f;
+                    string lowerName = activeWeapon.weaponName.ToLower();
+                    if (lowerName.Contains("shotgun"))
+                    {
+                        shakeDur = 0.12f;
+                        shakeMag = 0.25f;
+                    }
+                    else if (lowerName.Contains("sniper") || lowerName.Contains("revolver"))
+                    {
+                        shakeDur = 0.10f;
+                        shakeMag = 0.20f;
+                    }
+                    else if (lowerName.Contains("rocket") || lowerName.Contains("grenade"))
+                    {
+                        shakeDur = 0.18f;
+                        shakeMag = 0.40f;
+                    }
+                    else if (lowerName.Contains("smg"))
+                    {
+                        shakeDur = 0.035f;
+                        shakeMag = 0.05f;
+                    }
+                    else if (lowerName.Contains("rifle"))
+                    {
+                        shakeDur = 0.06f;
+                        shakeMag = 0.10f;
+                    }
                 }
-                else if (lowerName.Contains("sniper") || lowerName.Contains("revolver"))
-                {
-                    shakeDur = 0.10f;
-                    shakeMag = 0.20f;
-                }
-                else if (lowerName.Contains("rocket") || lowerName.Contains("grenade"))
-                {
-                    shakeDur = 0.18f;
-                    shakeMag = 0.40f;
-                }
-                else if (lowerName.Contains("smg"))
-                {
-                    shakeDur = 0.035f;
-                    shakeMag = 0.05f;
-                }
-                else if (lowerName.Contains("rifle"))
-                {
-                    shakeDur = 0.06f;
-                    shakeMag = 0.10f;
-                }
+                CameraFollow.TriggerShake(shakeDur, shakeMag);
             }
-            CameraFollow.TriggerShake(shakeDur, shakeMag);
 
             // Spawning positions (offset 0.95m forward to prevent overlapping player's 0.5m radius capsule when walking)
             Vector3 spawnPos = transform.position + _aimDirection * 0.95f;
             TriggerMuzzleFlashLight();
 
-            // เปิด Particle Effect เปลวไฟทรงกรวยอัตโนมัติเมื่อยิง Flamethrower
-            bool isFlamethrowerWeapon = activeWeapon != null && !string.IsNullOrEmpty(activeWeapon.weaponName) &&
-                                        activeWeapon.weaponName.IndexOf("Flamethrower", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            // เปิด 2D Stylized 8-Frame Flamethrower Stream VFX อัตโนมัติเมื่อยิง Flamethrower
             if (isFlamethrowerWeapon)
             {
                 _flamethrowerVfxTimer = 0.22f;
@@ -4940,12 +4944,9 @@ namespace TheLastEmpire
                 yield return null;
             }
 
-            // 4. Detonate on impact!
+            // 4. Detonate on impact! (2D Stylized Fire Explosion — zero ParticleSystem)
             Vector3 impactPos = lastKnownTargetPos + Vector3.up * 0.35f;
-            if (ObjectPoolManager.Instance != null)
-            {
-                ObjectPoolManager.Instance.SpawnFromPool("Explosion", impactPos, Quaternion.identity);
-            }
+            StylizedGunVfx.SpawnExplosion(impactPos, 4.6f, ExplosionVfxStyle.Fire);
             CameraFollow.TriggerShake(0.24f, applyDamage ? 0.42f : 0.14f);
 
             const float explosionRadius = 4.6f;
@@ -5311,11 +5312,8 @@ namespace TheLastEmpire
                 if (this == null || !gameObject.activeInHierarchy) yield break;
                 if (_health != null && _health.IsDead) yield break;
 
-                if (ObjectPoolManager.Instance != null)
-                {
-                    Vector3 slamGroundPos = transform.position + lockedDir * profile.ForwardOffset;
-                    ObjectPoolManager.Instance.SpawnFromPool("EnemyExplosion", slamGroundPos, Quaternion.identity);
-                }
+                Vector3 slamGroundPos = transform.position + lockedDir * profile.ForwardOffset;
+                StylizedGunVfx.SpawnExplosion(slamGroundPos, Mathf.Max(2.2f, finalScale * 0.9f), ExplosionVfxStyle.ShockSlam);
             }
         }
 

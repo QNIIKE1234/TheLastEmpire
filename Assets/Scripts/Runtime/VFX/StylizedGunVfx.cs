@@ -4,6 +4,14 @@ using UnityEngine.Rendering;
 
 namespace TheLastEmpire
 {
+    public enum ExplosionVfxStyle : byte
+    {
+        Fire = 0,
+        AcidBile = 1,
+        Electric = 2,
+        ShockSlam = 3
+    }
+
     /// <summary>
     /// Zero-GC pooled 2D Stylized Black-Ink & Gold Gun VFX (Muzzle Flash, Hit Impact Burst, Explosion Shockwave).
     /// Preserves existing bullet models & TrailRenderers while replacing heavy ParticleSystems with
@@ -450,13 +458,17 @@ namespace TheLastEmpire
         }
 
         /// <summary>
-        /// Spawns a stylized 2D Black-Ink & Molten-Gold shockwave ring + comic starburst for explosions.
+        /// Spawns a multi-layered Zero-ParticleSystem 2D Stylized Explosion (ground shockwave ring(s) +
+        /// blinding comic starburst flash + radially bursting pooled 2D stylized blast clouds).
+        /// Supports Fire (Grenade/Rocket/C4), AcidBile (Boomer/Landmine), Electric (Kamikaze), and ShockSlam (Boss/Hammer).
         /// </summary>
-        public static void SpawnExplosion(Vector3 centerPos, float radius = 3.0f)
+        public static void SpawnExplosion(Vector3 centerPos, float radius = 3.0f, ExplosionVfxStyle style = ExplosionVfxStyle.Fire)
         {
-            float clampedR = Mathf.Clamp(radius, 1.0f, 8.0f);
+            float clampedR = Mathf.Clamp(radius, 1.2f, 8.0f);
+            ResolveExplosionPalette(style, out Color ringGlow, out Color burstGlow, out Color coreCol, out Color puffGlow, out Color puffCore);
+            Color inkCol = new Color(0.02f, 0.015f, 0.03f, 1f);
 
-            // 1. Expanding ground-aligned comic black-ink shockwave ring
+            // 1. Expanding ground-aligned stylized shockwave ring
             StylizedGunVfx ring = Acquire();
             if (ring != null && s_shockRingMat != null)
             {
@@ -466,18 +478,42 @@ namespace TheLastEmpire
                     mat: s_shockRingMat,
                     pos: new Vector3(centerPos.x, Mathf.Max(0.10f, centerPos.y * 0.25f + 0.10f), centerPos.z),
                     rot: Quaternion.Euler(90f, Random.Range(0f, 360f), 0f),
-                    startScale: clampedR * 0.45f,
+                    startScale: clampedR * 0.42f,
                     peakScale: clampedR * 1.95f,
                     endScale: clampedR * 2.25f,
-                    duration: 0.32f,
+                    duration: style == ExplosionVfxStyle.ShockSlam ? 0.36f : 0.32f,
                     billboardRollDeg: 0f,
-                    inkColor: new Color(0.02f, 0.015f, 0.03f, 1f),
-                    glowColor: new Color(1.00f, 0.46f, 0.10f, 1f),
-                    coreColor: new Color(1.00f, 0.96f, 0.80f, 1f),
-                    emission: 1.85f);
+                    inkColor: inkCol,
+                    glowColor: ringGlow,
+                    coreColor: coreCol,
+                    emission: 1.90f);
             }
 
-            // 2. Central dramatic comic starburst flash
+            // 2. Secondary tighter fast inner shockwave ring for heavy blasts & ground slams
+            if (clampedR >= 2.8f || style == ExplosionVfxStyle.ShockSlam)
+            {
+                StylizedGunVfx innerRing = Acquire();
+                if (innerRing != null && s_shockRingMat != null)
+                {
+                    innerRing.Play(
+                        kind: BurstKind.GroundShockRing,
+                        mesh: s_centeredQuadMesh,
+                        mat: s_shockRingMat,
+                        pos: new Vector3(centerPos.x, Mathf.Max(0.14f, centerPos.y * 0.25f + 0.14f), centerPos.z),
+                        rot: Quaternion.Euler(90f, Random.Range(0f, 360f), 0f),
+                        startScale: clampedR * 0.22f,
+                        peakScale: clampedR * 1.25f,
+                        endScale: clampedR * 1.50f,
+                        duration: 0.22f,
+                        billboardRollDeg: 0f,
+                        inkColor: inkCol,
+                        glowColor: burstGlow,
+                        coreColor: coreCol,
+                        emission: 2.15f);
+                }
+            }
+
+            // 3. Central dramatic comic starburst flash
             StylizedGunVfx burst = Acquire();
             if (burst != null && s_impactMat != null)
             {
@@ -485,17 +521,91 @@ namespace TheLastEmpire
                     kind: BurstKind.ImpactBillboard,
                     mesh: s_centeredQuadMesh,
                     mat: s_impactMat,
-                    pos: centerPos + Vector3.up * 0.45f,
+                    pos: centerPos + Vector3.up * 0.48f,
                     rot: Quaternion.identity,
-                    startScale: clampedR * 0.35f,
-                    peakScale: clampedR * 1.45f,
-                    endScale: clampedR * 1.25f,
-                    duration: 0.24f,
+                    startScale: clampedR * 0.38f,
+                    peakScale: clampedR * 1.52f,
+                    endScale: clampedR * 1.28f,
+                    duration: 0.25f,
                     billboardRollDeg: Random.Range(0f, 360f),
-                    inkColor: new Color(0.02f, 0.015f, 0.03f, 1f),
-                    glowColor: new Color(1.00f, 0.36f, 0.10f, 1f),
-                    coreColor: new Color(1.00f, 0.98f, 0.85f, 1f),
-                    emission: 2.0f);
+                    inkColor: inkCol,
+                    glowColor: burstGlow,
+                    coreColor: coreCol,
+                    emission: 2.15f);
+            }
+
+            // 4. Radially bursting pooled 2D billowing blast clouds (reuses FlamethrowerConeVfx zero-GC puff pool)
+            int cloudCount = style == ExplosionVfxStyle.ShockSlam ? 4 : (clampedR >= 3.5f ? 6 : 5);
+            float baseAngle = Random.Range(0f, Mathf.PI * 2f);
+            for (int i = 0; i < cloudCount; i++)
+            {
+                float angle = baseAngle + (i / (float)cloudCount) * Mathf.PI * 2f + Random.Range(-0.28f, 0.28f);
+                float radialSpd = clampedR * Random.Range(1.45f, 2.35f);
+                Vector3 vel = new Vector3(
+                    Mathf.Cos(angle) * radialSpd,
+                    style == ExplosionVfxStyle.ShockSlam ? Random.Range(0.4f, 1.2f) : Random.Range(1.0f, 2.6f),
+                    Mathf.Sin(angle) * radialSpd);
+
+                Vector3 puffPos = centerPos + new Vector3(Mathf.Cos(angle) * 0.32f, 0.38f, Mathf.Sin(angle) * 0.32f);
+                float s0 = Mathf.Clamp(clampedR * 0.28f, 0.55f, 1.35f) * Random.Range(0.85f, 1.15f);
+                float s1 = s0 * Random.Range(1.95f, 2.45f);
+                float life = Random.Range(0.30f, 0.46f);
+
+                FlamethrowerConeVfx.SpawnFlamePuff(
+                    worldPos: puffPos,
+                    initialVelocity: vel,
+                    startScale: s0,
+                    endScale: s1,
+                    lifetime: life,
+                    emission: 1.95f,
+                    overrideGlow: style == ExplosionVfxStyle.Fire ? (Color?)null : puffGlow,
+                    overrideCore: style == ExplosionVfxStyle.Fire ? (Color?)null : puffCore,
+                    inkStrength: 1f);
+            }
+        }
+
+        private static void ResolveExplosionPalette(
+            ExplosionVfxStyle style,
+            out Color ringGlow,
+            out Color burstGlow,
+            out Color coreColor,
+            out Color puffGlow,
+            out Color puffCore)
+        {
+            switch (style)
+            {
+                case ExplosionVfxStyle.AcidBile:
+                    ringGlow = new Color(0.28f, 0.94f, 0.16f, 1f);
+                    burstGlow = new Color(0.45f, 1.00f, 0.22f, 1f);
+                    coreColor = new Color(0.92f, 1.00f, 0.72f, 1f);
+                    puffGlow = new Color(0.24f, 0.88f, 0.14f, 1f);
+                    puffCore = new Color(0.86f, 1.00f, 0.54f, 1f);
+                    break;
+
+                case ExplosionVfxStyle.Electric:
+                    ringGlow = new Color(0.16f, 0.84f, 1.00f, 1f);
+                    burstGlow = new Color(0.32f, 0.92f, 1.00f, 1f);
+                    coreColor = new Color(0.96f, 0.99f, 1.00f, 1f);
+                    puffGlow = new Color(0.18f, 0.78f, 1.00f, 1f);
+                    puffCore = new Color(0.92f, 0.99f, 1.00f, 1f);
+                    break;
+
+                case ExplosionVfxStyle.ShockSlam:
+                    ringGlow = new Color(1.00f, 0.54f, 0.14f, 1f);
+                    burstGlow = new Color(1.00f, 0.70f, 0.22f, 1f);
+                    coreColor = new Color(1.00f, 0.97f, 0.84f, 1f);
+                    puffGlow = new Color(0.88f, 0.56f, 0.26f, 1f);
+                    puffCore = new Color(1.00f, 0.88f, 0.62f, 1f);
+                    break;
+
+                case ExplosionVfxStyle.Fire:
+                default:
+                    ringGlow = new Color(1.00f, 0.46f, 0.10f, 1f);
+                    burstGlow = new Color(1.00f, 0.34f, 0.08f, 1f);
+                    coreColor = new Color(1.00f, 0.98f, 0.84f, 1f);
+                    puffGlow = new Color(1.00f, 0.42f, 0.08f, 1f);
+                    puffCore = new Color(1.00f, 0.96f, 0.78f, 1f);
+                    break;
             }
         }
 

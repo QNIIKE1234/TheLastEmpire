@@ -236,7 +236,8 @@ namespace TheLastEmpire
                 radiusMult = 1.20f;
                 duration = 0.28f;
                 emission = 1.80f;
-                tiltRollDeg = 12f;
+                flipDirection = true; // Matches Fire Axe Right -> Left swing animation
+                tiltRollDeg = -12f;
                 spinDeg = 42f;
             }
             else if (w.Contains("hammer") || s == "melee_sledgehammer")

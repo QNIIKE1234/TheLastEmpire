@@ -1,0 +1,7 @@
+# VFX & Network Sync Notes (Completed 2026-12-06)
+
+- [x] **1. Axe Slash VFX Direction Fix (`Fire Axe` / `Melee_FireAxe`)**: Flipped `flipDirection = true` and `tiltRollDeg = -12f` in `StylizedMeleeSlashVfx.ResolveStyle` so Fire Axe slashes sweep Right -> Left matching the animation (Local & Co-op Remote).
+- [x] **2. Co-op Network Sync Check & Push**: Audited Host <-> Client replication across Axe melee, 8-frame Flamethrower stream, and all explosion types; verified Win64 Editor & Standalone compile with 0 errors and pushed to `origin/main`.
+- [x] **3. Replace Explosion VFX (`ParticleSystem` -> Pooled 2D Stylized VFX)**: Upgraded `StylizedGunVfx.SpawnExplosion` with 4 styles (`Fire`, `AcidBile`, `Electric`, `ShockSlam`) combining ground shockwave ring(s), comic starburst flash, and radially bursting pooled 2D blast clouds. Replaced all legacy `ParticleSystem` explosions in `ShiftAbilities.cs`, `RobotAI.cs`, `ZombieAI.cs`, `PlayerController.cs`, `BileLandmineBuilding.cs`, and synced enemy telegraph explosions to Co-op Clients in `NetworkEnemyBridge.cs`.
+- [x] **4. Disable Camera Shake When Firing Flamethrower**: Suppressed `CameraFollow.TriggerShake` in `PlayerController.ShootWeapon()` for Flamethrower LMB spray.
+- [x] **5. Redesign Flamethrower VFX to 8-Frame Animated Jagged Flame Stream**: Created `VFX_FlamethrowerStream_8F.png` (2x4 8-frame transparent sprite sheet matching `Docs/ref-flamethrower-sketch.png`) + `Custom/StylizedFlipbookVfx` shader + updated `FlamethrowerConeVfx.cs` (zero `ParticleSystem`, zero GC, 18 FPS flipbook, full Co-op sync).

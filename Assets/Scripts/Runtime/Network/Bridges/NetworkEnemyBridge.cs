@@ -865,6 +865,7 @@ namespace TheLastEmpire.Network
             bool shouldFollowEnemy = followTarget != null &&
                 (telegraphType == TelegraphBossStomp || telegraphType == TelegraphRobotKamikaze || telegraphType == TelegraphZombieBoomer);
 
+            Vector3 lastBlastPos = origin;
             float elapsed = 0f;
             while (elapsed < duration)
             {
@@ -873,6 +874,7 @@ namespace TheLastEmpire.Network
                 {
                     if (followTarget == null || !followTarget.gameObject.activeInHierarchy) break;
                     Vector3 p = followTarget.position;
+                    lastBlastPos = p;
                     for (int i = 0; i < spawned.Count; i++)
                     {
                         if (spawned[i] != null)
@@ -887,6 +889,24 @@ namespace TheLastEmpire.Network
             for (int i = 0; i < spawned.Count; i++)
             {
                 if (spawned[i] != null) Destroy(spawned[i]);
+            }
+
+            // Replicate the matching 2D Stylized Explosion VFX on Co-op Clients right as the telegraph completes
+            if (elapsed >= duration * 0.85f)
+            {
+                float blastRadius = Mathf.Max(1.8f, sizeParam);
+                if (telegraphType == TelegraphZombieBoomer)
+                {
+                    StylizedGunVfx.SpawnExplosion(lastBlastPos, blastRadius, ExplosionVfxStyle.AcidBile);
+                }
+                else if (telegraphType == TelegraphRobotKamikaze)
+                {
+                    StylizedGunVfx.SpawnExplosion(lastBlastPos, blastRadius, ExplosionVfxStyle.Electric);
+                }
+                else if (telegraphType == TelegraphBossStomp || telegraphType == TelegraphBossLeap)
+                {
+                    StylizedGunVfx.SpawnExplosion(lastBlastPos, blastRadius, ExplosionVfxStyle.ShockSlam);
+                }
             }
         }
     }

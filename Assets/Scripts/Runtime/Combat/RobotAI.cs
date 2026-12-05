@@ -554,11 +554,8 @@ namespace TheLastEmpire
 
             if (blastHint != null) Destroy(blastHint.gameObject);
 
-            // Explode
-            if (ObjectPoolManager.Instance != null)
-            {
-                ObjectPoolManager.Instance.SpawnFromPool("EnemyExplosion", transform.position, Quaternion.identity);
-            }
+            // Explode (2D Stylized Electric Explosion — zero ParticleSystem)
+            StylizedGunVfx.SpawnExplosion(transform.position, kamikazeExplosionRadius, ExplosionVfxStyle.Electric);
 
             Collider[] hits = Physics.OverlapSphere(transform.position, kamikazeExplosionRadius);
             foreach (var hit in hits)

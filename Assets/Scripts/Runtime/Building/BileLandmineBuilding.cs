@@ -92,6 +92,9 @@ namespace TheLastEmpire
         {
             Vector3 center = transform.position + Vector3.up * 0.3f;
 
+            // 2D Stylized Acid-Bile Explosion (zero ParticleSystem)
+            StylizedGunVfx.SpawnExplosion(center, explosionRadius, ExplosionVfxStyle.AcidBile);
+
             // ค้นหาเป้าหมายทั้งหมดในรัศมีระเบิด
             Collider[] hitColliders = Physics.OverlapSphere(center, explosionRadius);
             foreach (Collider hit in hitColliders)
