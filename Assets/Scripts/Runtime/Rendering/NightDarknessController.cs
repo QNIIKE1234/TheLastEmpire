@@ -219,7 +219,7 @@ namespace TheLastEmpire
                 for (int i = 0; i < CampfireBuilding.ActiveCampfires.Count; i++)
                 {
                     CampfireBuilding cb = CampfireBuilding.ActiveCampfires[i];
-                    if (cb == null) continue;
+                    if (cb == null || !cb.gameObject.activeInHierarchy) continue;
 
                     float d = Vector3.Distance(pPos, cb.transform.position);
                     if (d <= cb.VisionAuraRadius)
@@ -240,17 +240,14 @@ namespace TheLastEmpire
 
             float currentInner = innerRadius * _currentVisionMultiplier;
             float currentOuter = outerRadius * _currentVisionMultiplier;
+            float currentMaxDarkness = maxDarkness;
 
-            // เมื่ออยู่ใกล้กองไฟ (Campfire) ขยายระยะการมองเห็น +70% และลดความมืดลงเหลือเพียง 30% (เปิดการมองเห็นสว่างชัดเจน 70%)
-            float campfireInfluence = Mathf.Clamp01((_currentVisionMultiplier - 1.0f) / 0.70f);
-            float currentMaxDarkness = Mathf.Lerp(maxDarkness, 0.30f, campfireInfluence);
-
-            // ส่งพิกัดของกองไฟที่ใกล้ที่สุดเข้า Shader เพื่อเจาะรูสว่างบนหน้าจอมืด
+            // ส่งพิกัดของกองไฟเข้า Shader เพื่อเปิดวงสว่างขนาดเท่า Night Vision ออกมาจากตัวกองไฟเอง (margin กว้างกันไฟดับกระตุกตอนเดินออกขอบจอ)
             Camera mainCam = Camera.main;
-            if (closestCampfire != null && mainCam != null && closestDist < 35f)
+            if (closestCampfire != null && mainCam != null && closestDist < 55f)
             {
                 Vector3 vp = mainCam.WorldToViewportPoint(closestCampfire.transform.position + Vector3.up * 0.4f);
-                if (vp.z > 0 && vp.x >= -0.2f && vp.x <= 1.2f && vp.y >= -0.2f && vp.y <= 1.2f)
+                if (vp.z > 0 && vp.x >= -1.2f && vp.x <= 2.2f && vp.y >= -1.2f && vp.y <= 2.2f)
                 {
                     Shader.SetGlobalVector(PropCampfireScreenPos, new Vector4(vp.x, vp.y, closestCampfire.LightHoleRadius, 1f));
                 }

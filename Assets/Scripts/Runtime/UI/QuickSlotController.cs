@@ -315,6 +315,7 @@ namespace TheLastEmpire
                            item.type == ItemType.Potion ||
                            item.type == ItemType.Bread ||
                            item.type == ItemType.Water ||
+                           NightCombatItemManager.IsOneShotNightCombatItem(item.itemName) ||
                            item.waterRestorationValue > 0f ||
                            item.sanityRestorationValue > 0f ||
                            item.restorationValue > 0f;
@@ -322,6 +323,8 @@ namespace TheLastEmpire
             }
 
             // Fallback เช็คชื่อถ้ายังไม่โหลด ItemDatabase
+            if (NightCombatItemManager.IsOneShotNightCombatItem(itemName))
+                return true;
             if (clean.Contains("knife") || clean.Contains("bat") || clean.Contains("sword") || clean.Contains("axe") || clean.Contains("dagger"))
                 return true;
             if (clean.Contains("pistol") || clean.Contains("rifle") || clean.Contains("shotgun") || clean.Contains("smg") || clean.Contains("revolver") || clean.Contains("crossbow"))
@@ -690,6 +693,7 @@ namespace TheLastEmpire
             }
 
             bool isConsumable = (itemType == ItemType.Potion || itemType == ItemType.Bread || itemType == ItemType.Water ||
+                                 NightCombatItemManager.IsOneShotNightCombatItem(itemName) ||
                                  (itemData != null && (itemData.waterRestorationValue > 0f || itemData.sanityRestorationValue > 0f || itemData.restorationValue > 0f)) ||
                                  cleanItem.Contains("coffee") || cleanItem.Contains("tea") || cleanItem.Contains("water") || cleanItem.Contains("drink"));
 
@@ -864,6 +868,7 @@ namespace TheLastEmpire
                 if (itemData != null)
                 {
                     isConsumable = itemData.type == ItemType.Potion || itemData.type == ItemType.Bread || itemData.type == ItemType.Water ||
+                                   NightCombatItemManager.IsOneShotNightCombatItem(itemData.itemName) ||
                                    itemData.waterRestorationValue > 0f || itemData.sanityRestorationValue > 0f || itemData.restorationValue > 0f;
                     isWeapon = itemData.type == ItemType.RangedWeapon || itemData.type == ItemType.MeleeWeapon || itemData.type == ItemType.ThrowingWeapon;
                 }

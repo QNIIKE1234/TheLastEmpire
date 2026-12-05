@@ -234,13 +234,13 @@ MonoBehaviour:
   auraRadius: 5
   sanityRegenRate: 3
   fireLight: {fileID: 5538877764347737221}
-  minIntensity: 2.2
-  maxIntensity: 3.8
-  lightRange: 10
-  lightColor: {r: 1, g: 0.62, b: 0.22, a: 1}
-  nightVisionBonus: 0.4
-  visionAuraRadius: 6.5
-  lightHoleRadius: 0.26
+  minIntensity: 5.5
+  maxIntensity: 8
+  lightRange: 18
+  lightColor: {r: 1, g: 0.68, b: 0.3, a: 1}
+  nightVisionBonus: 0.7
+  visionAuraRadius: 14
+  lightHoleRadius: 0.92
 --- !u!208 &6774647783156687479
 NavMeshObstacle:
   m_ObjectHideFlags: 0

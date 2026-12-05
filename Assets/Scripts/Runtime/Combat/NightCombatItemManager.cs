@@ -78,6 +78,8 @@ namespace TheLastEmpire
         public float FlashbangTimer { get; private set; }
 
         public bool IsFlashlightActive => _flashlightEquipped && _flashlightPowerOn && FlashlightEnergy > 0f;
+        public bool IsFlashlightLowBattery => FlashlightEnergy > 0f && FlashlightEnergy < 25f;
+        public float FlashlightRangeMultiplier => IsFlashlightLowBattery ? 0.75f : 1.0f;
         public bool IsNvgActive => _nvgEquipped && _nvgPowerOn && NvgEnergy > 0f;
         public bool IsRedFlareActive => RedFlareTimer > 0f;
         public bool IsThermalVisorActive => _thermalEquipped && _thermalPowerOn && ThermalVisorEnergy > 0f;
@@ -272,6 +274,14 @@ namespace TheLastEmpire
         public static bool IsWearableNightGear(string itemName)
         {
             return GetGearTypeForItem(itemName) != NightGearType.None;
+        }
+
+        public static bool IsOneShotNightCombatItem(string itemName)
+        {
+            if (string.IsNullOrWhiteSpace(itemName)) return false;
+            string n = itemName.Trim();
+            return string.Equals(n, ItemSignalFlare, StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(n, ItemUVFlashbang, StringComparison.OrdinalIgnoreCase);
         }
 
         public static NightGearType GetGearTypeForItem(string itemName)
@@ -659,7 +669,8 @@ namespace TheLastEmpire
             if (IsFlashlightActive)
             {
                 PlayerController pc = PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
-                if (IsPointInPlayerFlashlightCone(pc, GetPlayerAimFlatDir(pc), worldPos))
+                float localRange = 14f * FlashlightRangeMultiplier;
+                if (IsPointInPlayerFlashlightCone(pc, GetPlayerAimFlatDir(pc), worldPos, localRange))
                 {
                     return true;
                 }
@@ -675,7 +686,7 @@ namespace TheLastEmpire
                     if (p == null || !p.IsRemotePlayer || !p.IsRemoteFlashlightOn || !p.IsInSameStageAsLocalPlayer) continue;
                     Vector3 aim = p.AimDirection.sqrMagnitude > 0.01f ? p.AimDirection : p.transform.forward;
                     aim.y = 0f;
-                    if (aim.sqrMagnitude > 0.01f && IsPointInPlayerFlashlightCone(p, aim.normalized, worldPos))
+                    if (aim.sqrMagnitude > 0.01f && IsPointInPlayerFlashlightCone(p, aim.normalized, worldPos, 14f))
                     {
                         return true;
                     }
@@ -684,13 +695,13 @@ namespace TheLastEmpire
             return false;
         }
 
-        private static bool IsPointInPlayerFlashlightCone(PlayerController pc, Vector3 aimDir, Vector3 worldPos)
+        private static bool IsPointInPlayerFlashlightCone(PlayerController pc, Vector3 aimDir, Vector3 worldPos, float maxRange = 14f)
         {
             if (pc == null) return false;
             Vector3 toTarget = worldPos - pc.transform.position;
             toTarget.y = 0f;
             float dist = toTarget.magnitude;
-            if (dist > 14f) return false;
+            if (dist > maxRange) return false;
             if (dist < 2.2f) return true;
             float dot = Vector3.Dot(toTarget.normalized, aimDir);
             return dot >= 0.85f; // ~31 degree half-cone
@@ -1393,7 +1404,8 @@ namespace TheLastEmpire
                     if (delta.sqrMagnitude > 0.0001f) screenDir = delta.normalized;
                 }
 
-                Shader.SetGlobalVector(PropFlashlightDir, new Vector4(screenDir.x, screenDir.y, 0.68f, _flashlightAlpha));
+                float rangeMult = FlashlightRangeMultiplier;
+                Shader.SetGlobalVector(PropFlashlightDir, new Vector4(screenDir.x, screenDir.y, 0.72f * rangeMult, _flashlightAlpha));
 
                 // 3D Tactical Cone Flashlight Rig (Volumetric Forward Cone Mesh + Downward-Angled SpotLight)
                 if (_flashlightObj == null)
@@ -1405,7 +1417,7 @@ namespace TheLastEmpire
                 if (!_flashlightObj.activeSelf) _flashlightObj.SetActive(true);
                 _flashlightObj.transform.position = pc.transform.position;
                 _flashlightObj.transform.rotation = Quaternion.LookRotation(aimDir, Vector3.up);
-                UpdateFlashlightRigIntensity(_flashlightSpot, _flashlightConeMat, _flashlightAlpha);
+                UpdateFlashlightRigIntensity(_flashlightSpot, _flashlightConeMat, _flashlightAlpha, rangeMult);
             }
 
             // Sync up to 2 Co-op teammates' active forward flashlight cones into NightDarknessOverlay shader!
@@ -1471,30 +1483,33 @@ namespace TheLastEmpire
                 root.transform.SetParent(parent, false);
             }
 
-            // Pure 3D Tactical SpotLight shining forward & downward onto the ground ahead of the player (no milky overlay mesh!)
+            // Pure 3D Tactical SpotLight positioned so its cone intersects the flat ground as a TRUE forward wedge/cone
+            // starting right in front of the player (z ~ 0.5m) and fanning cleanly outward (no floating round circle or dark gap!)
             GameObject spotObj = new GameObject("SpotLight");
             spotObj.transform.SetParent(root.transform, false);
-            spotObj.transform.localPosition = new Vector3(0f, 1.85f, 0.55f);
-            spotObj.transform.localRotation = Quaternion.Euler(26f, 0f, 0f);
+            spotObj.transform.localPosition = new Vector3(0f, 0.80f, -0.45f);
+            spotObj.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
             spotLight = spotObj.AddComponent<Light>();
             spotLight.type = LightType.Spot;
             spotLight.color = new Color(1.0f, 0.96f, 0.86f);
             spotLight.spotAngle = 56f;
-            spotLight.innerSpotAngle = 24f;
+            spotLight.innerSpotAngle = 22f;
             spotLight.range = 16f;
-            spotLight.intensity = 32f;
+            spotLight.intensity = 44f;
             spotLight.shadows = LightShadows.None;
 
             coneMat = null;
             return root;
         }
 
-        public static void UpdateFlashlightRigIntensity(Light spotLight, Material coneMat, float alpha01)
+        public static void UpdateFlashlightRigIntensity(Light spotLight, Material coneMat, float alpha01, float rangeMultiplier = 1f)
         {
             float a = Mathf.Clamp01(alpha01);
+            float rm = Mathf.Clamp(rangeMultiplier, 0.5f, 1.25f);
             if (spotLight != null)
             {
-                spotLight.intensity = 32f * a;
+                spotLight.range = 16f * rm;
+                spotLight.intensity = 44f * a * (rm < 0.99f ? 0.78f : 1f);
             }
         }
 

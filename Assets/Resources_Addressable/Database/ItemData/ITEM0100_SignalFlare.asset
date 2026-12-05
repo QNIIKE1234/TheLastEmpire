@@ -13,15 +13,15 @@ MonoBehaviour:
   m_Name: ITEM0100_SignalFlare
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.ItemData
   itemName: Signal Flare
-  description: 'Active (30s): Launches a skyward flare that bathes the whole stage
-    in bright red light, prevents Alien cloaking, stops night Sanity drain, and boosts
-    team damage by +15%.'
+  description: 'Active (2m, Stage-Bound): Launches a skyward flare that shines crimson
+    light down across the current stage, prevents Alien cloaking, stops night Sanity
+    drain, and boosts team damage by +15%.'
   icon: {fileID: 1256461751, guid: 379edd1773da66846b54d574b832a5a0, type: 3}
   type: 3
   restorationValue: 0
   sanityRestorationValue: 0
   waterRestorationValue: 0
-  maxStackSize: 10
+  maxStackSize: 99
   defaultQuantity: 1
   themeColor: {r: 1, g: 0.22, b: 0.2, a: 1}
   dropMaterial: {fileID: 2100000, guid: 27c80741bbca4498beaa0d2f5d756f6e, type: 2}

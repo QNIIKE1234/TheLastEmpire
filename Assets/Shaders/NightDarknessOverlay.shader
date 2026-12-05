@@ -1,4 +1,4 @@
-Shader "Custom/NightDarknessOverlay"
+่้Shader "Custom/NightDarknessOverlay"
 {
     Properties
     {
@@ -84,18 +84,18 @@ Shader "Custom/NightDarknessOverlay"
                 if (strength <= 0.01) return 0.0;
                 float2 dir = normalize(aimDir + float2(1e-5, 0));
                 float aspect = max(0.01, _GlobalAspect);
-                // Anchor apex right at player center so the cone fans naturally forward onto the ground ahead
-                float2 apexUv = originUv - float2(dir.x / aspect, dir.y) * 0.025;
+                // Anchor apex directly at the player so the cone shoots straight out from the character onto the ground ahead
+                float2 apexUv = originUv - float2(dir.x / aspect, dir.y) * 0.012;
                 float2 d = uv - apexUv;
                 d.x *= aspect;
                 float dist = length(d);
                 if (dist < 0.001) return 0.0;
 
                 float cosAng = dot(d / dist, dir);
-                // Natural flashlight beam cone (~18 deg clear core feathering smoothly to ~30 deg)
-                float angMask = smoothstep(0.85, 0.945, cosAng);
-                float nearMask = smoothstep(0.01, 0.05, dist);
-                float farMask = 1.0 - smoothstep(coneReach * 0.38, coneReach, dist);
+                // Crisp conical flashlight beam (~21 deg bright inner core, feathering cleanly out to ~32 deg)
+                float angMask = smoothstep(0.845, 0.935, cosAng);
+                float nearMask = smoothstep(0.004, 0.028, dist);
+                float farMask = 1.0 - smoothstep(coneReach * 0.45, coneReach, dist);
                 return angMask * nearMask * farMask * strength;
             }
 
@@ -130,18 +130,19 @@ Shader "Custom/NightDarknessOverlay"
                 float playerFalloff = smoothstep(inner, outer, dist);
                 float finalFalloff = playerFalloff;
 
-                // 2. Campfire dynamic light cut-through
+                // 2. Campfire dynamic Night-Vision-wide light cut-through anchored directly on the Campfire itself!
+                float campfireMask = 1.0;
                 if (_GlobalCampfireScreenPos.w > 0.5)
                 {
                     float2 cDiff = input.uv - _GlobalCampfireScreenPos.xy;
                     cDiff.x *= _GlobalAspect;
                     float cDist = length(cDiff);
-                    float cRadius = _GlobalCampfireScreenPos.z;
-                    float cFlicker = flicker * 0.5;
-                    float cInner = max(0.01, cRadius * 0.35 + cFlicker);
-                    float cOuter = max(cInner + 0.06, cRadius + cFlicker);
-                    float campfireFalloff = smoothstep(cInner, cOuter, cDist);
-                    finalFalloff = min(finalFalloff, campfireFalloff);
+                    float cRadius = max(0.35, _GlobalCampfireScreenPos.z);
+                    float cFlicker = flicker * 0.65;
+                    float cInner = max(0.05, cRadius * 0.68 + cFlicker);
+                    float cOuter = max(cInner + 0.14, cRadius + cFlicker);
+                    campfireMask = smoothstep(cInner, cOuter, cDist);
+                    finalFalloff = min(finalFalloff, campfireMask);
                 }
 
                 // 3. Tactical Flashlight forward cone (Local + up to 2 Co-op teammates in the same stage!)
@@ -169,6 +170,8 @@ Shader "Custom/NightDarknessOverlay"
                 float hasTorch = saturate(max(_GlobalHasTorchLight, anyFlashlight));
                 float maxDark = lerp(0.96, _MaxDarkness, hasTorch);
                 float darkness = lerp(maxDark, finalFalloff * maxDark, hasTorch);
+                // Campfire ALWAYS clears night darkness around itself even if player's personal torch is OFF!
+                darkness *= campfireMask;
 
                 // 4. Overhead Red Signal Flare opens up night darkness across the stage so the 3D red sky light shines cleanly onto the ground!
                 darkness *= (1.0 - redFlare * 0.90);

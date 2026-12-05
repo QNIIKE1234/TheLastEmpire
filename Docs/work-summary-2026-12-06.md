@@ -51,8 +51,9 @@
 
 ปรับปรุง [`NightCombatItemManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Combat/NightCombatItemManager.cs), [`NightDarknessOverlay.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/NightDarknessOverlay.shader), [`PlayerController.NetHook.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Network/Hooks/PlayerController.NetHook.cs), และ [`PlayerController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Player/PlayerController.cs):
 
-* **3D `SpotLight` แท้ฉายลงพื้นข้างหน้า**: วาง `SpotLight` ที่ตำแหน่งหน้าตัวละคร (`y = 1.85m, z = 0.55m`, มุมก้ม `26°`, `spotAngle = 56°`, `intensity = 32`, `range = 16m`) ตัดแผ่น Mesh สีขุ่นและฟิลเตอร์สีครีมที่บังพื้นถนนออกทั้งหมด
-* **เจาะรูหมอกความมืดทรงกรวยใสสะอาด**: `EvaluateFlashlightCone()` ใน `NightDarknessOverlay.shader` เจาะรูความมืดเป็นทรงกรวยใสพุ่งไปข้างหน้าตามทิศเล็ง (`coneReach = 0.68`)
+* **3D `SpotLight` แท้ฉายลงพื้นเป็นทรงกรวยต่อเนื่องจากตัวละคร**: วาง `SpotLight` ที่ `(0, 0.80, -0.45)`, มุมก้ม `12°`, `spotAngle = 56°`, `innerSpotAngle = 22°`, `intensity = 44`, `range = 16m` ทำให้รอยแสงบนพื้นแผ่เป็นทรงกรวยพุ่งจากหน้าตัวละครไปข้างหน้าโดยตรง ไม่มีช่องว่างมืดและไม่มีแผ่น Mesh สีขุ่น
+* **ระบบแบตต่ำ (`< 25%` ลดระยะ `-25%`)**: เมื่อ `FlashlightEnergy < 25` ลดระยะกรวยเจาะหมอก (`0.72 -> 0.54`), ลดระยะ 3D `SpotLight` (`16m -> 12m`), ลดความสว่าง (`78%`), และลดระยะจับศัตรู/เปิดโปงเอเลี่ยนล่องหน (`14m -> 10.5m`)
+* **เจาะรูหมอกความมืดทรงกรวยใสสะอาด**: `EvaluateFlashlightCone()` ใน `NightDarknessOverlay.shader` ยึดจุดยอดกรวยชิดตัวผู้เล่น (`0.012`) ให้ขอบกรวยตรงกับลำแสง 3D บนพื้นพอดี
 * **Co-op Teammate Flashlight Sync**: ซิงก์สถานะ `isFlashlightOn` + `aimDirection` ผ่าน `NetworkPlayerBridge` ให้เพื่อนร่วมทีมในแมพเดียวกันเห็นทั้ง 3D `SpotLight` และลำแสงกรวยเจาะหมอกความมืด (`_GlobalRemoteFlashlightPos0/1`) และซ่อนทันทีเมื่ออยู่คนละแมพหรือล้ม
 
 ---
@@ -77,7 +78,12 @@
 * **ทำงาน 2 นาที (`120s`) และผูกเฉพาะแมพนั้นๆ**:
   - เดินเปลี่ยนแมพหรือเข้า-ออกอาคารจะหยุด Coroutine และล้างแสง/วัตถุทันทีแบบ 0-frame carry-over
   - หากเดินกลับเข้าแมพเดิมภายในเวลา 2 นาที จะกู้คืนพลุบนฟ้าตามเวลาที่เหลือจริงแล้วดับหายทันทีเมื่อครบ 2 นาที
+* **Stack ได้สูงสุด `99` และลากลง QuickSlot ได้**: ปรับ `maxStackSize: 99` ใน [`ITEM0100_SignalFlare.asset`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Resources_Addressable/Database/ItemData/ITEM0100_SignalFlare.asset) และเปิดสิทธิ์ใน [`QuickSlotController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/UI/QuickSlotController.cs) ให้ `Signal Flare` (และ `UV Flashbang`) ลากลง QuickSlot 1–5 แสดงจำนวนสแต็ก และกดเลขช่อง + คลิกซ้ายยิงได้ทันที
 * **Co-op Sync**: ซิงก์ผ่าน `NetPacketType.NightCombatEffect` เฉพาะเพื่อนที่อยู่ใน `(stageX, stageY, interiorId)` เดียวกัน และแก้ race condition ตอน Client เดินเข้าแมพที่มีพลุค้างอยู่
+
+### กองไฟ `Campfire` เปิดวงสว่างเทียบเท่า Night Vision จากตัวกองไฟเอง
+* ปรับ [`CampfireBuilding.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Building/CampfireBuilding.cs), [`Building_Campfire.prefab`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Resources_Addressable/Prefabs/Building/Building_Campfire.prefab), และ [`Apoc_Prop_Campfire.prefab`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Resources_Addressable/Prefabs/Environment/Apoc_Prop_Campfire.prefab): ขยาย `lightHoleRadius = 0.92` (เทียบเท่าระยะเลนส์ Night Vision) และเพิ่มแสงไฟ 3D จริง (`lightRange = 18m`, `intensity = 5.5–8.0`)
+* ปรับ [`NightDarknessController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Rendering/NightDarknessController.cs) และ [`NightDarknessOverlay.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/NightDarknessOverlay.shader) ให้เจาะวงสว่างจากตัวกองไฟเองแม้ปิดไฟฉายส่วนตัว พร้อมขยาย Viewport margin (`-1.2..2.2`) ป้องกันวงสว่างดับกระตุกตอนเดินห่างจากกองไฟ
 
 ---
 
