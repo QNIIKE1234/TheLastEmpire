@@ -14,6 +14,7 @@ namespace TheLastEmpire
         private const string ShaderName = "Custom/StylizedInkSlash";
         private const string BrushStripAddressableKey = "Image/VFX/VFX_InkSlash_BrushStrip";
         private const int PoolPrewarmCount = 8;
+        private const int MaxPoolSize = 16;
 
         private static readonly int PropMainTex = Shader.PropertyToID("_MainTex");
         private static readonly int PropInkColor = Shader.PropertyToID("_InkColor");
@@ -24,11 +25,45 @@ namespace TheLastEmpire
         private static readonly int PropFlipU = Shader.PropertyToID("_FlipU");
         private static readonly int PropOpacity = Shader.PropertyToID("_Opacity");
 
-        private static readonly Queue<StylizedMeleeSlashVfx> s_pool = new Queue<StylizedMeleeSlashVfx>();
+        private static readonly Queue<StylizedMeleeSlashVfx> s_pool = new Queue<StylizedMeleeSlashVfx>(MaxPoolSize);
+        private static readonly List<StylizedMeleeSlashVfx> s_active = new List<StylizedMeleeSlashVfx>(MaxPoolSize);
+        private static Transform s_poolRoot;
         private static Mesh s_sharedArcMesh;
         private static Material s_sharedMaterial;
         private static Texture2D s_sharedBrushTex;
         private static bool s_triedAddressableLoad;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            s_pool.Clear();
+            s_active.Clear();
+            s_poolRoot = null;
+            s_sharedArcMesh = null;
+            s_sharedMaterial = null;
+            s_sharedBrushTex = null;
+            s_triedAddressableLoad = false;
+        }
+
+        /// <summary>
+        /// Pre-allocates pooled 2D melee slash ribbons under a clean scene container so the first swing
+        /// or Whirlwind activation causes zero runtime allocation spikes.
+        /// </summary>
+        public static void Prewarm(int count = PoolPrewarmCount)
+        {
+            EnsureSharedAssets();
+            if (s_sharedMaterial == null || s_sharedArcMesh == null) return;
+            EnsurePoolRoot();
+
+            int target = Mathf.Clamp(count, 0, MaxPoolSize);
+            int totalExisting = s_pool.Count + s_active.Count;
+            for (int i = totalExisting; i < target; i++)
+            {
+                StylizedMeleeSlashVfx item = CreateInstance();
+                item.gameObject.SetActive(false);
+                s_pool.Enqueue(item);
+            }
+        }
 
         private MeshFilter _meshFilter;
         private MeshRenderer _meshRenderer;
@@ -259,10 +294,22 @@ namespace TheLastEmpire
             }
         }
 
+        private static void EnsurePoolRoot()
+        {
+            if (s_poolRoot != null) return;
+
+            s_pool.Clear();
+            s_active.Clear();
+
+            GameObject root = new GameObject("[Pool] StylizedMeleeSlashVfx");
+            s_poolRoot = root.transform;
+        }
+
         private static StylizedMeleeSlashVfx Acquire()
         {
             EnsureSharedAssets();
             if (s_sharedMaterial == null || s_sharedArcMesh == null) return null;
+            EnsurePoolRoot();
 
             while (s_pool.Count > 0)
             {
@@ -270,16 +317,38 @@ namespace TheLastEmpire
                 if (candidate != null)
                 {
                     candidate.gameObject.SetActive(true);
+                    s_active.Add(candidate);
                     return candidate;
                 }
             }
 
-            return CreateInstance();
+            // Hard cap reached: recycle oldest active slash (zero alloc, zero Destroy)
+            if (s_active.Count >= MaxPoolSize)
+            {
+                for (int i = 0; i < s_active.Count; i++)
+                {
+                    StylizedMeleeSlashVfx oldest = s_active[i];
+                    if (oldest != null)
+                    {
+                        s_active.RemoveAt(i);
+                        s_active.Add(oldest);
+                        oldest.gameObject.SetActive(true);
+                        return oldest;
+                    }
+                    s_active.RemoveAt(i);
+                    i--;
+                }
+            }
+
+            StylizedMeleeSlashVfx created = CreateInstance();
+            s_active.Add(created);
+            return created;
         }
 
         private static StylizedMeleeSlashVfx CreateInstance()
         {
             GameObject go = new GameObject("StylizedInkSlashVfx");
+            if (s_poolRoot != null) go.transform.SetParent(s_poolRoot, false);
             StylizedMeleeSlashVfx comp = go.AddComponent<StylizedMeleeSlashVfx>();
             comp.InitComponents();
             return comp;
@@ -368,8 +437,9 @@ namespace TheLastEmpire
         {
             _isPlaying = false;
             _followTarget = null;
+            s_active.Remove(this);
             gameObject.SetActive(false);
-            if (s_pool.Count < PoolPrewarmCount * 2)
+            if (s_poolRoot != null && s_pool.Count < MaxPoolSize)
             {
                 s_pool.Enqueue(this);
             }
@@ -377,6 +447,11 @@ namespace TheLastEmpire
             {
                 Destroy(gameObject);
             }
+        }
+
+        private void OnDestroy()
+        {
+            s_active.Remove(this);
         }
 
         // =========================================================================

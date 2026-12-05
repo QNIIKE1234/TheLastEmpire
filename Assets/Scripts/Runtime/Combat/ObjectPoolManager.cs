@@ -129,6 +129,10 @@ namespace TheLastEmpire
 
             // Auto pre-populate Spitter 3D projectile & impact splash pools (ZombieAcidSpit, AlienBioPlasma, ZombieAcidSplash, AlienPlasmaBurst)
             SpitterProjectileVisual.EnsurePoolsRegistered(this);
+
+            // Pre-warm 2D Stylized Black-Ink Gun & Melee VFX pools (zero first-shot/first-swing allocation spikes)
+            StylizedGunVfx.Prewarm();
+            StylizedMeleeSlashVfx.Prewarm();
         }
 
         public bool HasPool(string key)

@@ -200,6 +200,16 @@ namespace TheLastEmpire.Network
                 return;
             }
 
+            if (!isFireballSkill)
+            {
+                string wLower = (payload.weaponName ?? "").ToLowerInvariant();
+                bool isThrowing = wLower.Contains("grenade") || wLower.Contains("molotov") || wLower.Contains("crossbow") || wLower.Contains("bow");
+                if (!isThrowing)
+                {
+                    StylizedGunVfx.SpawnMuzzleFlash(payload.spawnPosition + Vector3.up * 0.35f, baseDir, payload.weaponName);
+                }
+            }
+
             for (int i = 0; i < pellets; i++)
             {
                 Vector3 bulletDir = baseDir;

@@ -759,10 +759,7 @@ namespace TheLastEmpire
             if (!gameObject.activeInHierarchy) return;
             if (!IsEnemyShot) return;
 
-            if (!string.IsNullOrEmpty(obstacleHitVfxPoolKey) && ObjectPoolManager.Instance != null)
-            {
-                ObjectPoolManager.Instance.SpawnFromPool(obstacleHitVfxPoolKey, transform.position, Quaternion.identity);
-            }
+            StylizedGunVfx.SpawnImpact(transform.position, Vector3.up, isEnemyHit: false, scale: 1.0f);
 
             if (DamageNumberManager.Instance != null)
             {
@@ -858,6 +855,12 @@ namespace TheLastEmpire
                 // Remote Co-op visual replay projectile: never deal fake damage or trigger enemy I-frames!
                 if (_isVisualOnly)
                 {
+                    if (!_hitTargets.Contains(damageable))
+                    {
+                        _hitTargets.Add(damageable);
+                        Vector3 visualHitPt = collision.ClosestPoint(transform.position);
+                        StylizedGunVfx.SpawnImpact(visualHitPt, -transform.forward, isEnemyHit: true, scale: 0.90f);
+                    }
                     if (!_canPierce)
                     {
                         DeactivateProjectile();
@@ -872,6 +875,7 @@ namespace TheLastEmpire
                     PlayerController hitPlayer = collision.GetComponent<PlayerController>() ?? collision.GetComponentInParent<PlayerController>();
                     if (hitPlayer != null && (hitPlayer.IsRemotePlayer || hitPlayer.IsDowned))
                     {
+                        StylizedGunVfx.SpawnImpact(collision.ClosestPoint(transform.position), -transform.forward, isEnemyHit: true, scale: 0.85f);
                         DeactivateProjectile();
                         return;
                     }
@@ -904,6 +908,7 @@ namespace TheLastEmpire
                     }
 
                     damageable.TakeDamage(dmgResult.FinalDamage, exactHitPoint, dmgResult.IsCritical);
+                    StylizedGunVfx.SpawnImpact(exactHitPoint, -transform.forward, isEnemyHit: true, scale: dmgResult.IsCritical ? 1.35f : 0.92f);
 
                     if (_bonusKnockback > 0.01f || _bonusStagger > 0.01f)
                     {
@@ -942,12 +947,12 @@ namespace TheLastEmpire
                 {
                     Explode();
                 }
-                else if (!string.IsNullOrEmpty(obstacleHitVfxPoolKey) && ObjectPoolManager.Instance != null)
+                else
                 {
                     Vector3 hitPt = collision.ClosestPoint(transform.position);
                     Vector3 normal = (transform.position - hitPt).normalized;
                     if (normal.sqrMagnitude < 0.01f) normal = -transform.forward;
-                    ObjectPoolManager.Instance.SpawnFromPool(obstacleHitVfxPoolKey, hitPt, Quaternion.LookRotation(normal));
+                    StylizedGunVfx.SpawnImpact(hitPt, normal, isEnemyHit: false, scale: 0.85f);
                 }
                 DeactivateProjectile();
             }
@@ -956,29 +961,11 @@ namespace TheLastEmpire
         private void Explode()
         {
             float activeRadius = _activeExplosionRadius > 0.01f ? _activeExplosionRadius : explosionRadius;
-            string activeVfxKey = !string.IsNullOrEmpty(_activeExplosionVfxPoolKey) ? _activeExplosionVfxPoolKey : explosionVfxPoolKey;
             Debug.Log($"[Projectile] Explosive ({_weaponName}) detonated at {transform.position} (radius={activeRadius:F1}m)!");
 
-            // Play Explosion VFX
-            if (!string.IsNullOrEmpty(activeVfxKey) && ObjectPoolManager.Instance != null)
-            {
-                GameObject explosionVFX = ObjectPoolManager.Instance.SpawnFromPool(activeVfxKey, transform.position, Quaternion.identity);
-                if (explosionVFX != null)
-                {
-                    PooledParticle pooledParticle = explosionVFX.GetComponent<PooledParticle>();
-                    float multiplier = explosionVfxScaleMultiplier > 0 ? explosionVfxScaleMultiplier : 1.0f;
-
-                    if (pooledParticle != null)
-                    {
-                        pooledParticle.SetPoolKey(activeVfxKey);
-                        pooledParticle.ApplyScaleMultiplier(activeRadius * multiplier);
-                    }
-                    else
-                    {
-                        explosionVFX.transform.localScale = Vector3.one * (activeRadius * multiplier);
-                    }
-                }
-            }
+            // Play 2D Stylized Black-Ink & Gold Explosion Shockwave + Starburst VFX
+            float multiplier = explosionVfxScaleMultiplier > 0f ? explosionVfxScaleMultiplier : 1.0f;
+            StylizedGunVfx.SpawnExplosion(transform.position, activeRadius * multiplier);
 
             // Remote Co-op visual replay explosion: VFX only, skip AOE damage (damage is sent authoritatively via EnemyDamageRequest)
             if (_isVisualOnly) return;

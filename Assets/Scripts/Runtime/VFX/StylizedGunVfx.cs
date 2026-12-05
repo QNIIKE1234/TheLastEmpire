@@ -1,0 +1,594 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace TheLastEmpire
+{
+    /// <summary>
+    /// Zero-GC pooled 2D Stylized Black-Ink & Gold Gun VFX (Muzzle Flash, Hit Impact Burst, Explosion Shockwave).
+    /// Preserves existing bullet models & TrailRenderers while replacing heavy ParticleSystems with
+    /// crisp 2D comic ink-outlined bursts (1 draw call, 0 lights, 0 shadows, 0 per-shot GC).
+    /// </summary>
+    public class StylizedGunVfx : MonoBehaviour
+    {
+        private enum BurstKind
+        {
+            MuzzleFlash,
+            ImpactBillboard,
+            GroundShockRing
+        }
+
+        private const string ShaderName = "Custom/StylizedInkBurst";
+        private const string MuzzleKey = "Image/VFX/VFX_InkMuzzleFlash";
+        private const string ImpactKey = "Image/VFX/VFX_InkImpactBurst";
+        private const string ShockRingKey = "Image/VFX/VFX_InkShockRing";
+        private const int PrewarmCount = 24;
+        private const int MaxPoolSize = 48;
+
+        private static readonly int PropMainTex = Shader.PropertyToID("_MainTex");
+        private static readonly int PropInkColor = Shader.PropertyToID("_InkColor");
+        private static readonly int PropGlowColor = Shader.PropertyToID("_GlowColor");
+        private static readonly int PropCoreColor = Shader.PropertyToID("_CoreColor");
+        private static readonly int PropEmissionStrength = Shader.PropertyToID("_EmissionStrength");
+        private static readonly int PropProgress = Shader.PropertyToID("_Progress");
+        private static readonly int PropOpacity = Shader.PropertyToID("_Opacity");
+
+        private static readonly Queue<StylizedGunVfx> s_pool = new Queue<StylizedGunVfx>(MaxPoolSize);
+        private static readonly List<StylizedGunVfx> s_active = new List<StylizedGunVfx>(MaxPoolSize);
+        private static Transform s_poolRoot;
+
+        private static Mesh s_muzzleCrossMesh;
+        private static Mesh s_centeredQuadMesh;
+        private static Material s_muzzleMat;
+        private static Material s_impactMat;
+        private static Material s_shockRingMat;
+        private static Camera s_cachedCam;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            s_pool.Clear();
+            s_active.Clear();
+            s_poolRoot = null;
+            s_muzzleCrossMesh = null;
+            s_centeredQuadMesh = null;
+            s_muzzleMat = null;
+            s_impactMat = null;
+            s_shockRingMat = null;
+            s_cachedCam = null;
+        }
+
+        /// <summary>
+        /// Pre-allocates pooled 2D gun VFX objects under a clean scene container so the first shot
+        /// or shotgun burst causes zero GameObject/Mesh/Material allocation spikes.
+        /// </summary>
+        public static void Prewarm(int count = PrewarmCount)
+        {
+            EnsureSharedAssets();
+            EnsurePoolRoot();
+
+            int target = Mathf.Clamp(count, 0, MaxPoolSize);
+            int totalExisting = s_pool.Count + s_active.Count;
+            for (int i = totalExisting; i < target; i++)
+            {
+                StylizedGunVfx item = CreatePooledInstance();
+                item.gameObject.SetActive(false);
+                s_pool.Enqueue(item);
+            }
+        }
+
+        private MeshFilter _meshFilter;
+        private MeshRenderer _meshRenderer;
+        private MaterialPropertyBlock _mpb;
+
+        private BurstKind _kind;
+        private float _elapsed;
+        private float _duration;
+        private float _startScale;
+        private float _peakScale;
+        private float _endScale;
+        private float _billboardRollDeg;
+        private bool _isPlaying;
+
+        /// <summary>
+        /// Spawns a crisp directional 2D Black-Ink & Gold comic muzzle flash at the gun barrel.
+        /// Uses a crossed-quad ribbon anchored at the barrel so it reads clearly from any top-down angle.
+        /// </summary>
+        public static void SpawnMuzzleFlash(Vector3 barrelPos, Vector3 aimDir, string weaponName, float scaleMultiplier = 1f)
+        {
+            StylizedGunVfx vfx = Acquire();
+            if (vfx == null || s_muzzleMat == null) return;
+
+            Vector3 dir = aimDir;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.001f) dir = Vector3.forward;
+            dir.Normalize();
+
+            ResolveWeaponFlashStyle(weaponName, out Color glowCol, out Color coreCol, out float emission, out float baseScale, out float dur);
+            float scale = baseScale * Mathf.Max(0.25f, scaleMultiplier) * Random.Range(0.92f, 1.12f);
+
+            // Slight random roll around barrel axis keeps rapid fire dynamic
+            Quaternion rot = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(0f, 0f, Random.Range(-18f, 18f));
+
+            vfx.Play(
+                kind: BurstKind.MuzzleFlash,
+                mesh: s_muzzleCrossMesh,
+                mat: s_muzzleMat,
+                pos: barrelPos,
+                rot: rot,
+                startScale: scale * 0.48f,
+                peakScale: scale * 1.12f,
+                endScale: scale * 0.92f,
+                duration: dur,
+                billboardRollDeg: 0f,
+                inkColor: new Color(0.02f, 0.015f, 0.03f, 1f),
+                glowColor: glowCol,
+                coreColor: coreCol,
+                emission: emission);
+        }
+
+        /// <summary>
+        /// Spawns a camera-facing 2D Black-Ink comic starburst on bullet hit (wall/obstacle or enemy).
+        /// </summary>
+        public static void SpawnImpact(Vector3 hitPos, Vector3 hitNormal, bool isEnemyHit = false, float scale = 1f)
+        {
+            StylizedGunVfx vfx = Acquire();
+            if (vfx == null || s_impactMat == null) return;
+
+            Color glowCol = isEnemyHit
+                ? new Color(1.00f, 0.34f, 0.14f, 1f)  // Punchy crimson-orange comic hit flash
+                : new Color(1.00f, 0.72f, 0.18f, 1f); // Crisp golden-yellow wall spark
+            Color coreCol = new Color(1.00f, 0.98f, 0.88f, 1f);
+
+            float finalScale = Mathf.Clamp(0.68f * scale, 0.35f, 2.2f) * Random.Range(0.88f, 1.15f);
+            Vector3 offsetPos = hitPos + (hitNormal.sqrMagnitude > 0.01f ? hitNormal.normalized * 0.08f : Vector3.up * 0.12f);
+
+            vfx.Play(
+                kind: BurstKind.ImpactBillboard,
+                mesh: s_centeredQuadMesh,
+                mat: s_impactMat,
+                pos: offsetPos,
+                rot: Quaternion.identity,
+                startScale: finalScale * 0.35f,
+                peakScale: finalScale * 1.15f,
+                endScale: finalScale * 1.05f,
+                duration: isEnemyHit ? 0.15f : 0.13f,
+                billboardRollDeg: Random.Range(0f, 360f),
+                inkColor: new Color(0.02f, 0.015f, 0.03f, 1f),
+                glowColor: glowCol,
+                coreColor: coreCol,
+                emission: isEnemyHit ? 1.85f : 1.65f);
+        }
+
+        /// <summary>
+        /// Spawns a stylized 2D Black-Ink & Molten-Gold shockwave ring + comic starburst for explosions.
+        /// </summary>
+        public static void SpawnExplosion(Vector3 centerPos, float radius = 3.0f)
+        {
+            float clampedR = Mathf.Clamp(radius, 1.0f, 8.0f);
+
+            // 1. Expanding ground-aligned comic black-ink shockwave ring
+            StylizedGunVfx ring = Acquire();
+            if (ring != null && s_shockRingMat != null)
+            {
+                ring.Play(
+                    kind: BurstKind.GroundShockRing,
+                    mesh: s_centeredQuadMesh,
+                    mat: s_shockRingMat,
+                    pos: new Vector3(centerPos.x, Mathf.Max(0.10f, centerPos.y * 0.25f + 0.10f), centerPos.z),
+                    rot: Quaternion.Euler(90f, Random.Range(0f, 360f), 0f),
+                    startScale: clampedR * 0.45f,
+                    peakScale: clampedR * 1.95f,
+                    endScale: clampedR * 2.25f,
+                    duration: 0.32f,
+                    billboardRollDeg: 0f,
+                    inkColor: new Color(0.02f, 0.015f, 0.03f, 1f),
+                    glowColor: new Color(1.00f, 0.46f, 0.10f, 1f),
+                    coreColor: new Color(1.00f, 0.96f, 0.80f, 1f),
+                    emission: 1.85f);
+            }
+
+            // 2. Central dramatic comic starburst flash
+            StylizedGunVfx burst = Acquire();
+            if (burst != null && s_impactMat != null)
+            {
+                burst.Play(
+                    kind: BurstKind.ImpactBillboard,
+                    mesh: s_centeredQuadMesh,
+                    mat: s_impactMat,
+                    pos: centerPos + Vector3.up * 0.45f,
+                    rot: Quaternion.identity,
+                    startScale: clampedR * 0.35f,
+                    peakScale: clampedR * 1.45f,
+                    endScale: clampedR * 1.25f,
+                    duration: 0.24f,
+                    billboardRollDeg: Random.Range(0f, 360f),
+                    inkColor: new Color(0.02f, 0.015f, 0.03f, 1f),
+                    glowColor: new Color(1.00f, 0.36f, 0.10f, 1f),
+                    coreColor: new Color(1.00f, 0.98f, 0.85f, 1f),
+                    emission: 2.0f);
+            }
+        }
+
+        private static void ResolveWeaponFlashStyle(
+            string weaponName,
+            out Color glowColor,
+            out Color coreColor,
+            out float emission,
+            out float scale,
+            out float duration)
+        {
+            string w = (weaponName ?? "").ToLowerInvariant();
+
+            // Default: Bright Molten Gold-White with bold Black Ink contour
+            glowColor = new Color(1.00f, 0.68f, 0.14f, 1f);
+            coreColor = new Color(1.00f, 0.98f, 0.88f, 1f);
+            emission = 1.70f;
+            scale = 0.88f;
+            duration = 0.095f;
+
+            if (w.Contains("shotgun"))
+            {
+                glowColor = new Color(1.00f, 0.40f, 0.12f, 1f);
+                coreColor = new Color(1.00f, 0.94f, 0.72f, 1f);
+                emission = 1.90f;
+                scale = 1.32f;
+                duration = 0.125f;
+            }
+            else if (w.Contains("sniper"))
+            {
+                glowColor = new Color(0.24f, 0.84f, 1.00f, 1f);
+                coreColor = new Color(0.94f, 0.99f, 1.00f, 1f);
+                emission = 1.95f;
+                scale = 1.28f;
+                duration = 0.115f;
+            }
+            else if (w.Contains("rocket"))
+            {
+                glowColor = new Color(1.00f, 0.34f, 0.08f, 1f);
+                coreColor = new Color(1.00f, 0.95f, 0.75f, 1f);
+                emission = 2.00f;
+                scale = 1.65f;
+                duration = 0.15f;
+            }
+            else if (w.Contains("rifle") || w.Contains("ak") || w.Contains("revolver"))
+            {
+                scale = 1.06f;
+                duration = 0.105f;
+            }
+            else if (w.Contains("smg") || w.Contains("uzi"))
+            {
+                scale = 0.80f;
+                duration = 0.080f;
+            }
+        }
+
+        private static void EnsurePoolRoot()
+        {
+            if (s_poolRoot != null) return;
+
+            // Scene changed or first run — purge any destroyed references from previous scene
+            s_pool.Clear();
+            s_active.Clear();
+
+            GameObject root = new GameObject("[Pool] StylizedGunVfx");
+            s_poolRoot = root.transform;
+        }
+
+        private static StylizedGunVfx CreatePooledInstance()
+        {
+            GameObject go = new GameObject("StylizedInkGunVfx");
+            if (s_poolRoot != null) go.transform.SetParent(s_poolRoot, false);
+            StylizedGunVfx comp = go.AddComponent<StylizedGunVfx>();
+            comp.InitComponents();
+            return comp;
+        }
+
+        private static StylizedGunVfx Acquire()
+        {
+            EnsureSharedAssets();
+            EnsurePoolRoot();
+
+            while (s_pool.Count > 0)
+            {
+                StylizedGunVfx item = s_pool.Dequeue();
+                if (item != null)
+                {
+                    item.gameObject.SetActive(true);
+                    s_active.Add(item);
+                    return item;
+                }
+            }
+
+            // Hard cap reached during extreme Co-op burst: recycle oldest active VFX (zero alloc, zero Destroy)
+            if (s_active.Count >= MaxPoolSize)
+            {
+                for (int i = 0; i < s_active.Count; i++)
+                {
+                    StylizedGunVfx oldest = s_active[i];
+                    if (oldest != null)
+                    {
+                        s_active.RemoveAt(i);
+                        s_active.Add(oldest);
+                        oldest.gameObject.SetActive(true);
+                        return oldest;
+                    }
+                    s_active.RemoveAt(i);
+                    i--;
+                }
+            }
+
+            StylizedGunVfx created = CreatePooledInstance();
+            s_active.Add(created);
+            return created;
+        }
+
+        private void InitComponents()
+        {
+            _meshFilter = gameObject.AddComponent<MeshFilter>();
+            _meshRenderer = gameObject.AddComponent<MeshRenderer>();
+            _meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _meshRenderer.receiveShadows = false;
+            _meshRenderer.lightProbeUsage = LightProbeUsage.Off;
+            _meshRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            _mpb = new MaterialPropertyBlock();
+        }
+
+        private void Play(
+            BurstKind kind,
+            Mesh mesh,
+            Material mat,
+            Vector3 pos,
+            Quaternion rot,
+            float startScale,
+            float peakScale,
+            float endScale,
+            float duration,
+            float billboardRollDeg,
+            Color inkColor,
+            Color glowColor,
+            Color coreColor,
+            float emission)
+        {
+            _kind = kind;
+            _elapsed = 0f;
+            _duration = Mathf.Max(0.06f, duration);
+            _startScale = startScale;
+            _peakScale = peakScale;
+            _endScale = endScale;
+            _billboardRollDeg = billboardRollDeg;
+            _isPlaying = true;
+
+            _meshFilter.sharedMesh = mesh;
+            _meshRenderer.sharedMaterial = mat;
+
+            transform.position = pos;
+            if (kind == BurstKind.ImpactBillboard)
+            {
+                ApplyCameraBillboard();
+            }
+            else
+            {
+                transform.rotation = rot;
+            }
+            transform.localScale = Vector3.one * startScale;
+
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+            _mpb.SetColor(PropInkColor, inkColor);
+            _mpb.SetColor(PropGlowColor, glowColor);
+            _mpb.SetColor(PropCoreColor, coreColor);
+            _mpb.SetFloat(PropEmissionStrength, emission);
+            _mpb.SetFloat(PropProgress, 0f);
+            _mpb.SetFloat(PropOpacity, 1f);
+            _meshRenderer.SetPropertyBlock(_mpb);
+        }
+
+        private void Update()
+        {
+            if (!_isPlaying) return;
+
+            _elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(_elapsed / _duration);
+
+            float scale;
+            if (_kind == BurstKind.GroundShockRing)
+            {
+                float eased = 1f - (1f - t) * (1f - t);
+                scale = Mathf.Lerp(_startScale, _endScale, eased);
+            }
+            else if (t < 0.28f)
+            {
+                float k = t / 0.28f;
+                scale = Mathf.Lerp(_startScale, _peakScale, 1f - (1f - k) * (1f - k));
+            }
+            else
+            {
+                float k = (t - 0.28f) / 0.72f;
+                scale = Mathf.Lerp(_peakScale, _endScale, k);
+            }
+
+            transform.localScale = Vector3.one * scale;
+
+            if (_kind == BurstKind.ImpactBillboard)
+            {
+                ApplyCameraBillboard();
+            }
+
+            _mpb.SetFloat(PropProgress, t);
+            _meshRenderer.SetPropertyBlock(_mpb);
+
+            if (_elapsed >= _duration)
+            {
+                ReturnToPool();
+            }
+        }
+
+        private void ApplyCameraBillboard()
+        {
+            if (s_cachedCam == null || !s_cachedCam.isActiveAndEnabled)
+            {
+                s_cachedCam = Camera.main;
+            }
+            if (s_cachedCam != null)
+            {
+                transform.rotation = s_cachedCam.transform.rotation * Quaternion.Euler(0f, 0f, _billboardRollDeg);
+            }
+            else
+            {
+                transform.rotation = Quaternion.Euler(60f, 0f, _billboardRollDeg);
+            }
+        }
+
+        private void ReturnToPool()
+        {
+            _isPlaying = false;
+            s_active.Remove(this);
+            gameObject.SetActive(false);
+            if (s_poolRoot != null && s_pool.Count < MaxPoolSize)
+            {
+                s_pool.Enqueue(this);
+            }
+            else
+            {
+                Destroy(gameObject);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            s_active.Remove(this);
+        }
+
+        // =========================================================================
+        //  Shared Meshes & Materials (1 Material per Texture -> Clean SRP Batching)
+        // =========================================================================
+
+        private static void EnsureSharedAssets()
+        {
+            if (s_muzzleCrossMesh == null)
+            {
+                s_muzzleCrossMesh = BuildMuzzleCrossedQuadMesh();
+            }
+            if (s_centeredQuadMesh == null)
+            {
+                s_centeredQuadMesh = BuildCenteredQuadMesh();
+            }
+
+            if (s_muzzleMat == null || s_impactMat == null || s_shockRingMat == null)
+            {
+                Shader sh = Shader.Find(ShaderName) ?? Shader.Find("Universal Render Pipeline/Unlit");
+                if (sh != null)
+                {
+                    if (s_muzzleMat == null)
+                    {
+                        Texture2D muzzleTex = LoadVfxTexture(MuzzleKey, "VFX_InkMuzzleFlash");
+                        s_muzzleMat = new Material(sh) { name = "Mat_StylizedInkMuzzle_Shared" };
+                        if (muzzleTex != null) s_muzzleMat.SetTexture(PropMainTex, muzzleTex);
+                    }
+
+                    if (s_impactMat == null)
+                    {
+                        Texture2D impactTex = LoadVfxTexture(ImpactKey, "VFX_InkImpactBurst");
+                        s_impactMat = new Material(sh) { name = "Mat_StylizedInkImpact_Shared" };
+                        if (impactTex != null) s_impactMat.SetTexture(PropMainTex, impactTex);
+                    }
+
+                    if (s_shockRingMat == null)
+                    {
+                        Texture2D shockTex = LoadVfxTexture(ShockRingKey, "VFX_InkShockRing");
+                        s_shockRingMat = new Material(sh) { name = "Mat_StylizedInkShockRing_Shared" };
+                        if (shockTex != null) s_shockRingMat.SetTexture(PropMainTex, shockTex);
+                    }
+                }
+            }
+        }
+
+        private static Texture2D LoadVfxTexture(string addressableKey, string fileNameNoExt)
+        {
+            Texture2D tex = AddressableManager.LoadAsset<Texture2D>(addressableKey);
+            if (tex != null) return tex;
+
+            tex = Resources.Load<Texture2D>(fileNameNoExt);
+            if (tex != null) return tex;
+
+#if UNITY_EDITOR
+            tex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(
+                $"Assets/Resources_Addressable/Image/VFX/{fileNameNoExt}.png");
+            if (tex != null) return tex;
+#endif
+            return null;
+        }
+
+        /// <summary>
+        /// Builds 2 crossed directional quads anchored at barrel origin (z=0 -> z=+1.15)
+        /// tilted ±24° around the +Z barrel axis so the 2D comic muzzle flash reads boldly from top-down cameras.
+        /// </summary>
+        private static Mesh BuildMuzzleCrossedQuadMesh()
+        {
+            const float halfW = 0.56f;
+            const float zStart = -0.06f;
+            const float zEnd = 1.18f;
+
+            Vector3[] verts = new Vector3[8];
+            Vector2[] uvs = new Vector2[8];
+            int[] tris = new int[12];
+
+            float[] tilts = { 22f * Mathf.Deg2Rad, -22f * Mathf.Deg2Rad };
+            for (int q = 0; q < 2; q++)
+            {
+                float c = Mathf.Cos(tilts[q]);
+                float s = Mathf.Sin(tilts[q]);
+                int vi = q * 4;
+
+                verts[vi + 0] = new Vector3(-halfW * c, -halfW * s, zStart);
+                verts[vi + 1] = new Vector3( halfW * c,  halfW * s, zStart);
+                verts[vi + 2] = new Vector3(-halfW * c, -halfW * s, zEnd);
+                verts[vi + 3] = new Vector3( halfW * c,  halfW * s, zEnd);
+
+                uvs[vi + 0] = new Vector2(0f, 0f);
+                uvs[vi + 1] = new Vector2(1f, 0f);
+                uvs[vi + 2] = new Vector2(0f, 1f);
+                uvs[vi + 3] = new Vector2(1f, 1f);
+
+                int ti = q * 6;
+                tris[ti + 0] = vi + 0;
+                tris[ti + 1] = vi + 2;
+                tris[ti + 2] = vi + 1;
+                tris[ti + 3] = vi + 1;
+                tris[ti + 4] = vi + 2;
+                tris[ti + 5] = vi + 3;
+            }
+
+            Mesh m = new Mesh { name = "StylizedMuzzleCrossQuad" };
+            m.vertices = verts;
+            m.uv = uvs;
+            m.triangles = tris;
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            return m;
+        }
+
+        private static Mesh BuildCenteredQuadMesh()
+        {
+            Mesh m = new Mesh { name = "StylizedBurstQuad" };
+            m.vertices = new[]
+            {
+                new Vector3(-0.5f, -0.5f, 0f),
+                new Vector3( 0.5f, -0.5f, 0f),
+                new Vector3(-0.5f,  0.5f, 0f),
+                new Vector3( 0.5f,  0.5f, 0f)
+            };
+            m.uv = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f)
+            };
+            m.triangles = new[] { 0, 2, 1, 1, 2, 3 };
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            return m;
+        }
+    }
+}

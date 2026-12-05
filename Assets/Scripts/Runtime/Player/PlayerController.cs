@@ -2652,24 +2652,13 @@ namespace TheLastEmpire
 
             // ─── Helper methods for Muzzle Flash Point Light ───
             
-            // 💥 เล่นเอฟเฟกต์ Muzzle Flash ถ้าระบุไว้ในอาวุธ (ยกเว้น Flamethrower ที่ใช้เปลวไฟทรงกรวยอยู่แล้ว)
-            string flashKey = isFlamethrowerWeapon ? null : (activeWeapon != null ? activeWeapon.vfxPoolKey : null);
-            if (!isFlamethrowerWeapon && (string.IsNullOrEmpty(flashKey) || flashKey.Equals("PistalFlash", System.StringComparison.OrdinalIgnoreCase)))
+            // 💥 2D Stylized Black-Ink & Gold Gun Muzzle Flash (zero-GC pooled, 1 draw call; skip Flamethrower & arced throwing weapons)
+            bool isArcedThrowWeapon = activeWeapon != null && activeWeapon.projectilePrefab != null &&
+                                      activeWeapon.projectilePrefab.Trajectory == TrajectoryMode.Arced;
+            if (!isFlamethrowerWeapon && !isArcedThrowWeapon)
             {
-                flashKey = "PistolFlash";
-            }
-
-            if (!string.IsNullOrEmpty(flashKey) && ObjectPoolManager.Instance != null)
-            {
-                GameObject muzzleFlash = ObjectPoolManager.Instance.SpawnFromPool(flashKey, spawnPos, Quaternion.LookRotation(_aimDirection));
-                if (muzzleFlash != null)
-                {
-                    PooledParticle pooledParticle = muzzleFlash.GetComponent<PooledParticle>();
-                    if (pooledParticle != null)
-                    {
-                        pooledParticle.SetPoolKey(flashKey);
-                    }
-                }
+                string gunName = activeWeapon != null ? activeWeapon.weaponName : "Pistol";
+                StylizedGunVfx.SpawnMuzzleFlash(spawnPos + Vector3.up * 0.35f, _aimDirection, gunName);
             }
 
             Projectile weaponProjectilePrefab = activeWeapon != null ? activeWeapon.projectilePrefab : projectilePrefab;
