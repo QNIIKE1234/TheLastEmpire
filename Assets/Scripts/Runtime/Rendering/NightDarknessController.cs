@@ -107,6 +107,7 @@ namespace TheLastEmpire
             Shader.SetGlobalFloat("_GlobalNvgStrength", 0f);
             Shader.SetGlobalFloat("_GlobalRedFlareStrength", 0f);
             Shader.SetGlobalFloat("_GlobalFlashbangStrength", 0f);
+            Shader.SetGlobalFloat("_GlobalSurvivorCampClean", 0f);
         }
 
         private void OnEnable()
@@ -185,18 +186,22 @@ namespace TheLastEmpire
             HandleInput();
             UpdatePlayerScreenPosition();
 
-            // Keep Daytime and Building Interiors 100% clean of 2D darkness overdraw
+            // Keep Daytime, Building Interiors, and inhabited Survivor Camps 100% clean of 2D darkness fog overdraw
             // (Except when a Night Combat visual overlay like NVG, Red Sky Flare, or UV Flashbang is active!)
+            bool isInhabitedCamp = RuinEnvironmentDresser.IsCurrentStageInhabitedSurvivorCamp();
+            Shader.SetGlobalFloat("_GlobalSurvivorCampClean", isInhabitedCamp ? 1f : 0f);
+
             if (_overlayCanvasObj != null)
             {
                 bool hasNightCombatOverlay = NightCombatItemManager.Instance != null &&
                                              NightCombatItemManager.Instance.HasScreenOverlayVisual;
-                if (!disableDarknessOverlay && (!InteriorOverrideActive || hasNightCombatOverlay))
+                bool suppressDarknessFog = disableDarknessOverlay || InteriorOverrideActive || isInhabitedCamp;
+                if (!suppressDarknessFog || (!disableDarknessOverlay && hasNightCombatOverlay))
                 {
                     bool isNightOrDusk = (DayNightManager.Instance != null)
                         ? (DayNightManager.Instance.IsNight || DayNightManager.Instance.CurrentDarknessAlpha > 0.005f)
                         : true;
-                    bool shouldBeActive = isNightOrDusk || hasNightCombatOverlay;
+                    bool shouldBeActive = (!suppressDarknessFog && isNightOrDusk) || hasNightCombatOverlay;
                     if (_overlayCanvasObj.activeSelf != shouldBeActive)
                     {
                         _overlayCanvasObj.SetActive(shouldBeActive);

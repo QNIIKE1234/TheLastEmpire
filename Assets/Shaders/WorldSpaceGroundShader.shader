@@ -6,6 +6,7 @@ Shader "Custom/WorldSpaceGroundShader"
         _BaseColor("Base Color", Color) = (1, 1, 1, 1)
         _Tiling("Tiling Factor", Float) = 0.05
         _Saturation("Saturation", Range(0, 1)) = 1
+        _WeatheringIntensity("Ruin Surface Weathering", Range(0, 1)) = 0.72
         [HideInInspector] _BiomeFadeWidth("Biome Fade Width", Float) = 3
         [HideInInspector] _BiomeEdgeBlend("Biome Edge Blend", Vector) = (0, 0, 0, 0)
         [HideInInspector] _GroundBounds("Ground Bounds", Vector) = (0, 0, 0, 0)
@@ -63,6 +64,7 @@ Shader "Custom/WorldSpaceGroundShader"
             half4 _GlobalAmbientTint;
             half _GlobalWetness;
             half _GlobalSnowAmount;
+            half _GlobalSurvivorCampClean;
             int _GlobalCampfireCount;
             float4 _GlobalCampfireData[4]; // xyz = campfire world position, w = melt radius
 
@@ -88,6 +90,7 @@ Shader "Custom/WorldSpaceGroundShader"
                 half4 _BaseColor;
                 float _Tiling;
                 half _Saturation;
+                half _WeatheringIntensity;
                 float _BiomeFadeWidth;
                 float4 _BiomeEdgeBlend;
                 float4 _GroundBounds;
@@ -165,6 +168,34 @@ Shader "Custom/WorldSpaceGroundShader"
                 {
                     neighboringAlbedo /= neighborWeight;
                     albedo.rgb = lerp(albedo.rgb, neighboringAlbedo, edgeFade * 0.5);
+                }
+
+                // Post-apocalyptic ground weathering (suppressed in inhabited Survivor Camps so camp pavement stays clean & swept)
+                half weatherStr = saturate(_WeatheringIntensity) * (1.0 - saturate(_GlobalSurvivorCampClean));
+                if (weatherStr > 0.001)
+                {
+                    float2 wp = input.positionWS.xz;
+                    float macroNoise = GroundSnowNoise(wp * 0.14 + float2(3.7, 9.1));
+                    float medNoise = GroundSnowNoise(wp * 0.52 + float2(17.3, 4.2));
+                    float fineNoise = GroundSnowNoise(wp * 2.15 + float2(1.9, 23.4));
+
+                    // 1. Drifted sandy dust & dried mud patches across worn concrete/stone
+                    float dustMask = smoothstep(0.56, 0.84, macroNoise * 0.65 + medNoise * 0.35);
+                    half3 dustyGritCol = half3(0.54, 0.47, 0.36);
+                    albedo.rgb = lerp(albedo.rgb, dustyGritCol, dustMask * 0.28 * weatherStr);
+
+                    // 2. Dry olive-moss & creeping lichen patches in sheltered seams
+                    float mossNoise = GroundSnowNoise(wp * 0.24 + float2(41.2, 12.8)) * 0.65 + fineNoise * 0.35;
+                    float mossMask = smoothstep(0.64, 0.86, mossNoise);
+                    half3 mossCol = lerp(half3(0.26, 0.32, 0.17), half3(0.39, 0.42, 0.21), fineNoise);
+                    albedo.rgb = lerp(albedo.rgb, mossCol, mossMask * 0.36 * weatherStr);
+
+                    // 3. Sharp branching stone/concrete fracture cracks (ridged noise)
+                    float crackA = abs(GroundSnowNoise(wp * 0.85 + float2(medNoise * 0.9, fineNoise * 0.4)) - 0.5);
+                    float crackB = abs(GroundSnowNoise(wp * 1.90 + float2(29.1, 7.4)) - 0.5);
+                    float crackMask = (1.0 - smoothstep(0.010, 0.032, crackA)) * 0.55 +
+                                      (1.0 - smoothstep(0.008, 0.024, crackB)) * 0.30;
+                    albedo.rgb *= (1.0 - saturate(crackMask) * 0.34 * weatherStr);
                 }
 
                 // Subtle wet-ground darkening & cool damp tint during Rain/Thunderstorm (driven by WeatherManager)

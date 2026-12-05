@@ -64,6 +64,10 @@ namespace TheLastEmpire
         [Tooltip("Replaces flat legacy Street tiles with textured post-apocalyptic asphalt, concrete curbs, dashed yellow lanes, crosswalks, and drains.")]
         [SerializeField] private bool useStyledAsphaltRoad = true;
 
+        [Header("Overgrown Ruin Dressing")]
+        [Tooltip("Adds batched walk-through dry grass, scrub bushes, climbing wall vines, concrete rubble, rusted drums/pipes & subtle ruin smoke along curbs, buildings, and wrecked cars (3 DrawCalls total, 0 Colliders).")]
+        [SerializeField] private bool enableOvergrownRuinDressing = true;
+
         [System.Serializable]
         public struct GridRow
         {
@@ -380,6 +384,10 @@ namespace TheLastEmpire
                     {
                         GenerateSurroundingBackgroundScenery(stage, config);
                     }
+                    if (enableOvergrownRuinDressing && _currentEnvContainer != null)
+                    {
+                        RuinEnvironmentDresser.DressStageEnvironment(_currentEnvContainer.transform, stage, playerPos, gridWidth, gridHeight, gridCenterOffset);
+                    }
                     return;
                 }
 
@@ -512,6 +520,10 @@ namespace TheLastEmpire
                 if (generateBackgroundScenery)
                 {
                     GenerateSurroundingBackgroundScenery(stage, config);
+                }
+                if (enableOvergrownRuinDressing && _currentEnvContainer != null)
+                {
+                    RuinEnvironmentDresser.DressStageEnvironment(_currentEnvContainer.transform, stage, playerPos, gridWidth, gridHeight, gridCenterOffset);
                 }
                 return; // Skip normal random spawning!
             }
@@ -790,6 +802,11 @@ namespace TheLastEmpire
             if (generateBackgroundScenery)
             {
                 GenerateSurroundingBackgroundScenery(stage, config);
+            }
+
+            if (enableOvergrownRuinDressing && _currentEnvContainer != null)
+            {
+                RuinEnvironmentDresser.DressStageEnvironment(_currentEnvContainer.transform, stage, playerPos, gridWidth, gridHeight, gridCenterOffset);
             }
 
             Debug.Log($"[EnvironmentManager] Grid generated {buildingSpawnCount + pathSpawnCount} obstacles and {spawnDecorations} decorations (out of safe cells: {decorationSafeCells.Count}) for Biome {stage.biome} using seed {stage.stageSeed}");
@@ -2000,15 +2017,37 @@ namespace TheLastEmpire
 
                         // Broad weathered blotches via Perlin noise
                         float blotch = Mathf.PerlinNoise(u * 5.0f + 1.3f, v * 5.0f + 4.7f);
-                        // Hairline asphalt tar-crack pattern
-                        float crackN = Mathf.Abs(Mathf.PerlinNoise(u * 12.0f + 9.2f, v * 12.0f + 2.1f) - 0.5f);
-                        float crack = crackN < 0.014f ? 0.065f : 0f;
+                        float warp = Mathf.PerlinNoise(u * 3.5f + 11.4f, v * 3.5f + 6.2f) * 0.14f;
+                        // Two-octave branching post-apocalyptic asphalt cracks
+                        float crackN1 = Mathf.Abs(Mathf.PerlinNoise((u + warp) * 7.5f + 9.2f, (v - warp) * 7.5f + 2.1f) - 0.5f);
+                        float crackN2 = Mathf.Abs(Mathf.PerlinNoise(u * 15.0f + 21.4f, v * 15.0f + 8.7f) - 0.5f);
+                        float crack = (crackN1 < 0.018f ? 0.088f : 0f) + (crackN2 < 0.011f ? 0.052f : 0f);
+
+                        // Wind-blown sand/grit & subtle moss flecks gathering along road shoulders (near curbs)
+                        float edgeDist = Mathf.Min(v, 1f - v);
+                        float shoulderFactor = Mathf.Clamp01(1f - edgeDist / 0.22f);
+                        float dustNoise = Mathf.PerlinNoise(u * 9.0f + 3.1f, v * 9.0f + 14.5f);
+                        float dustAmt = shoulderFactor * Mathf.Clamp01((dustNoise - 0.36f) * 2.1f) * 0.42f;
+                        float mossFlecks = (crack > 0.02f && shoulderFactor > 0.25f && dustNoise > 0.58f) ? 0.35f : 0f;
+
+                        // Subtle dark oil / scorch patches on abandoned road
+                        float scorchN = Mathf.PerlinNoise(u * 4.2f + 31.7f, v * 4.2f + 19.3f);
+                        float scorchDarken = scorchN > 0.76f ? (scorchN - 0.76f) * 0.22f : 0f;
 
                         // Slightly darker & subtly warm-charcoal so road visually sinks below warm stone sidewalk
-                        float baseVal = 0.168f + (blotch - 0.5f) * 0.048f + (grain - 0.5f) * 0.058f - trackDarken - crack;
-                        byte r = (byte)Mathf.Clamp(Mathf.RoundToInt((baseVal * 1.04f) * 255f), 22, 84);
-                        byte g = (byte)Mathf.Clamp(Mathf.RoundToInt((baseVal * 1.00f) * 255f), 21, 80);
-                        byte b = (byte)Mathf.Clamp(Mathf.RoundToInt((baseVal * 0.94f) * 255f), 20, 76);
+                        float baseVal = 0.168f + (blotch - 0.5f) * 0.056f + (grain - 0.5f) * 0.064f - trackDarken - crack - scorchDarken;
+                        float rf = Mathf.Lerp(baseVal * 1.04f, 0.44f, dustAmt);
+                        float gf = Mathf.Lerp(baseVal * 1.00f, 0.39f, dustAmt);
+                        float bf = Mathf.Lerp(baseVal * 0.94f, 0.30f, dustAmt);
+                        if (mossFlecks > 0.01f)
+                        {
+                            rf = Mathf.Lerp(rf, 0.25f, mossFlecks);
+                            gf = Mathf.Lerp(gf, 0.32f, mossFlecks);
+                            bf = Mathf.Lerp(bf, 0.16f, mossFlecks);
+                        }
+                        byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(rf * 255f), 20, 128);
+                        byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(gf * 255f), 19, 118);
+                        byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(bf * 255f), 18, 96);
                         pixels[y * sz + x] = new Color32(r, g, b, 255);
                     }
                 }

@@ -135,8 +135,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.61, y: 1.0400002, z: 0.7600002}
-  m_Center: {x: -0.004999995, y: 0.01999998, z: 0.46000007}
+  m_Size: {x: 2.33, y: 0.75, z: 0.75}
+  m_Center: {x: 0, y: 0.375, z: 0.17}
 --- !u!114 &8665096954720024688
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -149,7 +149,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: af777102ae71a2e4dbed7edf029699f1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.LootContainer
-  containerName: Broken Bike
+  containerName: Sandbag Pile
   maxStorageSlots: 24
   moneyAmount: 0
   itemsInside: []

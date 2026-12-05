@@ -1497,6 +1497,11 @@ namespace TheLastEmpire
             // 6. Cozy Interior Lighting
             BuildInteriorLights(_interiorRoot.transform, roomWidth, roomDepth, wallHeight, cLight);
 
+            // 6b. Post-apocalyptic interior weathering & walk-through clutter (2 DrawCalls, 0 Colliders, deterministic)
+            RuinEnvironmentDresser.DressInteriorRoom(
+                _interiorRoot.transform, _centerGroundRenderer, theme,
+                roomWidth, roomDepth, wallHeight, floorSeed, playerSpawnPos);
+
             // 7. Mixed Safe vs Ambush Encounters per floor from JSON enemySpawnPoints[]
             SpawnJsonFloorEncounter(template, floor, floorIndex, mirrorSign, halfW, halfD, playerSpawnPos, rng);
         }
@@ -1941,6 +1946,11 @@ namespace TheLastEmpire
 
             // 8. Cozy Interior Lighting (readable both day & night against pitch-black void)
             BuildInteriorLights(_interiorRoot.transform, roomWidth, roomDepth, wallHeight, palette.lightColor);
+
+            // 8b. Post-apocalyptic interior weathering & walk-through clutter (2 DrawCalls, 0 Colliders, deterministic)
+            RuinEnvironmentDresser.DressInteriorRoom(
+                _interiorRoot.transform, _centerGroundRenderer, entrance.Theme,
+                roomWidth, roomDepth, wallHeight, entrance.InteriorSeed, playerSpawnPos);
 
             // 9. Mixed Encounters: Safe House (~40%) vs Ambush House (~60%)
             SpawnInteriorEncounterIfNeeded(entrance, roomWidth, roomDepth, playerSpawnPos, occupiedRects, rng);

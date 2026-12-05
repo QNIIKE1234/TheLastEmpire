@@ -524,9 +524,12 @@ namespace TheLastEmpire
 
         private void SyncWithDayNightCycle()
         {
-            // Keep building interiors and active Night Vision Goggles crisp and fog/mist-free
+            // Keep building interiors, active Night Vision Goggles, and inhabited Survivor Camps at night crisp and fog/mist-free
             bool nvgActive = NightCombatItemManager.Instance != null && NightCombatItemManager.Instance.IsNvgActive;
-            if (BuildingInteriorManager.IsInsideInterior || nvgActive)
+            bool isCampNight = RuinEnvironmentDresser.IsCurrentStageInhabitedSurvivorCamp() &&
+                               DayNightManager.Instance != null &&
+                               (DayNightManager.Instance.IsNight || DayNightManager.Instance.CurrentDarknessAlpha > 0.005f);
+            if (BuildingInteriorManager.IsInsideInterior || nvgActive || isCampNight)
             {
                 if (RenderSettings.fog) RenderSettings.fog = false;
                 if (_groundMistObject != null && _groundMistObject.activeSelf) _groundMistObject.SetActive(false);
