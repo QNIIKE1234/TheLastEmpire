@@ -113,6 +113,41 @@ namespace TheLastEmpire
             }
         }
 
+        /// <summary>
+        /// Immediately recycles all active floor blood puddles and mid-air blood splashes back into their pools.
+        /// Called whenever the player changes stages, enters/exits building interiors or floors, or retries a match.
+        /// </summary>
+        public static void ClearAllActive()
+        {
+            for (int i = s_activeGroundPools.Count - 1; i >= 0; i--)
+            {
+                StylizedBloodVfx pool = s_activeGroundPools[i];
+                if (pool != null)
+                {
+                    pool.ReturnToPool();
+                }
+                else
+                {
+                    s_activeGroundPools.RemoveAt(i);
+                }
+            }
+            s_activeGroundPools.Clear();
+
+            for (int i = s_activeSplashes.Count - 1; i >= 0; i--)
+            {
+                StylizedBloodVfx splash = s_activeSplashes[i];
+                if (splash != null)
+                {
+                    splash.ReturnToPool();
+                }
+                else
+                {
+                    s_activeSplashes.RemoveAt(i);
+                }
+            }
+            s_activeSplashes.Clear();
+        }
+
         public static BloodVfxStyle ResolveStyleForTarget(GameObject target, string hitEffectPoolKey)
         {
             if (!string.IsNullOrEmpty(hitEffectPoolKey))

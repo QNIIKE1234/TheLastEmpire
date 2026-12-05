@@ -48,6 +48,11 @@ namespace TheLastEmpire
         public void SetPlayer(PlayerController p, PlayerInventory inv = null)
         {
             if (p != null && p.IsRemotePlayer) return;
+            if (_instance != null && _instance != this)
+            {
+                _instance.SetPlayer(p, inv);
+                return;
+            }
             player = p;
             _player = p;
             inventory = inv != null ? inv : (p != null ? p.GetComponent<PlayerInventory>() : null);
@@ -63,11 +68,15 @@ namespace TheLastEmpire
         {
             if (p == null || p.IsRemotePlayer) return;
 
-            if (_instance == null || _instance == this)
+            // หากมี Singleton ตัวหลักทำงานอยู่แล้ว (เช่นแถบ QuickSlot_HUD ด้านล่างจอ) ให้ส่งต่อไปที่ตัวหลักเสมอ
+            // ป้องกันกรณี Inspector ชี้ไปที่ QuickSlotController ตัวซ้ำใน InventoryPanel ที่ยังปิดอยู่
+            if (_instance != null && _instance != this)
             {
-                _instance = this;
+                _instance.SyncStartingLoadoutFromPlayer(p, inv);
+                return;
             }
 
+            _instance = this;
             SetPlayer(p, inv);
             DiscoverSlots();
 
@@ -80,7 +89,7 @@ namespace TheLastEmpire
             if (!_hasUserAssignedAnySlot)
             {
                 EnsureDefaultStartingSlots();
-                _hasSyncedStartingLoadout = true;
+                _hasSyncedStartingLoadout = !string.IsNullOrEmpty(_slotItemNames[0]) || !string.IsNullOrEmpty(_slotItemNames[1]);
             }
 
             SyncActiveSlotIndexWithHeldItem();
@@ -93,11 +102,13 @@ namespace TheLastEmpire
         /// </summary>
         public void EnsureInitialized()
         {
-            if (_instance == null || _instance == this)
+            if (_instance != null && _instance != this)
             {
-                _instance = this;
+                _instance.EnsureInitialized();
+                return;
             }
 
+            _instance = this;
             HookPlayerReferences();
 
             if (!_isInitialized)
@@ -107,11 +118,11 @@ namespace TheLastEmpire
                 ClearSavedSlotsOnGameStart();
             }
 
-            // ซิงก์อาวุธเริ่มต้นจริงจาก PlayerController ทันทีที่ Player พร้อม (ไม่ใช้ Rifle/Knife ค่าหลอกตอน Player ยังไม่โหลด)
+            // ซิงก์อาวุธเริ่มต้นจริงจาก PlayerController ทันทีที่ Inventory/อาวุธเริ่มต้นพร้อมจริงเท่านั้น
             if (!_hasSyncedStartingLoadout && !_hasUserAssignedAnySlot && IsPlayerLoadoutReady())
             {
                 EnsureDefaultStartingSlots();
-                _hasSyncedStartingLoadout = true;
+                _hasSyncedStartingLoadout = !string.IsNullOrEmpty(_slotItemNames[0]) || !string.IsNullOrEmpty(_slotItemNames[1]);
                 SyncActiveSlotIndexWithHeldItem();
                 RefreshUI();
             }
@@ -119,10 +130,29 @@ namespace TheLastEmpire
 
         private bool IsPlayerLoadoutReady()
         {
-            if (_player == null) return false;
-            bool hasWeapons = _player.WeaponsList != null && _player.WeaponsList.Count > 0;
-            bool hasMelee = _player.MeleeWeaponsList != null && _player.MeleeWeaponsList.Count > 0;
-            return hasWeapons || hasMelee;
+            if (_player == null || _player.IsRemotePlayer) return false;
+
+            if (_player.WeaponsList != null)
+            {
+                for (int i = 0; i < _player.WeaponsList.Count; i++)
+                {
+                    string wName = _player.WeaponsList[i].weaponName;
+                    if (!string.IsNullOrEmpty(wName) && _player.HasRangedWeaponAccess(wName))
+                        return true;
+                }
+            }
+
+            if (_player.MeleeWeaponsList != null)
+            {
+                for (int i = 0; i < _player.MeleeWeaponsList.Count; i++)
+                {
+                    string mName = _player.MeleeWeaponsList[i].weaponName;
+                    if (!string.IsNullOrEmpty(mName) && _player.HasMeleeWeaponAccess(mName))
+                        return true;
+                }
+            }
+
+            return false;
         }
 
         public void ClearSavedSlotsOnGameStart()
@@ -152,6 +182,9 @@ namespace TheLastEmpire
                 }
                 else
                 {
+                    // ให้ตัวหลักค้นหาแถบ slot ของ GameObject นี้ไปซิงค์ด้วยก่อนลบ Component ที่ซ้ำออก
+                    _instance.DiscoverSlots();
+                    _instance.RefreshUI();
                     Destroy(this); // ทำลายเฉพาะ Component ที่ซ้ำ ห้ามทำลาย GameObject UI ของ Scene เด็ดขาด!
                     return;
                 }
@@ -162,11 +195,13 @@ namespace TheLastEmpire
 
         private void Start()
         {
+            if (_instance != null && _instance != this) return;
             EnsureInitialized();
         }
 
         private void OnEnable()
         {
+            if (_instance != null && _instance != this) return;
             EnsureInitialized();
             DiscoverSlots();
             RefreshUI();
@@ -175,37 +210,57 @@ namespace TheLastEmpire
         private void OnDestroy()
         {
             UnhookPlayerReferences();
+            if (_instance == this)
+            {
+                _instance = null;
+            }
         }
 
         private void HookPlayerReferences()
         {
-            if (_player == null)
+            // ใน Co-op หรือเมื่อตัวละครถูกสร้างใหม่ ต้องอัปเดตไปจับ Local Player ที่ Active จริงเสมอ
+            PlayerController activeLocal = (PlayerController.Instance != null && !PlayerController.Instance.IsRemotePlayer && PlayerController.Instance.isActiveAndEnabled)
+                ? PlayerController.Instance
+                : null;
+
+            bool needRebindPlayer = _player == null || !_player.isActiveAndEnabled || _player.IsRemotePlayer ||
+                                    (activeLocal != null && _player != activeLocal);
+
+            if (needRebindPlayer)
             {
-                _player = (player != null && !player.IsRemotePlayer) ? player : PlayerController.Instance;
-                if (_player == null || _player.IsRemotePlayer)
+                UnhookPlayerReferences();
+                _player = activeLocal;
+
+                if (_player == null && player != null && !player.IsRemotePlayer && player.isActiveAndEnabled)
                 {
-                    _player = null;
+                    _player = player;
+                }
+
+                if (_player == null)
+                {
                     PlayerController[] allPlayers = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
                     for (int i = 0; i < allPlayers.Length; i++)
                     {
-                        if (allPlayers[i] != null && !allPlayers[i].IsRemotePlayer)
+                        if (allPlayers[i] != null && !allPlayers[i].IsRemotePlayer && allPlayers[i].isActiveAndEnabled)
                         {
                             _player = allPlayers[i];
                             break;
                         }
                     }
                 }
+
                 if (_player != null)
                 {
                     player = _player;
                     _player.OnAmmoChanged -= RefreshUI;
                     _player.OnAmmoChanged += RefreshUI;
+                    _inventory = null; // บังคับผูก Inventory ของ Player ตัวใหม่ด้วย
                 }
             }
 
             if (_inventory == null)
             {
-                _inventory = inventory != null ? inventory : (_player != null ? _player.GetComponent<PlayerInventory>() : null);
+                _inventory = _player != null ? _player.GetComponent<PlayerInventory>() : inventory;
                 if (_inventory != null)
                 {
                     inventory = _inventory;
@@ -781,6 +836,14 @@ namespace TheLastEmpire
             }
 
             HookPlayerReferences();
+
+            // ซิงก์อาวุธเริ่มต้นอัตโนมัติทันทีที่ Inventory/Loadout ของตัวละครพร้อม (รองรับทั้ง Solo, Co-op และกรณี Awake รันก่อน PlayerController.Start)
+            if (!_hasSyncedStartingLoadout && !_hasUserAssignedAnySlot && IsPlayerLoadoutReady())
+            {
+                EnsureDefaultStartingSlots();
+                _hasSyncedStartingLoadout = !string.IsNullOrEmpty(_slotItemNames[0]) || !string.IsNullOrEmpty(_slotItemNames[1]);
+            }
+
             SyncActiveSlotIndexWithHeldItem();
 
             for (int i = 0; i < MaxSlots; i++)

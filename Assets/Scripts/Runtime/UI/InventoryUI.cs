@@ -24,7 +24,7 @@ namespace TheLastEmpire
 
         [Tooltip("Reference ไปยัง QuickSlotController ใน Scene (ตั้งค่าผ่าน Inspector หรือ Baker)")]
         [SerializeField] private QuickSlotController quickSlotController;
-        public QuickSlotController QuickSlot => quickSlotController != null ? quickSlotController : QuickSlotController.Instance;
+        public QuickSlotController QuickSlot => QuickSlotController.Instance != null ? QuickSlotController.Instance : quickSlotController;
 
         [Header("UI References (Optional)")]
         [SerializeField] private GameObject inventoryPanel;

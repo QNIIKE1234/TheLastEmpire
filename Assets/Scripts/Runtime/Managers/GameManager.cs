@@ -116,7 +116,8 @@ namespace TheLastEmpire
                 BuildingPlacer.Instance.CancelPlacement();
             }
 
-            // 5. ล้างเอฟเฟกต์กลางคืน (NVG, ไฟฉาย, ตะเกียง, พลุ) และสภาพอากาศ
+            // 5. ล้างเอฟเฟกต์กลางคืน (NVG, ไฟฉาย, ตะเกียง, พลุ), คราบเลือดบนพื้น และสภาพอากาศ
+            StylizedBloodVfx.ClearAllActive();
             NightCombatItemManager.Instance?.ResetAllNightCombatEffects();
             if (NightDarknessController.Instance != null)
             {
@@ -324,6 +325,9 @@ namespace TheLastEmpire
         {
             // Exit any active building interior cleanly before swapping stages
             BuildingInteriorManager.Instance?.ExitCurrentBuilding(immediate: true);
+
+            // Clear all floor blood puddles and mid-air blood splashes from the previous map/room
+            StylizedBloodVfx.ClearAllActive();
 
             // Stop any running stage event (Maya runner, chaser/ambush spawn coroutines) from the previous room
             // BEFORE saving/clearing, so nothing leaks into the new room (including shop rooms).

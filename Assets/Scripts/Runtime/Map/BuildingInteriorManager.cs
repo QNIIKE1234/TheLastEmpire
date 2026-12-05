@@ -516,7 +516,8 @@ namespace TheLastEmpire
             _currentMirrorX = (Mathf.Abs(interiorSeed) % 2) == 1;
             _currentInteriorKey = BuildFloorKey(_currentStageX, _currentStageY, _currentBuildingId, _currentFloorIndex);
 
-            // 2. Suspend exterior world & entities cleanly
+            // 2. Suspend exterior world & entities cleanly + clear exterior blood pools on floor
+            StylizedBloodVfx.ClearAllActive();
             SuspendExteriorWorld();
             TutorialManager.NotifyEvent("PlayerEnteredInterior");
 
@@ -1029,6 +1030,8 @@ namespace TheLastEmpire
 
         private void CleanupInteriorEntities()
         {
+            StylizedBloodVfx.ClearAllActive();
+
             for (int i = 0; i < _activeInteriorEnemies.Count; i++)
             {
                 GameObject e = _activeInteriorEnemies[i];

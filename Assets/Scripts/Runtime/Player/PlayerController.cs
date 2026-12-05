@@ -91,7 +91,7 @@ namespace TheLastEmpire
         [Header("UI System References")]
         [Tooltip("Reference ไปยัง QuickSlotController ใน Scene (ตั้งค่าผ่าน Inspector หรือ Baker)")]
         [SerializeField] private QuickSlotController quickSlotController;
-        public QuickSlotController QuickSlot => quickSlotController != null ? quickSlotController : QuickSlotController.Instance;
+        public QuickSlotController QuickSlot => QuickSlotController.Instance != null ? QuickSlotController.Instance : quickSlotController;
 
         [Header("Muzzle Flash Light")]
         [SerializeField] private Light muzzleFlashLight;
@@ -1207,7 +1207,9 @@ namespace TheLastEmpire
             // ซิงก์อาวุธเริ่มต้นจริงของตัวละครลงช่อง 1 และ 2 ทันที (เฉพาะผู้เล่น Local เท่านั้น)
             if (!IsRemotePlayer)
             {
-                QuickSlotController qs = QuickSlot ?? FindFirstObjectByType<QuickSlotController>(FindObjectsInactive.Include);
+                QuickSlotController qs = QuickSlotController.Instance != null
+                    ? QuickSlotController.Instance
+                    : (quickSlotController != null ? quickSlotController : FindFirstObjectByType<QuickSlotController>(FindObjectsInactive.Include));
                 if (qs != null)
                 {
                     quickSlotController = qs;
