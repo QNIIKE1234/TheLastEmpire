@@ -525,7 +525,7 @@ namespace TheLastEmpire
             _mpb.SetColor(PropGlowColor, glowColor);
             _mpb.SetColor(PropCoreColor, coreColor);
             _mpb.SetFloat(PropEmissionStrength, emission);
-            _mpb.SetFloat(PropInkStrength, 1f); // Always bold pure-black comic ink outline!
+            _mpb.SetFloat(PropInkStrength, 0f); // Clean borderless liquid blood (no black outline)
             _mpb.SetFloat(PropProgress, progress);
             _mpb.SetFloat(PropOpacity, opacity);
             _mr.SetPropertyBlock(_mpb);
