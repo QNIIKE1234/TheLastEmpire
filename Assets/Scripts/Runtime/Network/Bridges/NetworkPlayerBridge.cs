@@ -375,7 +375,14 @@ namespace TheLastEmpire.Network
                     Vector3 dir = payload.aimDirection.sqrMagnitude > 0.001f ? payload.aimDirection.normalized : attacker.transform.forward;
                     bool isSledgehammer = !string.IsNullOrEmpty(payload.weaponName) &&
                         payload.weaponName.IndexOf("Hammer", System.StringComparison.OrdinalIgnoreCase) >= 0;
-                    attacker.SpawnMeleeVfxSynced(slashState, "SwordSlash", dir, Mathf.Max(0.8f, payload.radius), 1.0f, isSledgehammer);
+                    attacker.SpawnMeleeVfxSynced(
+                        slashState,
+                        "SwordSlash",
+                        dir,
+                        Mathf.Max(0.8f, payload.radius),
+                        1.0f,
+                        isSledgehammer,
+                        overrideWeaponName: payload.weaponName);
                 }
             }
         }

@@ -1135,10 +1135,7 @@ namespace TheLastEmpire
             if (_player == null) return;
             Vector3 center = _player.transform.position;
 
-            if (ObjectPoolManager.Instance != null)
-            {
-                ObjectPoolManager.Instance.SpawnFromPool("SwordSlash", center + Vector3.up * 0.8f, Quaternion.Euler(0f, _visualRotationAngle, 0f));
-            }
+            StylizedMeleeSlashVfx.SpawnWhirlwindPulse(_player.transform, radius, _visualRotationAngle, Mathf.Max(0.22f, _hitTimer * 1.15f));
 
             Collider[] hits = Physics.OverlapSphere(center, radius);
             foreach (var h in hits)

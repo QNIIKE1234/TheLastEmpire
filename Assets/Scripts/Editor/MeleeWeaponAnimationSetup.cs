@@ -168,6 +168,7 @@ namespace TheLastEmpire.Editor
 
                 string animPath = $"{AnimOutDir}/Chibi_Base_Rig_{spec.StateName}.anim";
                 AnimationClip extractedClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(animPath);
+                bool preserveCustomBatClip = spec.StateName.Equals("Melee_BaseballBat", StringComparison.OrdinalIgnoreCase) && extractedClip != null;
                 if (extractedClip == null)
                 {
                     extractedClip = new AnimationClip();
@@ -176,7 +177,7 @@ namespace TheLastEmpire.Editor
                     ApplyNoLoop(extractedClip);
                     AssetDatabase.CreateAsset(extractedClip, animPath);
                 }
-                else if (shouldOverwrite)
+                else if (shouldOverwrite && !preserveCustomBatClip)
                 {
                     EditorUtility.CopySerialized(srcClip, extractedClip);
                     extractedClip.name = $"Chibi_Base_Rig_{spec.StateName}";

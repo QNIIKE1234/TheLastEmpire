@@ -37,6 +37,7 @@ namespace TheLastEmpire
 
         [Header("Highlight Frame (Optional — Auto-loads UI_Hitbox_Sprites_5)")]
         [SerializeField] private Sprite highlightFrameSprite;
+        [SerializeField] private float highlightPixelsPerUnitMultiplier = 3f;
 
         private RectTransform _highlightRing;
         private Image _highlightSpriteImage;
@@ -350,12 +351,18 @@ namespace TheLastEmpire
                 }
 
                 UpdateProgressVisual(mgr, step);
-                _currentHighlightTarget = ResolveSemanticHighlightTarget(step.highlightUiTarget);
+                if (!string.Equals(_resolvedHighlightKey, step.highlightUiTarget, System.StringComparison.Ordinal) ||
+                    (_currentHighlightTarget == null && !string.IsNullOrWhiteSpace(step.highlightUiTarget)))
+                {
+                    _resolvedHighlightKey = step.highlightUiTarget;
+                    _currentHighlightTarget = ResolveSemanticHighlightTarget(step.highlightUiTarget);
+                }
             }
             else
             {
                 if (mainCard != null) mainCard.gameObject.SetActive(false);
                 _currentHighlightTarget = null;
+                _resolvedHighlightKey = null;
             }
 
             // 2. Separate Optional / Contextual Tip Card
@@ -461,6 +468,7 @@ namespace TheLastEmpire
                 _highlightSpriteImage.type = highlightFrameSprite.border.sqrMagnitude > 0.01f
                     ? Image.Type.Sliced
                     : Image.Type.Simple;
+                _highlightSpriteImage.pixelsPerUnitMultiplier = Mathf.Max(0.01f, highlightPixelsPerUnitMultiplier);
                 _highlightSpriteImage.preserveAspect = false;
                 _highlightSpriteImage.color = Color.white;
                 _highlightSpriteImage.raycastTarget = false;
@@ -505,6 +513,10 @@ namespace TheLastEmpire
             return null;
         }
 
+        private readonly Vector3[] _highlightCornersBuffer = new Vector3[4];
+        private Canvas _cachedParentCanvas;
+        private string _resolvedHighlightKey;
+
         private void UpdateHighlightRing()
         {
             if (_highlightRing == null) return;
@@ -517,14 +529,13 @@ namespace TheLastEmpire
 
             if (!_highlightRing.gameObject.activeSelf) _highlightRing.gameObject.SetActive(true);
 
-            Vector3[] corners = new Vector3[4];
-            _currentHighlightTarget.GetWorldCorners(corners);
-            Vector3 center = (corners[0] + corners[2]) * 0.5f;
-            float w = Vector3.Distance(corners[0], corners[3]);
-            float h = Vector3.Distance(corners[0], corners[1]);
+            _currentHighlightTarget.GetWorldCorners(_highlightCornersBuffer);
+            Vector3 center = (_highlightCornersBuffer[0] + _highlightCornersBuffer[2]) * 0.5f;
+            float w = Vector3.Distance(_highlightCornersBuffer[0], _highlightCornersBuffer[3]);
+            float h = Vector3.Distance(_highlightCornersBuffer[0], _highlightCornersBuffer[1]);
 
-            Canvas parentCanvas = GetComponentInParent<Canvas>();
-            float scaleFactor = (parentCanvas != null && parentCanvas.scaleFactor > 0.01f) ? parentCanvas.scaleFactor : 1f;
+            if (_cachedParentCanvas == null) _cachedParentCanvas = GetComponentInParent<Canvas>();
+            float scaleFactor = (_cachedParentCanvas != null && _cachedParentCanvas.scaleFactor > 0.01f) ? _cachedParentCanvas.scaleFactor : 1f;
             float logicalW = w / scaleFactor;
             float logicalH = h / scaleFactor;
 

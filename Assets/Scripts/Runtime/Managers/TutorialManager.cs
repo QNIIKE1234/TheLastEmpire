@@ -387,11 +387,16 @@ namespace TheLastEmpire
                         // Ignore large teleports (> 4m in a single frame)
                         if (dist > 0.001f && dist < 4.0f)
                         {
+                            int prevInt = Mathf.FloorToInt(_currentStepProgress);
                             _currentStepProgress += dist;
-                            OnTutorialStateChanged?.Invoke();
+                            int nextInt = Mathf.FloorToInt(_currentStepProgress);
                             if (_currentStepProgress >= Mathf.Max(1, CurrentStep.targetCount))
                             {
                                 CompleteCurrentRequiredStep();
+                            }
+                            else if (nextInt != prevInt)
+                            {
+                                OnTutorialStateChanged?.Invoke();
                             }
                         }
                     }

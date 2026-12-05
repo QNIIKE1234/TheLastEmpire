@@ -33,6 +33,8 @@ namespace TheLastEmpire
         private GameObject _remoteFlashlightObj;
         private Light _remoteFlashlightSpot;
         private SpriteRenderer _remoteCycloneRing;
+        private float _remoteCyclonePulseTimer = 0f;
+        private float _remoteCycloneYaw = 0f;
 
         public const byte AbilityVisualGrapple = 1;
         public const byte AbilityVisualToxicCloud = 2;
@@ -506,10 +508,15 @@ namespace TheLastEmpire
                 _remoteFlashlightObj.SetActive(false);
             }
 
-            // 2. Remote teammate CycloneSwing AOE hitbox ring (UI_Hitbox_Sprites_0, 25% alpha, no spin)
+            // 2. Remote teammate CycloneSwing AOE hitbox ring + Stylized Black-Ink Whirlwind Slash VFX
             bool showCyclone = visible && _isRemoteShiftActive && _remoteShiftType == (byte)ShiftAbilityType.CycloneSwing;
             if (showCyclone)
             {
+                float cycloneRadius = activeCharacterData != null ? activeCharacterData.cycloneRadius : 2.6f;
+                float pulseInterval = activeCharacterData != null && activeCharacterData.cycloneHitInterval > 0.05f
+                    ? activeCharacterData.cycloneHitInterval
+                    : 0.25f;
+
                 if (_remoteCycloneRing == null)
                 {
                     Sprite hazardSp = HitboxSpriteLibrary.HazardCircle;
@@ -519,7 +526,6 @@ namespace TheLastEmpire
                         if (_remoteCycloneRing != null)
                         {
                             _remoteCycloneRing.transform.localPosition = new Vector3(0f, 0.08f, 0f);
-                            float cycloneRadius = activeCharacterData != null ? activeCharacterData.cycloneRadius : 2.6f;
                             HitboxSpriteLibrary.SetWorldDiameter(_remoteCycloneRing, cycloneRadius * 2f);
                         }
                     }
@@ -530,10 +536,22 @@ namespace TheLastEmpire
                     _remoteCycloneRing.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                     _remoteCycloneRing.color = HitboxSpriteLibrary.DefaultOriginalColor;
                 }
+
+                _remoteCycloneYaw += Time.deltaTime * 720f;
+                _remoteCyclonePulseTimer -= Time.deltaTime;
+                if (_remoteCyclonePulseTimer <= 0f)
+                {
+                    _remoteCyclonePulseTimer = pulseInterval;
+                    StylizedMeleeSlashVfx.SpawnWhirlwindPulse(transform, cycloneRadius, _remoteCycloneYaw, Mathf.Max(0.22f, pulseInterval * 1.15f));
+                }
             }
-            else if (_remoteCycloneRing != null && _remoteCycloneRing.gameObject.activeSelf)
+            else
             {
-                _remoteCycloneRing.gameObject.SetActive(false);
+                _remoteCyclonePulseTimer = 0f;
+                if (_remoteCycloneRing != null && _remoteCycloneRing.gameObject.activeSelf)
+                {
+                    _remoteCycloneRing.gameObject.SetActive(false);
+                }
             }
 
             // 3. Remote teammate EagleEye RED Laser Sight (ONLY visible while teammate is holding Shift!)

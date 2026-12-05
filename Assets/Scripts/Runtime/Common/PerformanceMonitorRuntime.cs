@@ -50,6 +50,13 @@ namespace TheLastEmpire
         private bool _recordersActive = false;
         private ProfilerRecorder _mainThreadTime;
         private ProfilerRecorder _renderThreadTime;
+        private ProfilerRecorder _scriptUpdateTime;
+        private ProfilerRecorder _fixedUpdateTime;
+        private ProfilerRecorder _cameraRenderTime;
+        private ProfilerRecorder _gpuWaitTime;
+        private ProfilerRecorder _physicsTime;
+        private ProfilerRecorder _canvasUpdateTime;
+        private ProfilerRecorder _particlesTime;
         private ProfilerRecorder _drawCalls;
         private ProfilerRecorder _batches;
         private ProfilerRecorder _setPassCalls;
@@ -223,6 +230,13 @@ namespace TheLastEmpire
 
             _mainThreadTime = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread", 15);
             _renderThreadTime = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Render Thread", 15);
+            _scriptUpdateTime = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "BehaviourUpdate", 15);
+            _fixedUpdateTime = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "FixedBehaviourUpdate", 15);
+            _cameraRenderTime = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Camera.Render", 15);
+            _gpuWaitTime = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Gfx.WaitForPresentOnGfxThread", 15);
+            _physicsTime = ProfilerRecorder.StartNew(ProfilerCategory.Physics, "Physics.Processing", 15);
+            _canvasUpdateTime = ProfilerRecorder.StartNew(ProfilerCategory.Gui, "Canvas.SendWillRenderCanvases", 15);
+            _particlesTime = ProfilerRecorder.StartNew(ProfilerCategory.Particles, "ParticleSystem.Update", 15);
             _drawCalls = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
             _batches = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count");
             _setPassCalls = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
@@ -241,6 +255,13 @@ namespace TheLastEmpire
 
             DisposeRecorder(ref _mainThreadTime);
             DisposeRecorder(ref _renderThreadTime);
+            DisposeRecorder(ref _scriptUpdateTime);
+            DisposeRecorder(ref _fixedUpdateTime);
+            DisposeRecorder(ref _cameraRenderTime);
+            DisposeRecorder(ref _gpuWaitTime);
+            DisposeRecorder(ref _physicsTime);
+            DisposeRecorder(ref _canvasUpdateTime);
+            DisposeRecorder(ref _particlesTime);
             DisposeRecorder(ref _drawCalls);
             DisposeRecorder(ref _batches);
             DisposeRecorder(ref _setPassCalls);
@@ -411,6 +432,7 @@ namespace TheLastEmpire
             }
             sb.AppendLine($"FPS: {_smoothedFps:F1} | 1% Low: {_onePercentLowFps:F1} | Frame Avg: {_avgFrameMs:F2} ms | Max Spike: {_maxFrameMs:F2} ms");
             sb.AppendLine($"Main Thread: {GetRecorderAverageMs(_mainThreadTime):F2} ms | Render Thread: {GetRecorderAverageMs(_renderThreadTime):F2} ms");
+            sb.AppendLine($"CPU Breakdown: Update={GetRecorderAverageMs(_scriptUpdateTime):F2}ms | Fixed={GetRecorderAverageMs(_fixedUpdateTime):F2}ms | Render={GetRecorderAverageMs(_cameraRenderTime):F2}ms | GPUWait={GetRecorderAverageMs(_gpuWaitTime):F2}ms | Physics={GetRecorderAverageMs(_physicsTime):F2}ms | UI={GetRecorderAverageMs(_canvasUpdateTime):F2}ms | VFX={GetRecorderAverageMs(_particlesTime):F2}ms");
             sb.AppendLine($"DrawCalls: {GetRecorderLast(_drawCalls)} | Batches: {GetRecorderLast(_batches)} | SetPass: {GetRecorderLast(_setPassCalls)} | ShadowCasters: {GetRecorderLast(_shadowCasters)}");
             sb.AppendLine($"Tris: {GetRecorderLast(_triangles) / 1000f:F1}k | Verts: {GetRecorderLast(_vertices) / 1000f:F1}k");
             sb.AppendLine($"GC Alloc/Frame: {GetRecorderAverage(_gcAllocBytes) / 1024f:F1} KB | GC Counts: G0={_gc0Total}(+{_gc0Total - _gc0Baseline}) G1={_gc1Total}(+{_gc1Total - _gc1Baseline}) G2={_gc2Total}(+{_gc2Total - _gc2Baseline})");
@@ -552,7 +574,7 @@ namespace TheLastEmpire
                 return;
             }
 
-            float targetHeight = _showLeakScan ? 715f : 475f;
+            float targetHeight = _showLeakScan ? 745f : 505f;
             _windowRect.width = 415f;
             _windowRect.height = Mathf.Min(targetHeight, Screen.height - 24f);
             _windowRect.x = Mathf.Clamp(_windowRect.x, 4f, Mathf.Max(4f, Screen.width - _windowRect.width - 4f));
@@ -641,6 +663,14 @@ namespace TheLastEmpire
 
             GUILayout.Label("<color=#38BDF8><b>RENDER & CPU</b></color>", _labelStyle);
             GUILayout.Label($"Main Thread: <b>{mainMs:F2} ms</b>   |   Render Thread: <b>{renderMs:F2} ms</b>", _labelStyle);
+            GUILayout.Label(
+                $"Update:<b>{GetRecorderAverageMs(_scriptUpdateTime):F1}</b>  Fixed:<b>{GetRecorderAverageMs(_fixedUpdateTime):F1}</b>  " +
+                $"Render:<b>{GetRecorderAverageMs(_cameraRenderTime):F1}</b>  GPUWait:<b>{GetRecorderAverageMs(_gpuWaitTime):F1}</b>",
+                _labelStyle);
+            GUILayout.Label(
+                $"Physics:<b>{GetRecorderAverageMs(_physicsTime):F1}</b>  UI:<b>{GetRecorderAverageMs(_canvasUpdateTime):F1}</b>  " +
+                $"VFX:<b>{GetRecorderAverageMs(_particlesTime):F1}</b> ms",
+                _labelStyle);
             GUILayout.Label($"DrawCalls: <b>{draws}</b>   |   Batches: <b>{batches}</b>   |   SetPass: <b>{setPass}</b>", _labelStyle);
             GUILayout.Label($"Tris: <b>{tris / 1000f:F1}k</b>   |   Verts: <b>{verts / 1000f:F1}k</b>   |   ShadowCasters: <b>{shadowCasters}</b>", _labelStyle);
 

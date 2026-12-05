@@ -1,3 +1,4 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -3280,10 +3281,15 @@ namespace TheLastEmpire
                             }
                             CameraFollow.TriggerShake(0.16f, 0.30f);
                         }
-                        if (ObjectPoolManager.Instance != null)
-                        {
-                            ObjectPoolManager.Instance.SpawnFromPool("SwordSlash", curPos, Quaternion.LookRotation(dir));
-                        }
+                        StylizedMeleeSlashVfx.SpawnForMelee(
+                            owner: null,
+                            animStateName: "Melee_Knife",
+                            weaponName: weaponName,
+                            flatAimDir: dir,
+                            radius: 1.15f,
+                            rollZDeg: 0f,
+                            verticalOffset: curPos.y - 0.5f,
+                            maxAttackInterval: 0.25f);
                         impacted = true;
                         break;
                     }
@@ -5181,7 +5187,7 @@ namespace TheLastEmpire
                 case "Melee_Knife":
                     return new MeleeVfxProfile(delaySec: 0.08f, rollZDeg: -155f, forwardOffset: 0.85f, verticalOffset: 0.12f);
                 case "Melee_BaseballBat":
-                    return new MeleeVfxProfile(delaySec: 0.18f, rollZDeg: 180f, forwardOffset: 0.85f, verticalOffset: 0.15f);
+                    return new MeleeVfxProfile(delaySec: 0.14f, rollZDeg: 0f, forwardOffset: 0.85f, verticalOffset: 0.15f);
                 case "Melee_Machete":
                     return new MeleeVfxProfile(delaySec: 0.18f, rollZDeg: -135f, forwardOffset: 0.85f, verticalOffset: 0.25f);
                 case "Melee_FireAxe":
@@ -5217,9 +5223,10 @@ namespace TheLastEmpire
             float activeRadius,
             float vfxScaleMultiplier,
             bool spawnGroundSlamShockwave,
-            float maxAttackInterval = 1.0f)
+            float maxAttackInterval = 1.0f,
+            string overrideWeaponName = null)
         {
-            if (ObjectPoolManager.Instance == null || !gameObject.activeInHierarchy) return;
+            if (!gameObject.activeInHierarchy) return;
 
             Vector3 flatDir = aimDir;
             flatDir.y = 0f;
@@ -5235,24 +5242,32 @@ namespace TheLastEmpire
                 ? Mathf.Min(profile.GroundSlamDelaySec > 0f ? profile.GroundSlamDelaySec : delay + 0.08f, Mathf.Max(delay, maxAttackInterval * 0.62f))
                 : 0f;
 
+            string resolvedWeaponName = !string.IsNullOrEmpty(overrideWeaponName) ? overrideWeaponName : CurrentMeleeWeaponName;
+
             StartCoroutine(SpawnDelayedMeleeVfxRoutine(
+                animStateName,
+                resolvedWeaponName,
                 vfxPoolKey,
                 flatDir,
                 activeRadius * scaleMult,
                 profile,
                 delay,
                 spawnGroundSlamShockwave,
-                groundSlamDelay));
+                groundSlamDelay,
+                maxAttackInterval));
         }
 
         private System.Collections.IEnumerator SpawnDelayedMeleeVfxRoutine(
+            string animStateName,
+            string weaponName,
             string vfxPoolKey,
             Vector3 lockedDir,
             float finalScale,
             MeleeVfxProfile profile,
             float delaySec,
             bool spawnGroundSlamShockwave,
-            float groundSlamDelaySec)
+            float groundSlamDelaySec,
+            float maxAttackInterval)
         {
             if (delaySec > 0.005f)
             {
@@ -5262,27 +5277,16 @@ namespace TheLastEmpire
             if (this == null || !gameObject.activeInHierarchy) yield break;
             if (_health != null && _health.IsDead) yield break;
 
-            if (!string.IsNullOrEmpty(vfxPoolKey) && ObjectPoolManager.Instance != null)
-            {
-                Vector3 spawnPos = transform.position + lockedDir * profile.ForwardOffset + Vector3.up * profile.VerticalOffset;
-                Quaternion spawnRot = Quaternion.LookRotation(lockedDir, Vector3.up) * Quaternion.Euler(0f, 0f, profile.RollZDeg);
-
-                GameObject slashVFX = ObjectPoolManager.Instance.SpawnFromPool(vfxPoolKey, spawnPos, spawnRot);
-                if (slashVFX != null)
-                {
-                    PooledParticle pooledParticle = slashVFX.GetComponent<PooledParticle>();
-                    if (pooledParticle != null)
-                    {
-                        pooledParticle.SetPoolKey(vfxPoolKey);
-                        pooledParticle.ApplyScaleMultiplier(finalScale);
-                        pooledParticle.RestartParticles();
-                    }
-                    else
-                    {
-                        slashVFX.transform.localScale = Vector3.one * finalScale;
-                    }
-                }
-            }
+            // Stylized 2D Black-Ink & Gold Anime Melee Slash VFX (zero-GC pooled, 1 draw call, replaces heavy ParticleSystem)
+            StylizedMeleeSlashVfx.SpawnForMelee(
+                owner: transform,
+                animStateName: animStateName,
+                weaponName: weaponName,
+                flatAimDir: lockedDir,
+                radius: finalScale,
+                rollZDeg: profile.RollZDeg,
+                verticalOffset: profile.VerticalOffset,
+                maxAttackInterval: maxAttackInterval);
 
             if (spawnGroundSlamShockwave)
             {
