@@ -1424,13 +1424,13 @@
                       {
                           "npcType":  2,
                           "npcId":  "camp_officer_rex",
-                          "npcName":  "Officer Rex",
+                          "npcName":  "Officer Roden",
                           "modelPrefab":  "Prefabs/Character/Model/ChibiGhostOperator",
                           "coolPoseState":  "Pose_01_AssassinKnife",
                           "dialogueId":  "",
                           "approachLines":  [
-                                                "Officer Rex: South-west checkpoint clear. Main South Gate is just east.",
-                                                "Officer Rex: Follow the road northeast to reach Main Town."
+                                                "Officer Roden: South-west checkpoint clear. Main South Gate is just east.",
+                                                "Officer Roden: Follow the road northeast to reach Main Town."
                                             ],
                           "position":  {
                                            "x":  12.5,

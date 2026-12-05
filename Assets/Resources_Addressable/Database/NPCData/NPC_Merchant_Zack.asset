@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Merchant_Zack
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: merchant_zack
-  npcName: Zack
+  npcName: Golden
   npcTitle: Outpost Merchant
   npcType: 0
   interactRange: 2

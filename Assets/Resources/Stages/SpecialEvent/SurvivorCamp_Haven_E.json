@@ -1443,13 +1443,13 @@
                       {
                           "npcType":  2,
                           "npcId":  "camp_guard_jax",
-                          "npcName":  "Gate Guard Jax",
+                          "npcName":  "Gate Guard Tiny",
                           "modelPrefab":  "Prefabs/Character/Model/Chibi_DreadBrawler_Rigged",
                           "coolPoseState":  "Pose_06_DreadGrab",
                           "dialogueId":  "",
                           "approachLines":  [
-                                                "Guard Jax: Anything comes through the East Gate uninvited gets flattened.",
-                                                "Guard Jax: Good to see another survivor make it in."
+                                                "Gate Guard Tiny: Anything comes through the East Gate uninvited gets flattened.",
+                                                "Gate Guard Tiny: Good to see another survivor make it in."
                                             ],
                           "position":  {
                                            "x":  16.2,

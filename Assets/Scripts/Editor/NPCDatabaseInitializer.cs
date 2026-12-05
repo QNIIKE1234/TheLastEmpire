@@ -81,8 +81,8 @@ namespace TheLastEmpire.Editor
                 AssetDatabase.CreateFolder(dbFolder, "NPCData");
             }
 
-            // 1. Create Zack (Default Merchant)
-            NPCDataSO zack = EnsureNPCData($"{npcDataFolder}/NPC_Merchant_Zack.asset", "merchant_zack", "Zack", "Outpost Merchant", NPCType.Shop, "Merchant_Intro");
+            // 1. Create Golden (Default Merchant)
+            NPCDataSO zack = EnsureNPCData($"{npcDataFolder}/NPC_Merchant_Zack.asset", "merchant_zack", "Golden", "Outpost Merchant", NPCType.Shop, "Merchant_Intro");
             if (zack.customModelPrefab == null)
             {
                 zack.customModelPrefab = LoadDefaultModel("NPC_Zack_Merchant_Rigged", "NPC_Zack_Merchant_Rigged");
@@ -90,8 +90,8 @@ namespace TheLastEmpire.Editor
             }
             PopulateZackInventory(zack);
 
-            // 2. Create Dr. Elena (Field Medic)
-            NPCDataSO elena = EnsureNPCData($"{npcDataFolder}/NPC_Doctor_Elena.asset", "doctor_elena", "Dr. Elena", "Combat Medic", NPCType.Shop, "Merchant_Intro");
+            // 2. Create Mercy (Field Medic)
+            NPCDataSO elena = EnsureNPCData($"{npcDataFolder}/NPC_Doctor_Elena.asset", "doctor_elena", "Mercy", "Combat Medic", NPCType.Shop, "Merchant_Intro");
             if (elena.customModelPrefab == null)
             {
                 elena.customModelPrefab = LoadDefaultModel("NPC_Elena_Medic_Rigged", "NPC_Elena_Medic_Rigged");
@@ -99,8 +99,8 @@ namespace TheLastEmpire.Editor
             }
             PopulateMedicInventory(elena);
 
-            // 3. Create Otto (Weaponsmith)
-            NPCDataSO otto = EnsureNPCData($"{npcDataFolder}/NPC_Mechanic_Otto.asset", "mechanic_otto", "Otto", "Imperial Gunsmith", NPCType.Shop, "Merchant_Intro");
+            // 3. Create Lead (Weaponsmith)
+            NPCDataSO otto = EnsureNPCData($"{npcDataFolder}/NPC_Mechanic_Otto.asset", "mechanic_otto", "Lead", "Imperial Gunsmith", NPCType.Shop, "Merchant_Intro");
             if (otto.customModelPrefab == null)
             {
                 otto.customModelPrefab = LoadDefaultModel("NPC_Otto_Gunsmith_Rigged", "NPC_Otto_Gunsmith_Rigged");
@@ -108,16 +108,16 @@ namespace TheLastEmpire.Editor
             }
             PopulateGunsmithInventory(otto);
 
-            // 4. Create Maya (Scout / Story NPC)
-            NPCDataSO maya = EnsureNPCData($"{npcDataFolder}/NPC_Watcher_Maya.asset", "watcher_maya", "Maya", "Imperial Informant", NPCType.StoryNPC, "Merchant_Rumor");
+            // 4. Create Zync (Scout / Story NPC)
+            NPCDataSO maya = EnsureNPCData($"{npcDataFolder}/NPC_Watcher_Maya.asset", "watcher_maya", "Zync", "Imperial Informant", NPCType.StoryNPC, "Merchant_Rumor");
             if (maya.customModelPrefab == null)
             {
                 maya.customModelPrefab = LoadDefaultModel("NPC_Maya_Scout_Rigged", "NPC_Maya_Scout_Rigged");
                 EditorUtility.SetDirty(maya);
             }
 
-            // 5. Create Roy (Old Scavenger Veteran)
-            NPCDataSO roy = EnsureNPCData($"{npcDataFolder}/NPC_Survivor_Roy.asset", "survivor_roy", "Old Roy", "Grizzled Wasteland Scavenger", NPCType.Shop, "Merchant_Rumor");
+            // 5. Create Zenon (Scavenger Veteran)
+            NPCDataSO roy = EnsureNPCData($"{npcDataFolder}/NPC_Survivor_Roy.asset", "survivor_roy", "Zenon", "Grizzled Wasteland Scavenger", NPCType.Shop, "Merchant_Rumor");
             if (roy.customModelPrefab == null)
             {
                 roy.customModelPrefab = LoadDefaultModel("NPC_Roy_Veteran_Rigged", "NPC_Roy_Veteran_Rigged");

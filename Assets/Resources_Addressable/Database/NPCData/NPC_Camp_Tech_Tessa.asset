@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Camp_Tech_Tessa
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: camp_tech_tessa
-  npcName: Tech Tessa
+  npcName: Tech Silcon
   npcTitle: Perimeter Technician
   npcType: 2
   interactRange: 2.2

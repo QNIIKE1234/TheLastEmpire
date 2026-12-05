@@ -106,10 +106,10 @@ namespace TheLastEmpire
         public void QueueNextStageFleeingSurvivor()
         {
             _queuedNextStageEvent = StageEventType.FleeingSurvivor;
-            Debug.Log("<color=#FF5500>[RandomStageEventManager]</color> [F9] Pressed: Next stage queued to trigger Maya Fleeing Event!");
+            Debug.Log("<color=#FF5500>[RandomStageEventManager]</color> [F9] Pressed: Next stage queued to trigger Zync Fleeing Event!");
             ShowEventBanner(
                 "EVENT QUEUED: PANICKED SCOUT [F9]",
-                "Walk through any portal to trigger Maya fleeing from a mob!",
+                "Walk through any portal to trigger Zync fleeing from a mob!",
                 new Color(1.0f, 0.65f, 0.15f)
             );
         }
@@ -541,7 +541,7 @@ namespace TheLastEmpire
         {
             ShowEventBanner(
                 "PANICKED SCOUT DETECTED!",
-                "Maya the Scout is sprinting for her life, dragging a hostile mob behind her!",
+                "Zync the Scout is sprinting for her life, dragging a hostile mob behind her!",
                 new Color(1.0f, 0.45f, 0.15f) // High Alert Orange-Red
             );
 

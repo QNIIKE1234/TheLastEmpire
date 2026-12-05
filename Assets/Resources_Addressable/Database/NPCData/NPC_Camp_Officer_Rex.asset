@@ -13,15 +13,15 @@ MonoBehaviour:
   m_Name: NPC_Camp_Officer_Rex
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: camp_officer_rex
-  npcName: Officer Rex
+  npcName: Officer Roden
   npcTitle: Southwest Checkpoint Officer
   npcType: 2
   interactRange: 2.2
   customModelPrefab: {fileID: 1081917375903015341, guid: 0522a0c809c9fad4caa342b4e339c09b, type: 3}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
-  characterImage: {fileID: 0}
+  characterImage: {fileID: 21300000, guid: d5f2adfd35961c04188b6386d4ae8724, type: 3}
   npcIcon: {fileID: -316867237, guid: bcd2e74f786231949af299fce984e7ef, type: 3}
-  npcPortrait: {fileID: 0}
+  npcPortrait: {fileID: 21300000, guid: d5f2adfd35961c04188b6386d4ae8724, type: 3}
   dialogueId: 
   dialogueTree: {fileID: 0}
   shopItems: []

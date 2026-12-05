@@ -8,7 +8,7 @@ using TMPro;
 namespace TheLastEmpire
 {
     /// <summary>
-    /// HUDNavigationManager — ตัวจัดการรวมสำหรับปุ่มควบคุม HUD หลักทั้ง 4 ปุ่ม (Upgrade [U], Inventory [I], Craft/Build [C], Setting [ESC])
+    /// HUDNavigationManager — ตัวจัดการรวมสำหรับปุ่มควบคุม HUD หลักทั้ง 4 ปุ่ม (Upgrade [U], Inventory [TAB], Craft/Build [C], Setting [ESC])
     /// รองรับ Auto-Initialize ในฉาก (รวมถึงตอนย้ายซีนจาก MainMenu -> Gameplay_3D) + คลิกซ้ำหรือกดคีย์ลัดเพื่อสลับเปิด/ปิดได้สมบูรณ์ + สลับหน้าต่างไม่ซ้อนทับกัน
     /// </summary>
     public class HUDNavigationManager : MonoBehaviour
@@ -20,7 +20,7 @@ namespace TheLastEmpire
         [Tooltip("ปุ่มเปิด/ปิดหน้าต่างแต่งอาวุธ Artifact (ปุ่ม [U])")]
         [SerializeField] private Button upgradeButton;
 
-        [Tooltip("ปุ่มเปิด/ปิดหน้าต่างกระเป๋า Inventory (รูปกระเป๋า [i])")]
+        [Tooltip("ปุ่มเปิด/ปิดหน้าต่างกระเป๋า Inventory (รูปกระเป๋า [TAB])")]
         [SerializeField] private Button inventoryButton;
 
         [Tooltip("ปุ่มเปิด/ปิดหน้าต่างสร้าง / คราฟต์ (รูปประแจ [C])")]
@@ -283,7 +283,7 @@ namespace TheLastEmpire
         }
 
         // =========================================================================
-        //  2. Inventory Panel [I]
+        //  2. Inventory Panel [TAB]
         // =========================================================================
 
         public void OpenInventory()

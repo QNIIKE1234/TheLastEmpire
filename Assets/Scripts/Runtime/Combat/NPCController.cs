@@ -353,12 +353,13 @@ namespace TheLastEmpire
             if (!string.IsNullOrWhiteSpace(coolStandPoseState))
                 return coolStandPoseState.Trim();
 
-            string key = (npcName + " " + gameObject.name).ToLowerInvariant();
-            if (key.Contains("zack") || key.Contains("tactical")) return "Pose_03_TacticalReach";
-            if (key.Contains("maya") || key.Contains("punk") || key.Contains("scout")) return "Pose_02_BatShoulder";
-            if (key.Contains("elena") || key.Contains("curly") || key.Contains("medic")) return "Pose_07_CurlyHips";
-            if (key.Contains("otto") || key.Contains("striker") || key.Contains("gunsmith")) return "Pose_08_StrikerScan";
-            if (key.Contains("roy") || key.Contains("ronin") || key.Contains("veteran")) return "Pose_09_RoninCrossed";
+            string npcIdKey = npcData != null ? npcData.npcId : "";
+            string key = (npcIdKey + " " + npcName + " " + gameObject.name).ToLowerInvariant();
+            if (key.Contains("zack") || key.Contains("golden") || key.Contains("tactical")) return "Pose_03_TacticalReach";
+            if (key.Contains("maya") || key.Contains("zync") || key.Contains("punk") || key.Contains("scout")) return "Pose_02_BatShoulder";
+            if (key.Contains("elena") || key.Contains("mercy") || key.Contains("curly") || key.Contains("medic")) return "Pose_07_CurlyHips";
+            if (key.Contains("otto") || key.Contains("lead") || key.Contains("striker") || key.Contains("gunsmith")) return "Pose_08_StrikerScan";
+            if (key.Contains("roy") || key.Contains("zenon") || key.Contains("ronin") || key.Contains("veteran")) return "Pose_09_RoninCrossed";
             if (key.Contains("blue") || key.Contains("operative")) return "Pose_10_BlueOperative";
             if (key.Contains("dread") || key.Contains("brawler")) return "Pose_06_DreadGrab";
 

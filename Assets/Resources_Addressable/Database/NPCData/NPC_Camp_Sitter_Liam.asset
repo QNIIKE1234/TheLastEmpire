@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Camp_Sitter_Liam
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: camp_sitter_liam
-  npcName: Scout Liam
+  npcName: Scout Nick
   npcTitle: Campfire Scout
   npcType: 2
   interactRange: 2.5

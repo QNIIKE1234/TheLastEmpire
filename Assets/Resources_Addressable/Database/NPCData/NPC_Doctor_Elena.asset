@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Doctor_Elena
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: doctor_elena
-  npcName: Dr. Elena
+  npcName: Mercy
   npcTitle: Combat Medic
   npcType: 0
   interactRange: 2.2

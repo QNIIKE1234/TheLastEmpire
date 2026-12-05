@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Camp_Runner_Rina
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: camp_runner_rina
-  npcName: Runner Rina
+  npcName: Runner Bomnie
   npcTitle: Haven Supply Runner
   npcType: 2
   interactRange: 2.2

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Watcher_Maya
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: watcher_maya
-  npcName: Maya
+  npcName: Zync
   npcTitle: Imperial Informant
   npcType: 2
   interactRange: 2.5

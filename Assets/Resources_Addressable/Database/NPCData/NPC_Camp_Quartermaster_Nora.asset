@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Camp_Quartermaster_Nora
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: camp_quartermaster_nora
-  npcName: Quartermaster Nora
+  npcName: Quartermaster Cermy
   npcTitle: Haven Quartermaster
   npcType: 2
   interactRange: 2.2

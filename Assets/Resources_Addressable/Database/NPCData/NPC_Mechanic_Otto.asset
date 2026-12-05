@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Mechanic_Otto
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: mechanic_otto
-  npcName: Otto
+  npcName: Lead
   npcTitle: Imperial Gunsmith
   npcType: 0
   interactRange: 2

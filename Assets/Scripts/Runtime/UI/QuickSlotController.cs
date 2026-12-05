@@ -39,17 +39,52 @@ namespace TheLastEmpire
         private PlayerInventory _inventory;
         private PlayerController _player;
         private bool _isInitialized = false;
+        private bool _hasSyncedStartingLoadout = false;
+        private bool _hasUserAssignedAnySlot = false;
         private readonly List<List<QuickSlotUIItem>> _mirroredHudSlotBars = new List<List<QuickSlotUIItem>>();
 
         public int ActiveSlotIndex => _activeSlotIndex;
 
         public void SetPlayer(PlayerController p, PlayerInventory inv = null)
         {
+            if (p != null && p.IsRemotePlayer) return;
             player = p;
             _player = p;
             inventory = inv != null ? inv : (p != null ? p.GetComponent<PlayerInventory>() : null);
             _inventory = inventory;
             HookPlayerReferences();
+        }
+
+        /// <summary>
+        /// เรียกจาก PlayerController.Start() หลัง ApplyStartingCharacterLoadout() เสร็จสิ้น
+        /// เพื่อบรรจุปืนและอาวุธระยะประชิดเริ่มต้นจริงของตัวละครลงช่อง 1 และ 2 ทันที (ป้องกันโดนเขียนทับด้วย Rifle/Knife)
+        /// </summary>
+        public void SyncStartingLoadoutFromPlayer(PlayerController p, PlayerInventory inv = null)
+        {
+            if (p == null || p.IsRemotePlayer) return;
+
+            if (_instance == null || _instance == this)
+            {
+                _instance = this;
+            }
+
+            SetPlayer(p, inv);
+            DiscoverSlots();
+
+            if (!_isInitialized)
+            {
+                _isInitialized = true;
+                ClearSavedSlotsOnGameStart();
+            }
+
+            if (!_hasUserAssignedAnySlot)
+            {
+                EnsureDefaultStartingSlots();
+                _hasSyncedStartingLoadout = true;
+            }
+
+            SyncActiveSlotIndexWithHeldItem();
+            RefreshUI();
         }
 
         /// <summary>
@@ -63,15 +98,31 @@ namespace TheLastEmpire
                 _instance = this;
             }
 
-            if (_isInitialized) return;
-            _isInitialized = true;
-
             HookPlayerReferences();
-            DiscoverSlots();
-            ClearSavedSlotsOnGameStart();
-            EnsureDefaultStartingSlots();
-            SelectSlot(_activeSlotIndex);
-            RefreshUI();
+
+            if (!_isInitialized)
+            {
+                _isInitialized = true;
+                DiscoverSlots();
+                ClearSavedSlotsOnGameStart();
+            }
+
+            // ซิงก์อาวุธเริ่มต้นจริงจาก PlayerController ทันทีที่ Player พร้อม (ไม่ใช้ Rifle/Knife ค่าหลอกตอน Player ยังไม่โหลด)
+            if (!_hasSyncedStartingLoadout && !_hasUserAssignedAnySlot && IsPlayerLoadoutReady())
+            {
+                EnsureDefaultStartingSlots();
+                _hasSyncedStartingLoadout = true;
+                SyncActiveSlotIndexWithHeldItem();
+                RefreshUI();
+            }
+        }
+
+        private bool IsPlayerLoadoutReady()
+        {
+            if (_player == null) return false;
+            bool hasWeapons = _player.WeaponsList != null && _player.WeaponsList.Count > 0;
+            bool hasMelee = _player.MeleeWeaponsList != null && _player.MeleeWeaponsList.Count > 0;
+            return hasWeapons || hasMelee;
         }
 
         public void ClearSavedSlotsOnGameStart()
@@ -81,6 +132,8 @@ namespace TheLastEmpire
                 PlayerPrefs.DeleteKey($"{PrefsPrefix}{i}");
                 _slotItemNames[i] = "";
             }
+            _hasSyncedStartingLoadout = false;
+            _hasUserAssignedAnySlot = false;
             PlayerPrefs.Save();
         }
 
@@ -128,9 +181,23 @@ namespace TheLastEmpire
         {
             if (_player == null)
             {
-                _player = player;
+                _player = (player != null && !player.IsRemotePlayer) ? player : PlayerController.Instance;
+                if (_player == null || _player.IsRemotePlayer)
+                {
+                    _player = null;
+                    PlayerController[] allPlayers = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+                    for (int i = 0; i < allPlayers.Length; i++)
+                    {
+                        if (allPlayers[i] != null && !allPlayers[i].IsRemotePlayer)
+                        {
+                            _player = allPlayers[i];
+                            break;
+                        }
+                    }
+                }
                 if (_player != null)
                 {
+                    player = _player;
                     _player.OnAmmoChanged -= RefreshUI;
                     _player.OnAmmoChanged += RefreshUI;
                 }
@@ -141,6 +208,7 @@ namespace TheLastEmpire
                 _inventory = inventory != null ? inventory : (_player != null ? _player.GetComponent<PlayerInventory>() : null);
                 if (_inventory != null)
                 {
+                    inventory = _inventory;
                     _inventory.OnInventoryChanged -= RefreshUI;
                     _inventory.OnInventoryChanged += RefreshUI;
                 }
@@ -211,40 +279,88 @@ namespace TheLastEmpire
         }
 
         /// <summary>
-        /// ตั้งค่าเริ่มต้นถ้า QuickSlot ยังไม่มี: ช่อง 1 = ปืนเริ่มต้น, ช่อง 2 = มีด/หอกเริ่มต้น, ช่อง 3-5 ว่างเปล่า
+        /// ตั้งค่าเริ่มต้นจากอาวุธจริงของตัวละคร: ช่อง 1 = ปืนเริ่มต้นที่ถือครองจริง, ช่อง 2 = อาวุธระยะประชิดเริ่มต้นที่ถือครองจริง
+        /// ไม่เขียนทับช่องที่ผู้เล่นตั้งค่าเองไว้แล้ว และไม่ hardcode Rifle/Knife ทับของตัวละครอื่น (เช่น Shotgun + Baseball Bat ของ Rebel)
         /// </summary>
         public void EnsureDefaultStartingSlots()
         {
             HookPlayerReferences();
+            if (_player == null) return;
 
-            // ช่อง 1 (Index 0): ปืนเริ่มต้น
-            string startingGun = "Rifle";
-            if (_player != null && _player.WeaponsList != null && _player.WeaponsList.Count > 0)
+            // ช่อง 1 (Index 0): ปืนเริ่มต้นจริงของตัวละคร
+            string startingGun = "";
+            if (!string.IsNullOrEmpty(_player.CurrentWeaponName) && _player.HasRangedWeaponAccess(_player.CurrentWeaponName))
             {
-                startingGun = !string.IsNullOrEmpty(_player.CurrentWeaponName) ? _player.CurrentWeaponName : _player.WeaponsList[0].weaponName;
+                startingGun = _player.CurrentWeaponName;
             }
-            else if (_player != null && _player.ActiveCharacterData != null && _player.ActiveCharacterData.startingWeapons != null && _player.ActiveCharacterData.startingWeapons.Count > 0)
+            if (string.IsNullOrEmpty(startingGun) && _player.ActiveCharacterData != null && _player.ActiveCharacterData.startingWeapons != null)
             {
-                startingGun = _player.ActiveCharacterData.startingWeapons[0];
+                for (int i = 0; i < _player.ActiveCharacterData.startingWeapons.Count; i++)
+                {
+                    string sw = _player.ActiveCharacterData.startingWeapons[i];
+                    if (string.IsNullOrEmpty(sw)) continue;
+                    if (_player.WeaponsList != null &&
+                        _player.WeaponsList.Exists(w => !string.IsNullOrEmpty(w.weaponName) && w.weaponName.Equals(sw, StringComparison.OrdinalIgnoreCase)) &&
+                        _player.HasRangedWeaponAccess(sw))
+                    {
+                        startingGun = sw;
+                        break;
+                    }
+                }
+            }
+            if (string.IsNullOrEmpty(startingGun) && _player.WeaponsList != null)
+            {
+                for (int i = 0; i < _player.WeaponsList.Count; i++)
+                {
+                    string wName = _player.WeaponsList[i].weaponName;
+                    if (!string.IsNullOrEmpty(wName) && _player.HasRangedWeaponAccess(wName))
+                    {
+                        startingGun = wName;
+                        break;
+                    }
+                }
             }
             _slotItemNames[0] = startingGun;
 
-            // ช่อง 2 (Index 1): มีด Knife หรือหอก Spear เริ่มต้น
-            string startingMelee = "Knife";
-            if (_player != null && _player.MeleeWeaponsList != null && _player.MeleeWeaponsList.Count > 0)
+            // ช่อง 2 (Index 1): อาวุธระยะประชิดเริ่มต้นจริงของตัวละคร (เช่น Baseball Bat, Katana, Sledgehammer, Knife, Survival Spear)
+            string startingMelee = "";
+            if (!string.IsNullOrEmpty(_player.CurrentMeleeWeaponName) && _player.HasMeleeWeaponAccess(_player.CurrentMeleeWeaponName))
             {
-                startingMelee = !string.IsNullOrEmpty(_player.CurrentMeleeWeaponName) ? _player.CurrentMeleeWeaponName : _player.MeleeWeaponsList[0].weaponName;
+                startingMelee = _player.CurrentMeleeWeaponName;
             }
-            else if (_player != null && _player.ActiveCharacterData != null && _player.ActiveCharacterData.startingWeapons != null && _player.ActiveCharacterData.startingWeapons.Count > 1)
+            if (string.IsNullOrEmpty(startingMelee) && _player.ActiveCharacterData != null && _player.ActiveCharacterData.startingWeapons != null)
             {
-                startingMelee = _player.ActiveCharacterData.startingWeapons[1];
+                for (int i = 0; i < _player.ActiveCharacterData.startingWeapons.Count; i++)
+                {
+                    string sw = _player.ActiveCharacterData.startingWeapons[i];
+                    if (string.IsNullOrEmpty(sw)) continue;
+                    if (_player.MeleeWeaponsList != null &&
+                        _player.MeleeWeaponsList.Exists(m => !string.IsNullOrEmpty(m.weaponName) && m.weaponName.Equals(sw, StringComparison.OrdinalIgnoreCase)) &&
+                        _player.HasMeleeWeaponAccess(sw))
+                    {
+                        startingMelee = sw;
+                        break;
+                    }
+                }
+            }
+            if (string.IsNullOrEmpty(startingMelee) && _player.MeleeWeaponsList != null)
+            {
+                for (int i = 0; i < _player.MeleeWeaponsList.Count; i++)
+                {
+                    string mName = _player.MeleeWeaponsList[i].weaponName;
+                    if (!string.IsNullOrEmpty(mName) && _player.HasMeleeWeaponAccess(mName))
+                    {
+                        startingMelee = mName;
+                        break;
+                    }
+                }
             }
             _slotItemNames[1] = startingMelee;
 
-            // ช่อง 3 - 5: ให้ว่างเปล่าเสมอเมื่อเริ่มเกมใหม่
+            // ช่อง 3 - 5: คงค่าเดิมถ้าผู้เล่นเคยใส่ไว้ ไม่งั้นให้เป็นว่าง
             for (int i = 2; i < MaxSlots; i++)
             {
-                _slotItemNames[i] = "";
+                if (_slotItemNames[i] == null) _slotItemNames[i] = "";
             }
         }
 
@@ -418,6 +534,7 @@ namespace TheLastEmpire
                 }
             }
 
+            _hasUserAssignedAnySlot = true;
             _slotItemNames[index] = itemName;
             SaveSlot(index);
             RefreshUI();

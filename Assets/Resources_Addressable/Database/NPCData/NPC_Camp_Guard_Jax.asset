@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Camp_Guard_Jax
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: camp_guard_jax
-  npcName: Gate Guard Jax
+  npcName: Gate Guard Tiny
   npcTitle: East Gate Guard
   npcType: 2
   interactRange: 2.2

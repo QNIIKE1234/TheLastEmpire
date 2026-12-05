@@ -738,7 +738,7 @@ namespace TheLastEmpire
             GameObject hintObj = new GameObject("HintText");
             hintObj.transform.SetParent(_panelObject.transform, false);
             TMP_Text hintText = hintObj.AddComponent<TextMeshProUGUI>();
-            hintText.text      = "Press [ I ] or [ ESC ] to Close";
+            hintText.text      = "Press [ TAB ] or [ ESC ] to Close";
             hintText.fontSize  = 20;
             hintText.color     = new Color(0.7f, 0.7f, 0.7f, 0.8f);
             hintText.alignment = TextAlignmentOptions.Center;

@@ -1203,10 +1203,16 @@ namespace TheLastEmpire
                 if (rangeWeapon != null) rangeWeapon.SetActive(false);
             }
 
-            // เตรียมความพร้อม QuickSlot ตั้งแต่เริ่มเกม แม้ว่า Inventory จะยังไม่ได้เปิด
-            if (QuickSlot != null)
+            // เตรียมความพร้อม QuickSlot ตั้งแต่เริ่มเกม (รวมถึงกรณี InventoryPanel ปิดอยู่ตอน Start)
+            // ซิงก์อาวุธเริ่มต้นจริงของตัวละครลงช่อง 1 และ 2 ทันที (เฉพาะผู้เล่น Local เท่านั้น)
+            if (!IsRemotePlayer)
             {
-                QuickSlot.EnsureInitialized();
+                QuickSlotController qs = QuickSlot ?? FindFirstObjectByType<QuickSlotController>(FindObjectsInactive.Include);
+                if (qs != null)
+                {
+                    quickSlotController = qs;
+                    qs.SyncStartingLoadoutFromPlayer(this, _inventory);
+                }
             }
 
             if (!IsRemotePlayer)
@@ -1423,10 +1429,10 @@ namespace TheLastEmpire
             UpdateHunger();
             UpdateWater();
             UpdateSanity();
-            // Allow opening/closing the inventory with I or reloading with R (blocked while typing in any UI input field)
+            // Allow opening/closing the inventory with TAB or reloading with R (blocked while typing in any UI input field)
             if (Keyboard.current != null && !isTypingInInput)
             {
-                if (Keyboard.current.iKey.wasPressedThisFrame)
+                if (Keyboard.current.tabKey.wasPressedThisFrame)
                 {
                     ToggleInventoryMenu();
                     return;

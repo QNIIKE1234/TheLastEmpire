@@ -456,38 +456,38 @@ namespace TheLastEmpire
             GUILayout.Label("STAGE EVENT CHEATS", titleStyle);
 
             bool isQueued = RandomStageEventManager.Instance != null && RandomStageEventManager.Instance.IsFleeingEventQueued;
-            GUILayout.Label($"Next Stage Queue: {(isQueued ? "<color=#00FF66>Maya Queued</color>" : "None")}", EditorStylesBold());
+            GUILayout.Label($"Next Stage Queue: {(isQueued ? "<color=#00FF66>Zync Queued</color>" : "None")}", EditorStylesBold());
 
             GUILayout.Space(8);
 
             GUI.backgroundColor = new Color(1f, 0.45f, 0.1f);
-            if (GUILayout.Button("Spawn Fleeing Maya Now [Shift+F9]", GUILayout.Height(38)))
+            if (GUILayout.Button("Spawn Fleeing Zync Now [Shift+F9]", GUILayout.Height(38)))
             {
                 if (RandomStageEventManager.Instance != null)
                 {
                     RandomStageEventManager.Instance.ForceTriggerFleeingSurvivor();
-                    ShowToast("Spawned fleeing Maya (Scout)!");
+                    ShowToast("Spawned fleeing Zync (Scout)!");
                 }
             }
 
             GUILayout.Space(6);
 
             GUI.backgroundColor = new Color(0.2f, 0.7f, 0.9f);
-            if (GUILayout.Button("Queue Next Stage: Fleeing Maya [F9]", GUILayout.Height(34)))
+            if (GUILayout.Button("Queue Next Stage: Fleeing Zync [F9]", GUILayout.Height(34)))
             {
                 if (RandomStageEventManager.Instance != null)
                 {
                     RandomStageEventManager.Instance.QueueNextStageFleeingSurvivor();
-                    ShowToast("Queued fleeing Maya for next stage!");
+                    ShowToast("Queued fleeing Zync for next stage!");
                 }
             }
 
             GUILayout.Space(10);
             GUI.backgroundColor = Color.white;
             GUILayout.Label("Notes:", EditorStylesBold());
-            GUILayout.Label("• Instant Spawn: Maya spawns at opposite gate and sprints through at 5.0 m/s.", EditorStylesMini());
-            GUILayout.Label("• Maya uses trigger colliders to pass smoothly through obstacles.", EditorStylesMini());
-            GUILayout.Label("• Stage transitions clean up runners automatically.", EditorStylesMini());
+            GUILayout.Label("- Instant Spawn: Zync spawns at opposite gate and sprints through at 5.0 m/s.", EditorStylesMini());
+            GUILayout.Label("- Zync uses trigger colliders to pass smoothly through obstacles.", EditorStylesMini());
+            GUILayout.Label("- Stage transitions clean up runners automatically.", EditorStylesMini());
 
             GUILayout.Space(10);
             GUIStyle weatherTitle = new GUIStyle(GUI.skin.label)

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Survivor_Roy
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: survivor_roy
-  npcName: Veteran
+  npcName: Zenon
   npcTitle: Grizzled Wasteland Scavenger
   npcType: 0
   interactRange: 2.2

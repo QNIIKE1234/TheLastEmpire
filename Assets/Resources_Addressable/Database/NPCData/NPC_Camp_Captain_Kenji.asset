@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NPC_Camp_Captain_Kenji
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.NPCDataSO
   npcId: camp_captain_kenji
-  npcName: Captain Kenji
+  npcName: Captain Silver
   npcTitle: Haven Garrison Captain
   npcType: 2
   interactRange: 2.2

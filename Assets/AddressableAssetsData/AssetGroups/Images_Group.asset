@@ -150,12 +150,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - Image
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 5e8c3d5ccf863a14b876f8e68048d112
-    m_Address: Image/NPC/exec-641779df-e6c1-4c97-9224-cdb1c8bcd03d
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Image
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6a9f485d83824674a8fbc11f4b7e222b
     m_Address: Image/UI/exec-2066cdaa-7117-4d56-9d80-753583dd9054
     m_ReadOnly: 0
