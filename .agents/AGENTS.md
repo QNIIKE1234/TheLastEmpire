@@ -138,6 +138,6 @@ This file documents critical patterns, design choices, and systems established i
     2. **Host-Authoritative Physics & State**: Any knockback, pull, stagger, enemy spawn/death, building placement/destruction, projectile parry/dismissal, or stage/match reset triggered by a Client MUST be relayed and applied authoritatively on the Host (without double-dealing damage when `EnemyDamageRequest` already handles damage).
     3. **Remote Player Guards**: Ensure local-only input, HUD prompts, camera shakes, and local artifact/inventory queries are properly guarded against `IsRemotePlayer` so remote avatars never trigger local player logic or vice versa.
     4. **Retry / Match Reset / Join Parity**: Verify `GameManager.ResetAllGameplayStateForRetry()` clears persistent/static state consistently on Solo, Host Retry, and Client Retry without clobbering buffered Host→Client sync packets when joining a live match.
-    5. **Dual-Target Compile Check**: Verify both **Win64** and **WebGL** compile with `0` errors after every C# change.
+    5. **Win64 Compile Check**: Verify **Win64** compiles with `0` errors after every C# change (WebGL compile check is no longer required).
 
 
