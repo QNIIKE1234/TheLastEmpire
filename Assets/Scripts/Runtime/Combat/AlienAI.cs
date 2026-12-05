@@ -284,6 +284,7 @@ namespace TheLastEmpire
             {
                 Renderer r = _invisRenderers[i];
                 if (r == null || r is SpriteRenderer) continue;
+                if (r.gameObject.name.StartsWith("_ToonOutlineShell_") || r.gameObject.name.StartsWith("_ThermalOutline_")) continue;
                 Material[] mats = r.materials;
                 for (int m = 0; m < mats.Length; m++)
                 {

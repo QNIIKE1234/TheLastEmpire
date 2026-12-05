@@ -2,7 +2,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using TheLastEmpire.Network;
 
 namespace TheLastEmpire
@@ -84,7 +87,6 @@ namespace TheLastEmpire
         private Light _flashlightSpot;
         private GameObject _flashlightObj;
         private Material _flashlightConeMat;
-        private static Mesh _sharedFlashlightConeMesh;
         private Light _redSkyFlareLight;
         private Light _redSkyFlareSpotLight;
         private GameObject _redSkyFlareRoot;
@@ -93,6 +95,19 @@ namespace TheLastEmpire
         private Texture2D _redSkyFlareRadialTex;
         private Coroutine _redSkyFlareCoroutine;
         private float _dazzleTickTimer;
+
+        // Thermal Bio-Visor: 3D Red Enemy Silhouette Outliner shining through Night Darkness & Walls
+        private const int ThermalOutlineLayer = 31;
+        private const string ThermalShellPrefix = "_ThermalOutline_";
+        private Camera _thermalOutlineCam;
+        private RenderTexture _thermalRenderTex;
+        private GameObject _thermalOverlayCanvasObj;
+        private RawImage _thermalOverlayRawImage;
+        private Material _thermalDepthMaskMat;
+        private Material _thermalOutlineRedMat;
+        private readonly Dictionary<GameObject, List<GameObject>> _activeThermalShells = new Dictionary<GameObject, List<GameObject>>();
+        private readonly List<GameObject> _thermalStaleKeys = new List<GameObject>();
+        private float _thermalSyncTimer;
 
         // Smooth shader ramps
         private float _flashlightAlpha;
@@ -117,7 +132,6 @@ namespace TheLastEmpire
         private float _toastTimer;
         private Texture2D _whiteTex;
         private GUIStyle _pillStyle;
-        private GUIStyle _thermalLabelStyle;
         private GUIStyle _toastStyle;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -200,6 +214,7 @@ namespace TheLastEmpire
 
             CleanupSkyFlare();
             CleanupFlashlight();
+            DisableAndClearThermalOutlines();
             ResetShaderGlobals();
             _nightVisionHud?.HidePanelImmediate();
         }
@@ -222,6 +237,7 @@ namespace TheLastEmpire
             _flashbangAlpha = 0f;
             CleanupSkyFlare();
             CleanupFlashlight();
+            DisableAndClearThermalOutlines();
             ResetShaderGlobals();
             EnsureNightVisionHudBound();
         }
@@ -1342,18 +1358,6 @@ namespace TheLastEmpire
             Shader.SetGlobalFloat(PropRedFlareStrength, _redFlareAlpha);
             Shader.SetGlobalFloat(PropFlashbangStrength, _flashbangAlpha);
 
-            // Smooth fade curves
-            _flashlightAlpha = Mathf.MoveTowards(_flashlightAlpha, IsFlashlightActive ? 1f : 0f, dt * 4.5f);
-            _nvgAlpha = Mathf.MoveTowards(_nvgAlpha, IsNvgActive ? 1f : 0f, dt * 3.5f);
-            _redFlareAlpha = Mathf.MoveTowards(_redFlareAlpha, IsRedFlareActive ? 1f : 0f, dt * 2.2f);
-            _flashbangAlpha = FlashbangTimer > 0f ? Mathf.Pow(Mathf.Clamp01(FlashbangTimer / 2.2f), 1.6f) : 0f;
-
-            UpdateFlashlightBeamAndSpot(pc);
-
-            Shader.SetGlobalFloat(PropNvgStrength, _nvgAlpha);
-            Shader.SetGlobalFloat(PropRedFlareStrength, _redFlareAlpha);
-            Shader.SetGlobalFloat(PropFlashbangStrength, _flashbangAlpha);
-
             // Apply Tactical Flashlight dazzle slow & AlienInvisible reveal every 0.25s
             // (Authoritative on Host/Offline for both local & remote teammates' flashlights; Client runs stealth reveal locally)
             if (HasAnyActiveFlashlightInStage())
@@ -1389,7 +1393,7 @@ namespace TheLastEmpire
                     if (delta.sqrMagnitude > 0.0001f) screenDir = delta.normalized;
                 }
 
-                Shader.SetGlobalVector(PropFlashlightDir, new Vector4(screenDir.x, screenDir.y, 0.94f, _flashlightAlpha));
+                Shader.SetGlobalVector(PropFlashlightDir, new Vector4(screenDir.x, screenDir.y, 0.68f, _flashlightAlpha));
 
                 // 3D Tactical Cone Flashlight Rig (Volumetric Forward Cone Mesh + Downward-Angled SpotLight)
                 if (_flashlightObj == null)
@@ -1437,12 +1441,12 @@ namespace TheLastEmpire
 
                     if (slot == 0)
                     {
-                        pos0 = new Vector4(vp0.x, vp0.y, 0.90f, 1f);
+                        pos0 = new Vector4(vp0.x, vp0.y, 0.65f, 1f);
                         dir0 = new Vector4(sDir.x, sDir.y, 0f, 0f);
                     }
                     else
                     {
-                        pos1 = new Vector4(vp0.x, vp0.y, 0.90f, 1f);
+                        pos1 = new Vector4(vp0.x, vp0.y, 0.65f, 1f);
                         dir1 = new Vector4(sDir.x, sDir.y, 0f, 0f);
                     }
                     slot++;
@@ -1456,7 +1460,7 @@ namespace TheLastEmpire
         }
 
         /// <summary>
-        /// Builds a reusable 3D forward cone flashlight rig (bright downward-angled SpotLight + soft volumetric 3D cone mesh)
+        /// Builds a clean 3D ground-projected Tactical Flashlight SpotLight rig (zero milky mesh wash)
         /// shared by both the local player and remote Co-op teammates.
         /// </summary>
         public static GameObject CreateFlashlightConeRig(Transform parent, string name, out Light spotLight, out Material coneMat)
@@ -1467,44 +1471,21 @@ namespace TheLastEmpire
                 root.transform.SetParent(parent, false);
             }
 
-            // 1. Primary 3D Tactical SpotLight positioned cleanly in front of the character (waist/hand level, never on the head)
+            // Pure 3D Tactical SpotLight shining forward & downward onto the ground ahead of the player (no milky overlay mesh!)
             GameObject spotObj = new GameObject("SpotLight");
             spotObj.transform.SetParent(root.transform, false);
-            spotObj.transform.localPosition = new Vector3(0f, 0.90f, 0.72f);
-            spotObj.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
+            spotObj.transform.localPosition = new Vector3(0f, 1.85f, 0.55f);
+            spotObj.transform.localRotation = Quaternion.Euler(26f, 0f, 0f);
             spotLight = spotObj.AddComponent<Light>();
             spotLight.type = LightType.Spot;
-            spotLight.color = new Color(1.0f, 0.96f, 0.84f);
-            spotLight.spotAngle = 48f;
-            spotLight.innerSpotAngle = 22f;
-            spotLight.range = 20f;
-            spotLight.intensity = 26f;
+            spotLight.color = new Color(1.0f, 0.96f, 0.86f);
+            spotLight.spotAngle = 56f;
+            spotLight.innerSpotAngle = 24f;
+            spotLight.range = 16f;
+            spotLight.intensity = 32f;
             spotLight.shadows = LightShadows.None;
 
-            // 2. Soft ground-projected forward cone beam mesh starting cleanly in front of the character (no head-clipping tube!)
-            GameObject coneObj = new GameObject("VolumetricBeamCone");
-            coneObj.transform.SetParent(root.transform, false);
-            MeshFilter mf = coneObj.AddComponent<MeshFilter>();
-            mf.sharedMesh = GetOrCreateFlashlightConeMesh();
-            MeshRenderer mr = coneObj.AddComponent<MeshRenderer>();
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-
-            Shader sh = Shader.Find("Sprites/Default")
-                     ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                     ?? Shader.Find("Particles/Standard Unlit");
-            coneMat = sh != null ? new Material(sh) : null;
-            if (coneMat != null)
-            {
-                if (coneMat.HasProperty("_ZWrite")) coneMat.SetFloat("_ZWrite", 0f);
-                if (coneMat.HasProperty("_Cull")) coneMat.SetFloat("_Cull", 0f);
-                coneMat.renderQueue = 3035;
-                Color baseCol = new Color(1.0f, 0.96f, 0.84f, 1f);
-                if (coneMat.HasProperty("_BaseColor")) coneMat.SetColor("_BaseColor", baseCol);
-                if (coneMat.HasProperty("_Color")) coneMat.SetColor("_Color", baseCol);
-                mr.sharedMaterial = coneMat;
-            }
-
+            coneMat = null;
             return root;
         }
 
@@ -1513,84 +1494,8 @@ namespace TheLastEmpire
             float a = Mathf.Clamp01(alpha01);
             if (spotLight != null)
             {
-                spotLight.intensity = 26f * a;
+                spotLight.intensity = 32f * a;
             }
-            if (coneMat != null)
-            {
-                Color c = new Color(1.0f, 0.96f, 0.84f, a);
-                if (coneMat.HasProperty("_BaseColor")) coneMat.SetColor("_BaseColor", c);
-                if (coneMat.HasProperty("_Color")) coneMat.SetColor("_Color", c);
-            }
-        }
-
-        private static Mesh GetOrCreateFlashlightConeMesh()
-        {
-            if (_sharedFlashlightConeMesh != null) return _sharedFlashlightConeMesh;
-
-            Mesh mesh = new Mesh { name = "TacticalFlashlightConeMesh" };
-            var verts = new List<Vector3>();
-            var colors = new List<Color>();
-            var tris = new List<int>();
-
-            // Soft ground-projected forward light cone fan (y = 0.06m, starts cleanly ahead at z = 0.55m -> 13.5m)
-            // Uses smoothstep fade at near tip, left/right edges, and far curved arc so there are zero hard cuts or head overlap!
-            const int fanRings = 8;
-            const int fanCols = 20;
-            const float nearZ = 0.55f;
-            const float farZ = 13.5f;
-            const float nearHalfW = 0.28f;
-            const float farHalfW = 5.60f;
-            int fanStart = verts.Count;
-
-            for (int r = 0; r <= fanRings; r++)
-            {
-                float t = (float)r / fanRings;
-                float zBase = Mathf.Lerp(nearZ, farZ, t);
-                float halfW = Mathf.Lerp(nearHalfW, farHalfW, t);
-
-                // Smooth fade-in right in front of player (t=0 -> 0.12), then gentle quadratic falloff to 0 at far arc
-                float nearFade = Mathf.Clamp01(t / 0.14f);
-                nearFade = nearFade * nearFade * (3f - 2f * nearFade);
-                float farFade = Mathf.Pow(1f - t, 1.85f);
-                float lenFade = (r == 0 || r == fanRings) ? 0f : (nearFade * farFade);
-
-                for (int c = 0; c <= fanCols; c++)
-                {
-                    float u = (float)c / fanCols * 2f - 1f; // -1 .. +1
-                    float arcCurve = Mathf.Cos(u * Mathf.PI * 0.5f);
-                    float z = zBase * Mathf.Lerp(0.92f, 1.0f, arcCurve);
-                    float x = u * halfW;
-
-                    float edge = Mathf.Clamp01(1f - Mathf.Abs(u));
-                    float angFade = Mathf.Pow(edge * edge * (3f - 2f * edge), 1.6f);
-                    float alpha = 0.24f * lenFade * angFade;
-
-                    Color col = Color.Lerp(new Color(1.0f, 0.92f, 0.72f, alpha), new Color(1.0f, 0.98f, 0.90f, alpha), angFade * (1f - t * 0.5f));
-                    verts.Add(new Vector3(x, 0.06f, z));
-                    colors.Add(col);
-                }
-            }
-
-            int stride = fanCols + 1;
-            for (int r = 0; r < fanRings; r++)
-            {
-                for (int c = 0; c < fanCols; c++)
-                {
-                    int i0 = fanStart + r * stride + c;
-                    int i1 = i0 + 1;
-                    int i2 = i0 + stride;
-                    int i3 = i2 + 1;
-                    tris.Add(i0); tris.Add(i2); tris.Add(i1);
-                    tris.Add(i1); tris.Add(i2); tris.Add(i3);
-                }
-            }
-
-            mesh.SetVertices(verts);
-            mesh.SetColors(colors);
-            mesh.SetTriangles(tris, 0);
-            mesh.RecalculateBounds();
-            _sharedFlashlightConeMesh = mesh;
-            return _sharedFlashlightConeMesh;
         }
 
         private void ApplyFlashlightConeEffects()
@@ -1694,6 +1599,423 @@ namespace TheLastEmpire
         {
             CleanupFlashlight();
             CleanupSkyFlare();
+            DestroyThermalOutlineSystem();
+        }
+
+        // =========================================================================
+        //  THERMAL BIO-VISOR: 3D RED ENEMY OUTLINER THROUGH DARKNESS & OBSTACLES
+        // =========================================================================
+
+        private void LateUpdate()
+        {
+            if (!IsGameplaySceneActive() || !IsThermalVisorActive)
+            {
+                if (_activeThermalShells.Count > 0 ||
+                    (_thermalOutlineCam != null && _thermalOutlineCam.enabled) ||
+                    (_thermalOverlayCanvasObj != null && _thermalOverlayCanvasObj.activeSelf))
+                {
+                    DisableAndClearThermalOutlines();
+                }
+                return;
+            }
+
+            Camera mainCam = Camera.main;
+            if (mainCam == null) return;
+
+            EnsureThermalOutlineSystem(mainCam);
+            if (_thermalOutlineCam == null || _thermalOverlayCanvasObj == null) return;
+
+            // Keep MainCamera from ever rendering the Layer-31 thermal outline shells
+            int layerBit = 1 << ThermalOutlineLayer;
+            if ((mainCam.cullingMask & layerBit) != 0)
+            {
+                mainCam.cullingMask &= ~layerBit;
+            }
+
+            // Resize RT cleanly if window resolution changed
+            int targetW = Mathf.Max(256, Screen.width);
+            int targetH = Mathf.Max(256, Screen.height);
+            if (_thermalRenderTex == null || _thermalRenderTex.width != targetW || _thermalRenderTex.height != targetH)
+            {
+                RecreateThermalRenderTexture(targetW, targetH);
+            }
+
+            // Mirror MainCamera transform & projection in LateUpdate (zero 1-frame outline lag!)
+            Transform srcT = mainCam.transform;
+            Transform dstT = _thermalOutlineCam.transform;
+            dstT.SetPositionAndRotation(srcT.position, srcT.rotation);
+            _thermalOutlineCam.fieldOfView = mainCam.fieldOfView;
+            _thermalOutlineCam.orthographic = mainCam.orthographic;
+            _thermalOutlineCam.orthographicSize = mainCam.orthographicSize;
+            _thermalOutlineCam.nearClipPlane = mainCam.nearClipPlane;
+            _thermalOutlineCam.farClipPlane = mainCam.farClipPlane;
+            _thermalOutlineCam.aspect = mainCam.aspect;
+
+            if (!_thermalOutlineCam.enabled) _thermalOutlineCam.enabled = true;
+            if (!_thermalOverlayCanvasObj.activeSelf) _thermalOverlayCanvasObj.SetActive(true);
+
+            _thermalSyncTimer -= Time.unscaledDeltaTime;
+            if (_thermalSyncTimer <= 0f)
+            {
+                _thermalSyncTimer = 0.15f;
+                SyncThermalEnemyOutlineShells();
+            }
+        }
+
+        private void EnsureThermalOutlineSystem(Camera mainCam)
+        {
+            if (_thermalDepthMaskMat == null)
+            {
+                Shader maskShader = Shader.Find("TheLastEmpire/ThermalEnemyDepthMask");
+                if (maskShader != null)
+                {
+                    _thermalDepthMaskMat = new Material(maskShader) { name = "ThermalEnemyDepthMask_Inst" };
+                }
+            }
+
+            if (_thermalOutlineRedMat == null)
+            {
+                Shader outlineShader = Shader.Find("TheLastEmpire/ThermalEnemyOutline")
+                                    ?? Shader.Find("TheLastEmpire/CharacterToonOutline");
+                if (outlineShader != null)
+                {
+                    _thermalOutlineRedMat = new Material(outlineShader) { name = "ThermalEnemyOutlineRed_Inst" };
+                    _thermalOutlineRedMat.SetColor("_OutlineColor", new Color(1.0f, 0.14f, 0.10f, 1.0f));
+                    _thermalOutlineRedMat.SetFloat("_OutlineWidth", 0.024f);
+                    _thermalOutlineRedMat.SetFloat("_ScreenSpaceScale", 0.0032f);
+                    _thermalOutlineRedMat.SetFloat("_MinWorldWidth", 0.016f);
+                    _thermalOutlineRedMat.SetFloat("_MaxWorldWidth", 0.068f);
+                }
+            }
+
+            if (_thermalOutlineRedMat == null) return;
+
+            if (_thermalOutlineCam == null)
+            {
+                GameObject camObj = new GameObject("[ThermalOutlineCamera]");
+                DontDestroyOnLoad(camObj);
+                _thermalOutlineCam = camObj.AddComponent<Camera>();
+                _thermalOutlineCam.cullingMask = 1 << ThermalOutlineLayer;
+                _thermalOutlineCam.clearFlags = CameraClearFlags.SolidColor;
+                _thermalOutlineCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+                _thermalOutlineCam.depth = -100f;
+                _thermalOutlineCam.allowHDR = false;
+                _thermalOutlineCam.allowMSAA = false;
+                _thermalOutlineCam.useOcclusionCulling = false;
+
+                UniversalAdditionalCameraData urpData = _thermalOutlineCam.GetUniversalAdditionalCameraData();
+                if (urpData != null)
+                {
+                    urpData.renderType = CameraRenderType.Base;
+                    urpData.renderPostProcessing = false;
+                    urpData.renderShadows = false;
+                    urpData.requiresColorOption = CameraOverrideOption.Off;
+                    urpData.requiresDepthOption = CameraOverrideOption.Off;
+                    urpData.stopNaN = false;
+                    urpData.dithering = false;
+                    urpData.antialiasing = AntialiasingMode.None;
+                }
+            }
+
+            if (_thermalOverlayCanvasObj == null)
+            {
+                _thermalOverlayCanvasObj = new GameObject("[ThermalOutlineOverlay]");
+                DontDestroyOnLoad(_thermalOverlayCanvasObj);
+
+                Canvas canvas = _thermalOverlayCanvasObj.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 96; // Directly ABOVE NightDarknessOverlay (95) and BELOW Inventory (99) / MainHUD (100)
+
+                GameObject rawObj = new GameObject("ThermalOutlineRawImage");
+                rawObj.transform.SetParent(_thermalOverlayCanvasObj.transform, false);
+                _thermalOverlayRawImage = rawObj.AddComponent<RawImage>();
+                _thermalOverlayRawImage.color = Color.white;
+                _thermalOverlayRawImage.raycastTarget = false;
+
+                RectTransform rt = _thermalOverlayRawImage.rectTransform;
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = Vector2.zero;
+            }
+
+            if (_thermalRenderTex == null)
+            {
+                RecreateThermalRenderTexture(Mathf.Max(256, Screen.width), Mathf.Max(256, Screen.height));
+            }
+        }
+
+        private void RecreateThermalRenderTexture(int width, int height)
+        {
+            if (_thermalOutlineCam != null) _thermalOutlineCam.targetTexture = null;
+            if (_thermalOverlayRawImage != null) _thermalOverlayRawImage.texture = null;
+            if (_thermalRenderTex != null)
+            {
+                _thermalRenderTex.Release();
+                Destroy(_thermalRenderTex);
+                _thermalRenderTex = null;
+            }
+
+            _thermalRenderTex = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32)
+            {
+                name = "ThermalEnemyOutlineRT",
+                antiAliasing = 1,
+                filterMode = FilterMode.Bilinear,
+                useMipMap = false,
+                autoGenerateMips = false
+            };
+            _thermalRenderTex.Create();
+
+            if (_thermalOutlineCam != null) _thermalOutlineCam.targetTexture = _thermalRenderTex;
+            if (_thermalOverlayRawImage != null) _thermalOverlayRawImage.texture = _thermalRenderTex;
+        }
+
+        private void SyncThermalEnemyOutlineShells()
+        {
+            if (_thermalOutlineRedMat == null) return;
+
+            var activeList = GameManager.Instance != null ? GameManager.Instance.ActiveEnemies : null;
+
+            // 1. Remove shells for dead, inactive, or despawned/pooled enemies
+            _thermalStaleKeys.Clear();
+            foreach (var kvp in _activeThermalShells)
+            {
+                GameObject enemy = kvp.Key;
+                bool keep = enemy != null && enemy.activeInHierarchy;
+                if (keep)
+                {
+                    Health h = enemy.GetComponent<Health>();
+                    if (h != null && h.IsDead) keep = false;
+                }
+                if (!keep)
+                {
+                    _thermalStaleKeys.Add(enemy);
+                }
+            }
+            for (int i = 0; i < _thermalStaleKeys.Count; i++)
+            {
+                GameObject key = _thermalStaleKeys[i];
+                if (_activeThermalShells.TryGetValue(key, out List<GameObject> shells))
+                {
+                    for (int s = 0; s < shells.Count; s++)
+                    {
+                        if (shells[s] != null) Destroy(shells[s]);
+                    }
+                    _activeThermalShells.Remove(key);
+                }
+            }
+
+            if (activeList == null) return;
+
+            // 2. Attach red outline shells to newly spawned/active alive enemies
+            for (int i = 0; i < activeList.Count; i++)
+            {
+                GameObject enemy = activeList[i];
+                if (enemy == null || !enemy.activeInHierarchy) continue;
+                if (_activeThermalShells.ContainsKey(enemy)) continue;
+
+                Health h = enemy.GetComponent<Health>();
+                if (h != null && h.IsDead) continue;
+
+                List<GameObject> created = BuildThermalShellsForEnemy(enemy);
+                if (created.Count > 0)
+                {
+                    _activeThermalShells[enemy] = created;
+                }
+            }
+        }
+
+        private List<GameObject> BuildThermalShellsForEnemy(GameObject enemy)
+        {
+            var shells = new List<GameObject>();
+            SkinnedMeshRenderer[] skinned = enemy.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            bool hasRiggedBody = false;
+
+            for (int i = 0; i < skinned.Length; i++)
+            {
+                SkinnedMeshRenderer src = skinned[i];
+                if (src == null || src.sharedMesh == null) continue;
+                if (ShouldSkipThermalRenderer(src, skipPrimitives: true)) continue;
+
+                Mesh smoothMesh = CharacterToonOutline.GetOrCreateSmoothNormalMesh(src.sharedMesh) ?? src.sharedMesh;
+                hasRiggedBody = true;
+
+                if (_thermalDepthMaskMat != null)
+                {
+                    shells.Add(CreateSkinnedThermalShell(src, src.sharedMesh, _thermalDepthMaskMat, ThermalShellPrefix + "Mask_" + src.gameObject.name));
+                }
+                shells.Add(CreateSkinnedThermalShell(src, smoothMesh, _thermalOutlineRedMat, ThermalShellPrefix + "Rim_" + src.gameObject.name));
+            }
+
+            // Include static MeshRenderers (e.g. Robots, Drones, static enemy props) while skipping primitive placeholders on rigged enemies
+            MeshRenderer[] statics = enemy.GetComponentsInChildren<MeshRenderer>(true);
+            for (int i = 0; i < statics.Length; i++)
+            {
+                MeshRenderer src = statics[i];
+                if (src == null) continue;
+                if (ShouldSkipThermalRenderer(src, skipPrimitives: hasRiggedBody)) continue;
+
+                MeshFilter mf = src.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+
+                Mesh smoothMesh = CharacterToonOutline.GetOrCreateSmoothNormalMesh(mf.sharedMesh) ?? mf.sharedMesh;
+                if (_thermalDepthMaskMat != null)
+                {
+                    shells.Add(CreateStaticThermalShell(src, mf.sharedMesh, _thermalDepthMaskMat, ThermalShellPrefix + "Mask_" + src.gameObject.name));
+                }
+                shells.Add(CreateStaticThermalShell(src, smoothMesh, _thermalOutlineRedMat, ThermalShellPrefix + "Rim_" + src.gameObject.name));
+            }
+
+            return shells;
+        }
+
+        private static GameObject CreateSkinnedThermalShell(SkinnedMeshRenderer src, Mesh mesh, Material mat, string name)
+        {
+            GameObject shellObj = new GameObject(name);
+            shellObj.transform.SetParent(src.transform, false);
+            shellObj.transform.localPosition = Vector3.zero;
+            shellObj.transform.localRotation = Quaternion.identity;
+            shellObj.transform.localScale = Vector3.one;
+            shellObj.layer = ThermalOutlineLayer;
+
+            SkinnedMeshRenderer dst = shellObj.AddComponent<SkinnedMeshRenderer>();
+            dst.sharedMesh = mesh;
+            dst.bones = src.bones;
+            dst.rootBone = src.rootBone;
+            dst.localBounds = src.localBounds;
+            dst.updateWhenOffscreen = true;
+            dst.quality = src.quality;
+            dst.shadowCastingMode = ShadowCastingMode.Off;
+            dst.receiveShadows = false;
+            dst.lightProbeUsage = LightProbeUsage.Off;
+            dst.reflectionProbeUsage = ReflectionProbeUsage.Off;
+
+            int subCount = Mathf.Max(1, mesh.subMeshCount);
+            Material[] mats = new Material[subCount];
+            for (int s = 0; s < subCount; s++) mats[s] = mat;
+            dst.sharedMaterials = mats;
+            return shellObj;
+        }
+
+        private static GameObject CreateStaticThermalShell(MeshRenderer src, Mesh mesh, Material mat, string name)
+        {
+            GameObject shellObj = new GameObject(name);
+            shellObj.transform.SetParent(src.transform, false);
+            shellObj.transform.localPosition = Vector3.zero;
+            shellObj.transform.localRotation = Quaternion.identity;
+            shellObj.transform.localScale = Vector3.one;
+            shellObj.layer = ThermalOutlineLayer;
+
+            MeshFilter dstMf = shellObj.AddComponent<MeshFilter>();
+            dstMf.sharedMesh = mesh;
+
+            MeshRenderer dstMr = shellObj.AddComponent<MeshRenderer>();
+            dstMr.shadowCastingMode = ShadowCastingMode.Off;
+            dstMr.receiveShadows = false;
+            dstMr.lightProbeUsage = LightProbeUsage.Off;
+            dstMr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+
+            int subCount = Mathf.Max(1, mesh.subMeshCount);
+            Material[] mats = new Material[subCount];
+            for (int s = 0; s < subCount; s++) mats[s] = mat;
+            dstMr.sharedMaterials = mats;
+            return shellObj;
+        }
+
+        private static bool ShouldSkipThermalRenderer(Renderer r, bool skipPrimitives)
+        {
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) return true;
+            if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) return true;
+
+            string rawName = r.gameObject.name;
+            if (rawName.StartsWith("_ToonOutlineShell_") || rawName.StartsWith(ThermalShellPrefix)) return true;
+
+            string n = rawName.ToLowerInvariant();
+            if (n.Contains("shadow") || n.Contains("vfx") || n.Contains("effect") || n.Contains("muzzle") ||
+                n.Contains("flash") || n.Contains("trail") || n.Contains("flame") || n.Contains("glow") ||
+                n.Contains("ring") || n.Contains("marker") || n.Contains("indicator") || n.Contains("beam") ||
+                n.Contains("canvas") || n.Contains("text") || n.Contains("collider") || n.Contains("trigger") ||
+                n.Contains("range") || n.Contains("aura") || n.Contains("telegraph") || n.Contains("decal") ||
+                n.Contains("hp") || n.Contains("healthbar") || n.Contains("warning"))
+            {
+                return true;
+            }
+
+            if (skipPrimitives)
+            {
+                Mesh msh = null;
+                if (r is SkinnedMeshRenderer smr) msh = smr.sharedMesh;
+                else if (r is MeshRenderer)
+                {
+                    MeshFilter mf = r.GetComponent<MeshFilter>();
+                    if (mf != null) msh = mf.sharedMesh;
+                }
+                if (msh != null)
+                {
+                    string mn = msh.name;
+                    if (mn == "Capsule" || mn == "Sphere" || mn == "Cube" || mn == "Cylinder" || mn == "Quad" || mn == "Plane")
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private void DisableAndClearThermalOutlines()
+        {
+            foreach (var kvp in _activeThermalShells)
+            {
+                List<GameObject> shells = kvp.Value;
+                if (shells == null) continue;
+                for (int i = 0; i < shells.Count; i++)
+                {
+                    if (shells[i] != null) Destroy(shells[i]);
+                }
+            }
+            _activeThermalShells.Clear();
+            _thermalSyncTimer = 0f;
+
+            if (_thermalOutlineCam != null) _thermalOutlineCam.enabled = false;
+            if (_thermalOverlayCanvasObj != null && _thermalOverlayCanvasObj.activeSelf)
+            {
+                _thermalOverlayCanvasObj.SetActive(false);
+            }
+        }
+
+        private void DestroyThermalOutlineSystem()
+        {
+            DisableAndClearThermalOutlines();
+
+            if (_thermalOutlineCam != null)
+            {
+                _thermalOutlineCam.targetTexture = null;
+                Destroy(_thermalOutlineCam.gameObject);
+                _thermalOutlineCam = null;
+            }
+            if (_thermalOverlayCanvasObj != null)
+            {
+                Destroy(_thermalOverlayCanvasObj);
+                _thermalOverlayCanvasObj = null;
+                _thermalOverlayRawImage = null;
+            }
+            if (_thermalRenderTex != null)
+            {
+                _thermalRenderTex.Release();
+                Destroy(_thermalRenderTex);
+                _thermalRenderTex = null;
+            }
+            if (_thermalDepthMaskMat != null)
+            {
+                Destroy(_thermalDepthMaskMat);
+                _thermalDepthMaskMat = null;
+            }
+            if (_thermalOutlineRedMat != null)
+            {
+                Destroy(_thermalOutlineRedMat);
+                _thermalOutlineRedMat = null;
+            }
         }
 
         private void ShowToast(string msg, Color col)
@@ -1724,16 +2046,6 @@ namespace TheLastEmpire
                     alignment = TextAnchor.MiddleCenter
                 };
             }
-            if (_thermalLabelStyle == null)
-            {
-                _thermalLabelStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 11,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleCenter
-                };
-                _thermalLabelStyle.normal.textColor = new Color(1f, 0.72f, 0.22f, 1f);
-            }
             if (_toastStyle == null)
             {
                 _toastStyle = new GUIStyle(GUI.skin.label)
@@ -1755,53 +2067,8 @@ namespace TheLastEmpire
             EnsureGuiStyles();
             Color prev = GUI.color;
 
-            // 1. Thermal Bio-Visor: Draw glowing orange-red heat tracker boxes OVER night darkness for EVERY enemy!
-            if (IsThermalVisorActive && GameManager.Instance != null && GameManager.Instance.ActiveEnemies != null && Camera.main != null)
-            {
-                Camera cam = Camera.main;
-                var enemies = GameManager.Instance.ActiveEnemies;
-                float pulse = 0.78f + 0.22f * Mathf.Sin(Time.time * 8f);
-
-                for (int i = 0; i < enemies.Count; i++)
-                {
-                    GameObject e = enemies[i];
-                    if (e == null || !e.activeInHierarchy) continue;
-                    Health h = e.GetComponent<Health>();
-                    if (h != null && h.IsDead) continue;
-
-                    Vector3 sp = cam.WorldToScreenPoint(e.transform.position + Vector3.up * 0.9f);
-                    if (sp.z <= 0f) continue;
-
-                    float gx = sp.x;
-                    float gy = Screen.height - sp.y;
-                    bool isAlien = e.GetComponent<AlienAI>() != null || e.name.IndexOf("Alien", StringComparison.OrdinalIgnoreCase) >= 0;
-                    bool isBoss = h != null && h.MaxHealth >= 10000f;
-                    float boxSize = isBoss ? 68f : 38f;
-                    Rect box = new Rect(gx - boxSize * 0.5f, gy - boxSize * 0.5f, boxSize, boxSize);
-
-                    Color heatColor = isAlien
-                        ? new Color(1f, 0.22f, 0.14f, 0.92f * pulse)  // Hot crimson-orange for Aliens (+20% DMG!)
-                        : new Color(1f, 0.62f, 0.12f, 0.82f * pulse); // Amber-orange for Zombies/Robots
-
-                    // Subtle glowing core fill + crisp 4-edge thermal bracket
-                    GUI.color = new Color(heatColor.r, heatColor.g, heatColor.b, 0.16f * pulse);
-                    GUI.DrawTexture(box, _whiteTex);
-                    GUI.color = heatColor;
-                    float t = isBoss ? 3f : 2f;
-                    GUI.DrawTexture(new Rect(box.x, box.y, box.width, t), _whiteTex);
-                    GUI.DrawTexture(new Rect(box.x, box.yMax - t, box.width, t), _whiteTex);
-                    GUI.DrawTexture(new Rect(box.x, box.y, t, box.height), _whiteTex);
-                    GUI.DrawTexture(new Rect(box.xMax - t, box.y, t, box.height), _whiteTex);
-
-                    if (isAlien)
-                    {
-                        GUI.color = Color.white;
-                        GUI.Label(new Rect(box.x - 24f, box.y - 16f, box.width + 48f, 16f), isBoss ? "XENO BOSS +20%" : "ALIEN +20%", _thermalLabelStyle);
-                    }
-                }
-            }
-
-            // 2. Active Night Combat Buff Timer Pills (Top-Right below clock)
+            // Active Night Combat Buff Timer Pills (Top-Right below clock)
+            // (Thermal Bio-Visor now renders real 3D glowing red enemy outlines through darkness via [ThermalOutlineOverlay]!)
             // Skip duplicating whichever device is already shown on NightVision_HUD
             if (anyBuff)
             {

@@ -84,18 +84,18 @@ Shader "Custom/NightDarknessOverlay"
                 if (strength <= 0.01) return 0.0;
                 float2 dir = normalize(aimDir + float2(1e-5, 0));
                 float aspect = max(0.01, _GlobalAspect);
-                // Anchor apex slightly behind character center so the beam starts narrow at the emitter and widens forward
-                float2 apexUv = originUv - float2(dir.x / aspect, dir.y) * 0.032;
+                // Anchor apex right at player center so the cone fans naturally forward onto the ground ahead
+                float2 apexUv = originUv - float2(dir.x / aspect, dir.y) * 0.025;
                 float2 d = uv - apexUv;
                 d.x *= aspect;
                 float dist = length(d);
                 if (dist < 0.001) return 0.0;
 
                 float cosAng = dot(d / dist, dir);
-                // Crisp forward cone (~21 deg bright core, smoothly feathering out to ~33 deg)
-                float angMask = smoothstep(0.835, 0.935, cosAng);
-                float nearMask = smoothstep(0.012, 0.055, dist);
-                float farMask = 1.0 - smoothstep(coneReach * 0.56, coneReach, dist);
+                // Natural flashlight beam cone (~18 deg clear core feathering smoothly to ~30 deg)
+                float angMask = smoothstep(0.85, 0.945, cosAng);
+                float nearMask = smoothstep(0.01, 0.05, dist);
+                float farMask = 1.0 - smoothstep(coneReach * 0.38, coneReach, dist);
                 return angMask * nearMask * farMask * strength;
             }
 
@@ -145,25 +145,22 @@ Shader "Custom/NightDarknessOverlay"
                 }
 
                 // 3. Tactical Flashlight forward cone (Local + up to 2 Co-op teammates in the same stage!)
-                float totalConeLit = 0.0;
+                // Pure crystal-clear darkness cutout only (no milky beige screen tint!)
                 if (flashlight > 0.01)
                 {
-                    float coneReach = max(0.45, _GlobalFlashlightDir.z);
+                    float coneReach = max(0.42, _GlobalFlashlightDir.z);
                     float localCone = EvaluateFlashlightCone(input.uv, _GlobalPlayerScreenPos, _GlobalFlashlightDir.xy, coneReach, flashlight);
                     float closeHalo = (1.0 - smoothstep(0.06, 0.17, dist)) * flashlight * 0.85;
-                    totalConeLit = max(totalConeLit, localCone);
                     finalFalloff = min(finalFalloff, 1.0 - saturate(max(localCone, closeHalo)));
                 }
                 if (remoteFl0 > 0.01)
                 {
-                    float rCone0 = EvaluateFlashlightCone(input.uv, _GlobalRemoteFlashlightPos0.xy, _GlobalRemoteFlashlightDir0.xy, max(0.45, _GlobalRemoteFlashlightPos0.z), remoteFl0);
-                    totalConeLit = max(totalConeLit, rCone0);
+                    float rCone0 = EvaluateFlashlightCone(input.uv, _GlobalRemoteFlashlightPos0.xy, _GlobalRemoteFlashlightDir0.xy, max(0.42, _GlobalRemoteFlashlightPos0.z), remoteFl0);
                     finalFalloff = min(finalFalloff, 1.0 - saturate(rCone0));
                 }
                 if (remoteFl1 > 0.01)
                 {
-                    float rCone1 = EvaluateFlashlightCone(input.uv, _GlobalRemoteFlashlightPos1.xy, _GlobalRemoteFlashlightDir1.xy, max(0.45, _GlobalRemoteFlashlightPos1.z), remoteFl1);
-                    totalConeLit = max(totalConeLit, rCone1);
+                    float rCone1 = EvaluateFlashlightCone(input.uv, _GlobalRemoteFlashlightPos1.xy, _GlobalRemoteFlashlightDir1.xy, max(0.42, _GlobalRemoteFlashlightPos1.z), remoteFl1);
                     finalFalloff = min(finalFalloff, 1.0 - saturate(rCone1));
                 }
 
@@ -188,14 +185,6 @@ Shader "Custom/NightDarknessOverlay"
 
                 float3 outRgb = _NightColor.rgb;
                 float outAlpha = darkness * darkAlpha;
-
-                // Subtle warm volumetric tint inside the flashlight cone when cutting through night fog
-                if (totalConeLit > 0.01 && darkAlpha > 0.05 && nvg < 0.5)
-                {
-                    float beamGlow = totalConeLit * darkAlpha * (1.0 - nvg) * 0.14;
-                    outRgb = lerp(outRgb, float3(1.0, 0.95, 0.78), saturate(beamGlow * 3.0));
-                    outAlpha = max(outAlpha, beamGlow);
-                }
 
                 // Note: Signal Flare uses a real 3D sky SpotLight + PointLight + projected ground pool (no red full-screen tint!)
 

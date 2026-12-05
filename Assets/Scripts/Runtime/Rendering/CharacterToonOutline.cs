@@ -331,9 +331,9 @@ namespace TheLastEmpire
 
         /// <summary>
         /// Clones the mesh ONCE (cached globally by source InstanceID) and writes position-averaged
-        /// smooth normals into UV3 (TEXCOORD3) so inverted-hull extrusion never splits at hard edges/UV seams.
+        /// smooth normals into NORMAL so inverted-hull extrusion never splits at hard edges/UV seams.
         /// </summary>
-        private static Mesh GetOrCreateSmoothNormalMesh(Mesh src)
+        public static Mesh GetOrCreateSmoothNormalMesh(Mesh src)
         {
             if (src == null) return null;
             int id = src.GetInstanceID();

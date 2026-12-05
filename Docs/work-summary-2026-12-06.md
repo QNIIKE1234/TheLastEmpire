@@ -1,0 +1,102 @@
+# สรุปบันทึกการพัฒนาเกม (Work Summary) - 6 ธันวาคม 2026
+
+เอกสารฉบับนี้รวบรวมความคืบหน้าการพัฒนาโปรเจกต์ **The Last Empire** ประจำวันที่ 6 ธันวาคม 2026 บน Branch `main` ครอบคลุมการยกเครื่องระบบ **อุปกรณ์ต่อสู้กลางคืน (Night Combat Gear & `NightVision_HUD`)**, **ไฟฉายฉายพื้นทรงกรวย + Co-op Sync**, **แว่น `Thermal Bio-Visor` แบบ Red 3D Enemy Outliner ทะลุความมืด**, **พลุสัญญาณ 3D บนฟ้าจำกัดเวลา 2 นาทีเฉพาะแมพ**, รวมถึงการแก้บั๊ก **QuickSlot Co-op**, **ล้างคราบเลือดเมื่อเปลี่ยนแมพ**, **VFX 2D แบบ Pooled**, และ **อัปเดตตัวละคร NPC ค่ายผู้รอดชีวิต**
+
+---
+
+## สารบัญระบบที่พัฒนาและอัปเดตล่าสุด
+1. [แว่น Night Vision Goggles — เลนส์วงรี (4 มุมมืด) & การมองเห็นกลางคืนที่คมชัด](#1-แว่น-night-vision-goggles--เลนส์วงรี-4-มุมมืด--การมองเห็นกลางคืนที่คมชัด)
+2. [ระบบพลังงาน `NightVision_HUD` (100/100), ปุ่ม `ACTIVE`/`REMOVE` ในกระเป๋า และปุ่มย่อ/ขยาย `HideHudButton`](#2-ระบบพลังงาน-nightvision_hud-100100-ปุ่ม-activeremove-ในกระเป๋า-และปุ่มย่อขยาย-hidehudbutton)
+3. [ไฟฉาย `Tactical Flashlight` — ลำแสง 3D ฉายลงพื้นข้างหน้า & Co-op Sync](#3-ไฟฉาย-tactical-flashlight--ลำแสง-3d-ฉายลงพื้นข้างหน้า--co-op-sync)
+4. [แว่น `Thermal Bio-Visor` — Red 3D Enemy Outliner ทะลุความมืดและสิ่งกีดขวาง](#4-แว่น-thermal-bio-visor--red-3d-enemy-outliner-ทะลุความมืดและสิ่งกีดขวาง)
+5. [พลุสัญญาณ `Signal Flare` — แสงแดง 3D จากท้องฟ้า 2 นาทีเฉพาะแมพ (ไม่มีฟิลเตอร์แดงทับจอ)](#5-พลุสัญญาณ-signal-flare--แสงแดง-3d-จากท้องฟ้า-2-นาทีเฉพาะแมพ-ไม่มีฟิลเตอร์แดงทับจอ)
+6. [Combat VFX, QuickSlot Co-op, ล้างเลือดบนพื้น และ NPC ค่ายผู้รอดชีวิต](#6-combat-vfx-quickslot-co-op-ล้างเลือดบนพื้น-และ-npc-ค่ายผู้รอดชีวิต)
+7. [สรุปผลตรวจสอบ Multiplayer / Co-op Network Isolation & Win64 Compile](#7-สรุปผลตรวจสอบ-multiplayer--co-op-network-isolation--win64-compile)
+
+---
+
+## 1. แว่น Night Vision Goggles — เลนส์วงรี (4 มุมมืด) & การมองเห็นกลางคืนที่คมชัด
+
+ปรับปรุง [`NightDarknessOverlay.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/NightDarknessOverlay.shader), [`DayNightManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Managers/DayNightManager.cs), และ [`AtmosphericLightingController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Rendering/AtmosphericLightingController.cs):
+
+* **เลนส์วงรีกลางจอ + 4 มุมมืดเหมือนใส่แว่นจริง (`nvgCornerMask`)**:
+  - พื้นที่ด้านในเลนส์วงรีลบหมอกมืดกลางคืน 100% พร้อมโทนเขียวบางใส (`alpha = 0.045`) และเส้น Scanline ละเอียด ไม่ขุ่นบังฉาก 3D
+  - มุมทั้ง 4 ด้านนอกกรอบเลนส์คงความมืดสีดำ (`alpha = 0.94`) โดย HUD หลักยังคมชัดอยู่ด้านบน
+* **เพิ่มความสว่าง 3D จริงตอนใส่ NVG**:
+  - `DayNightManager` ปรับ `RenderSettings.ambientLight`, `Directional Light`, และ `_GlobalAmbientTint` เป็นแสงเขียวคมชัดขณะเปิด NVG
+  - `AtmosphericLightingController` ปิดหมอก `RenderSettings.fog` และหมอกพื้น `_groundMistObject` ชั่วคราวขณะใส่ NVG
+* **Local 100%**: เห็นเฉพาะผู้สวมใส่เท่านั้น ไม่ส่งขึ้น Network ไปรบกวนหน้าจอเพื่อนร่วมทีม
+
+---
+
+## 2. ระบบพลังงาน `NightVision_HUD` (100/100), ปุ่ม `ACTIVE`/`REMOVE` ในกระเป๋า และปุ่มย่อ/ขยาย `HideHudButton`
+
+สร้าง [`NightVisionHUDController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/UI/NightVisionHUDController.cs) และอัปเดต [`NightCombatItemManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Combat/NightCombatItemManager.cs), [`PlayerInventory.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Player/PlayerInventory.cs), [`InventoryUI.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/UI/InventoryUI.cs), และ [`InventoryItemSlot.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/UI/InventoryItemSlot.cs):
+
+* **รองรับอุปกรณ์สวมใส่กลางคืนครบทั้ง 3 ชิ้น**:
+  - **`Night Vision Goggles`**: พลังงาน `100/100` ลดลง 1 หน่วยทุก **4 วินาที** (400 วิ), แถบสีเขียว
+  - **`Thermal Bio-Visor`**: พลังงาน `100/100` ลดลง 1 หน่วยทุก **4 วินาที** (400 วิ), แถบสีส้ม
+  - **`Tactical Flashlight`**: พลังงาน `100/100` ลดลง 1% ทุก **6 วินาที** (600 วิ), แถบสีทอง
+* **ระบบปุ่มในกระเป๋า `ACTIVE` / `REMOVE`**:
+  - กด **`ACTIVE`** เพื่อสวมใส่และเปิดแผง `NightVision_HUD` (ไอเทมยังคงอยู่ในกระเป๋าและขึ้นสถานะ `[ON]` จนกว่าแบตจะหมด `0/100`)
+  - กด **`REMOVE`** ซ้ำเพื่อถอดอุปกรณ์ออก ปิดเอฟเฟกต์ และปิดแผง `NightVision_HUD` ทันที (จำแบตที่เหลือไว้เมื่อนำมาใส่ใหม่ และถอดอัตโนมัติหากโยนของทิ้ง/เก็บเข้าคลัง)
+  - ไอเทมใช้ครั้งเดียว (`Signal Flare`, `UV Flashbang`) เปลี่ยนปุ่มเป็น **`USE`**
+* **ปุ่มพักไฟ `OFF`/`ON` และปุ่มย่อ/ขยาย `HideHudButton`**:
+  - ปุ่ม `OFF`/`ON` บนแผงใช้หยุด/เปิดพลังงานชั่วคราวเพื่อประหยัดแบต
+  - ปุ่ม **`HideHudButton`** เลื่อน `Panel` ออกไปทางขอบขวา `+420px` (เหลือแท็บลูกศร 50px ชิดขอบขวา) พร้อมหมุนปุ่มเป็น `Z = 90` และกดซ้ำเพื่อเลื่อนกลับตำแหน่งเดิม + หมุนกลับ `Z = 270`
+
+---
+
+## 3. ไฟฉาย `Tactical Flashlight` — ลำแสง 3D ฉายลงพื้นข้างหน้า & Co-op Sync
+
+ปรับปรุง [`NightCombatItemManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Combat/NightCombatItemManager.cs), [`NightDarknessOverlay.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/NightDarknessOverlay.shader), [`PlayerController.NetHook.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Network/Hooks/PlayerController.NetHook.cs), และ [`PlayerController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Player/PlayerController.cs):
+
+* **3D `SpotLight` แท้ฉายลงพื้นข้างหน้า**: วาง `SpotLight` ที่ตำแหน่งหน้าตัวละคร (`y = 1.85m, z = 0.55m`, มุมก้ม `26°`, `spotAngle = 56°`, `intensity = 32`, `range = 16m`) ตัดแผ่น Mesh สีขุ่นและฟิลเตอร์สีครีมที่บังพื้นถนนออกทั้งหมด
+* **เจาะรูหมอกความมืดทรงกรวยใสสะอาด**: `EvaluateFlashlightCone()` ใน `NightDarknessOverlay.shader` เจาะรูความมืดเป็นทรงกรวยใสพุ่งไปข้างหน้าตามทิศเล็ง (`coneReach = 0.68`)
+* **Co-op Teammate Flashlight Sync**: ซิงก์สถานะ `isFlashlightOn` + `aimDirection` ผ่าน `NetworkPlayerBridge` ให้เพื่อนร่วมทีมในแมพเดียวกันเห็นทั้ง 3D `SpotLight` และลำแสงกรวยเจาะหมอกความมืด (`_GlobalRemoteFlashlightPos0/1`) และซ่อนทันทีเมื่ออยู่คนละแมพหรือล้ม
+
+---
+
+## 4. แว่น `Thermal Bio-Visor` — Red 3D Enemy Outliner ทะลุความมืดและสิ่งกีดขวาง
+
+สร้าง Shaders ใหม่ [`ThermalEnemyDepthMask.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/ThermalEnemyDepthMask.shader) และ [`ThermalEnemyOutline.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/ThermalEnemyOutline.shader) (ลงทะเบียนใน [`GraphicsSettings.asset`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/ProjectSettings/GraphicsSettings.asset)) พร้อมปรับปรุง [`CharacterToonOutline.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Rendering/CharacterToonOutline.cs), [`NightCombatItemManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Combat/NightCombatItemManager.cs), และ [`AlienAI.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Combat/AlienAI.cs):
+
+* **Red 3D Silhouette Outliner แทนกรอบ 2D เดิม**:
+  - ใช้ 2-Pass Layer 31 (`ThermalEnemyDepthMask` ตัดเนื้อด้านใน + `ThermalEnemyOutline` วาดเส้นขอบ 3D สีแดงเรืองแสง `#FF241A` จาก smooth-welded normals)
+  - กล้อง `[ThermalOutlineCamera]` (เปิดเฉพาะตอนใส่แว่น, mirror กล้องหลักใน `LateUpdate`) แสดงผลขึ้น `[ThermalOutlineOverlay]` (`sortingOrder = 96` เหนือ `NightDarknessOverlay = 95` และต่ำกว่า `MainHUD = 100`) ทำให้เส้นขอบสีแดงของศัตรูทุกตัวทะลุหมอกมืดและกำแพงได้ 100%
+  - ป้องกัน `AlienAI` ไม่ให้ระบบจางตัวของ `AlienInvisible` ไปแตะเส้นขอบ `_ThermalOutline_` และเคลียร์ shell อัตโนมัติเมื่อศัตรูตาย/คืน pool หรือถอดแว่น
+* **Local 100%**: เส้นขอบสีแดงแสดงเฉพาะเครื่องผู้ที่สวมใส่ `Thermal Bio-Visor` เท่านั้น
+
+---
+
+## 5. พลุสัญญาณ `Signal Flare` — แสงแดง 3D จากท้องฟ้า 2 นาทีเฉพาะแมพ (ไม่มีฟิลเตอร์แดงทับจอ)
+
+ปรับปรุง [`NightCombatItemManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Combat/NightCombatItemManager.cs), [`NightDarknessOverlay.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/NightDarknessOverlay.shader), และ [`CraftingDatabase.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Data/CraftingDatabase.cs):
+
+* **แสงสีแดงจากท้องฟ้าส่องลงพื้น**: ลบฟิลเตอร์แดงเต็มจอออกจาก `NightDarknessOverlay.shader` เปลี่ยนเป็นดวงพลุ 3D ลอยบนฟ้าพร้อม `SpotLight` ส่องลงพื้นตรงๆ + `PointLight` + วงแสงสีแดงนุ่มบนพื้น (`RedSkyFlareGroundPool`)
+* **ทำงาน 2 นาที (`120s`) และผูกเฉพาะแมพนั้นๆ**:
+  - เดินเปลี่ยนแมพหรือเข้า-ออกอาคารจะหยุด Coroutine และล้างแสง/วัตถุทันทีแบบ 0-frame carry-over
+  - หากเดินกลับเข้าแมพเดิมภายในเวลา 2 นาที จะกู้คืนพลุบนฟ้าตามเวลาที่เหลือจริงแล้วดับหายทันทีเมื่อครบ 2 นาที
+* **Co-op Sync**: ซิงก์ผ่าน `NetPacketType.NightCombatEffect` เฉพาะเพื่อนที่อยู่ใน `(stageX, stageY, interiorId)` เดียวกัน และแก้ race condition ตอน Client เดินเข้าแมพที่มีพลุค้างอยู่
+
+---
+
+## 6. Combat VFX, QuickSlot Co-op, ล้างเลือดบนพื้น และ NPC ค่ายผู้รอดชีวิต
+
+* **QuickSlot & Inventory**: แก้บั๊ก QuickSlot Dual-Controller Split-Brain และการผูก LocalPlayer ใน Co-op ([`QuickSlotController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/UI/QuickSlotController.cs)), ปรับปุ่มเปิดกระเป๋าเป็น `Tab`
+* **ล้างคราบเลือดเมื่อเปลี่ยนแมพ**: เพิ่ม `StylizedBloodVfx.ClearAllActive()` เรียกอัตโนมัติเมื่อเปลี่ยนแมพ/เข้า-ออกอาคาร/Retry ([`StylizedBloodVfx.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/VFX/StylizedBloodVfx.cs), [`GameManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Managers/GameManager.cs), [`BuildingInteriorManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/World/BuildingInteriorManager.cs))
+* **Combat VFX**: แก้ทิศฟันขวาน, เพิ่มลำไฟ Flamethrower 8 เฟรมพร้อมปิดอาการกล้องสั่น, เปลี่ยนการระเบิด ParticleSystem เป็น Pooled 2D VFX
+* **Survivor Camp NPCs**: เปลี่ยนชื่อ NPC 12 ตัวและปรับภาพ Portrait การ์ตูนให้คมชัด (รวมถึงแก้ภาพ Mercy `char_street_tactical_umbrella_v1.png` ให้ขอบสมบูรณ์)
+
+---
+
+## 7. สรุปผลตรวจสอบ Multiplayer / Co-op Network Isolation & Win64 Compile
+
+| ระบบ | ขอบเขตการมองเห็นใน Co-op | สถานะตรวจสอบ |
+| :--- | :--- | :--- |
+| **Night Vision Goggles** | **Local 100%** (เห็นเฉพาะคนใส่ ลูกห้อง/หัวห้องไม่เห็น) | ผ่าน |
+| **Thermal Bio-Visor (Red Outliner)** | **Local 100%** (เห็นเฉพาะคนใส่ ลูกห้อง/หัวห้องไม่เห็น) | ผ่าน |
+| **`NightVision_HUD` + `HideHudButton`** | **Local UI 100%** + รีเซ็ตครบตอนถอด/Retry | ผ่าน |
+| **Tactical Flashlight** | **Co-op Sync เฉพาะแมพเดียวกัน** (เพื่อนเห็นแสงบนพื้นจริง) | ผ่าน |
+| **Signal Flare (2 นาที) & UV Flashbang** | **Co-op Sync เฉพาะแมพเดียวกัน** + Host-Authoritative Damage/Stun | ผ่าน |
+| **Win64 Compile (Editor + Standalone)** | **0 Errors** | ผ่าน |
