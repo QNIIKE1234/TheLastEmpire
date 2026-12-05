@@ -176,8 +176,12 @@ Shader "Custom/NightDarknessOverlay"
                 // 4. Overhead Red Signal Flare opens up night darkness across the stage so the 3D red sky light shines cleanly onto the ground!
                 darkness *= (1.0 - redFlare * 0.90);
 
-                // 5. Night Vision Goggles completely removes black night darkness fog across the entire screen!
-                darkness *= (1.0 - nvg);
+                // 5. Night Vision Goggles: clear night darkness ONLY inside the central oval goggles lens; keep the 4 outer corners dark!
+                float2 nvgUv = (input.uv - 0.5) * 2.0 * float2(1.04, 0.98);
+                float nvgDist = length(nvgUv);
+                float nvgCornerMask = smoothstep(1.01, 1.16, nvgDist); // 0 = inside clear lens, 1 = 4 dark corners outside lens
+                float nvgInsideLens = 1.0 - nvgCornerMask;
+                darkness *= (1.0 - nvg * nvgInsideLens);
 
                 // 6. UV Flashbang clears darkness completely while flashing!
                 darkness *= (1.0 - flashbang);
@@ -195,15 +199,15 @@ Shader "Custom/NightDarknessOverlay"
 
                 // Note: Signal Flare uses a real 3D sky SpotLight + PointLight + projected ground pool (no red full-screen tint!)
 
-                // Blend ultra-clean Tactical Phosphor-Green NVG (crystal-clear center + subtle corner vignette, zero milky wash!)
+                // Blend Tactical Phosphor-Green NVG inside the oval lens + dark goggles mask on the 4 outer corners
                 if (nvg > 0.005)
                 {
                     float scanline = 0.96 + 0.04 * sin(input.uv.y * 540.0 + _Time.y * 6.0);
-                    float2 vUv = (input.uv - 0.5) * float2(_GlobalAspect * 0.62, 1.0);
-                    float vig = smoothstep(0.55, 0.96, length(vUv));
-                    float3 nvgTint = lerp(float3(0.18, 0.92, 0.36) * scanline, float3(0.01, 0.14, 0.05), vig * 0.85);
-                    float nvgAlpha = nvg * lerp(0.04, 0.26, vig);
-                    outRgb = lerp(outRgb, nvgTint, nvg);
+                    float rimEdge = smoothstep(0.92, 1.08, nvgDist);
+                    float3 lensRgb = lerp(float3(0.16, 0.92, 0.36) * scanline, float3(0.02, 0.18, 0.06), rimEdge * 0.85);
+                    float3 nvgRgb = lerp(lensRgb, _NightColor.rgb, nvgCornerMask);
+                    float nvgAlpha = nvg * lerp(0.045, 0.94, nvgCornerMask);
+                    outRgb = lerp(outRgb, nvgRgb, nvg);
                     outAlpha = saturate(max(outAlpha, nvgAlpha));
                 }
 

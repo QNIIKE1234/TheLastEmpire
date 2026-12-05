@@ -1342,6 +1342,18 @@ namespace TheLastEmpire
             Shader.SetGlobalFloat(PropRedFlareStrength, _redFlareAlpha);
             Shader.SetGlobalFloat(PropFlashbangStrength, _flashbangAlpha);
 
+            // Smooth fade curves
+            _flashlightAlpha = Mathf.MoveTowards(_flashlightAlpha, IsFlashlightActive ? 1f : 0f, dt * 4.5f);
+            _nvgAlpha = Mathf.MoveTowards(_nvgAlpha, IsNvgActive ? 1f : 0f, dt * 3.5f);
+            _redFlareAlpha = Mathf.MoveTowards(_redFlareAlpha, IsRedFlareActive ? 1f : 0f, dt * 2.2f);
+            _flashbangAlpha = FlashbangTimer > 0f ? Mathf.Pow(Mathf.Clamp01(FlashbangTimer / 2.2f), 1.6f) : 0f;
+
+            UpdateFlashlightBeamAndSpot(pc);
+
+            Shader.SetGlobalFloat(PropNvgStrength, _nvgAlpha);
+            Shader.SetGlobalFloat(PropRedFlareStrength, _redFlareAlpha);
+            Shader.SetGlobalFloat(PropFlashbangStrength, _flashbangAlpha);
+
             // Apply Tactical Flashlight dazzle slow & AlienInvisible reveal every 0.25s
             // (Authoritative on Host/Offline for both local & remote teammates' flashlights; Client runs stealth reveal locally)
             if (HasAnyActiveFlashlightInStage())
@@ -1455,11 +1467,11 @@ namespace TheLastEmpire
                 root.transform.SetParent(parent, false);
             }
 
-            // 1. Primary 3D Tactical SpotLight angled forward & gently downward so ground/enemies light up cleanly
+            // 1. Primary 3D Tactical SpotLight positioned cleanly in front of the character (waist/hand level, never on the head)
             GameObject spotObj = new GameObject("SpotLight");
             spotObj.transform.SetParent(root.transform, false);
-            spotObj.transform.localPosition = new Vector3(0f, 1.45f, 0.42f);
-            spotObj.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
+            spotObj.transform.localPosition = new Vector3(0f, 0.90f, 0.72f);
+            spotObj.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
             spotLight = spotObj.AddComponent<Light>();
             spotLight.type = LightType.Spot;
             spotLight.color = new Color(1.0f, 0.96f, 0.84f);
@@ -1469,7 +1481,7 @@ namespace TheLastEmpire
             spotLight.intensity = 26f;
             spotLight.shadows = LightShadows.None;
 
-            // 2. Soft-edged 3D Volumetric Forward Cone Beam Mesh (ground-skimming fan + air beam frustum)
+            // 2. Soft ground-projected forward cone beam mesh starting cleanly in front of the character (no head-clipping tube!)
             GameObject coneObj = new GameObject("VolumetricBeamCone");
             coneObj.transform.SetParent(root.transform, false);
             MeshFilter mf = coneObj.AddComponent<MeshFilter>();
@@ -1478,21 +1490,16 @@ namespace TheLastEmpire
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
 
-            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                     ?? Shader.Find("Particles/Standard Unlit")
-                     ?? Shader.Find("Sprites/Default");
+            Shader sh = Shader.Find("Sprites/Default")
+                     ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                     ?? Shader.Find("Particles/Standard Unlit");
             coneMat = sh != null ? new Material(sh) : null;
             if (coneMat != null)
             {
-                if (coneMat.HasProperty("_Surface")) coneMat.SetFloat("_Surface", 1f);
-                if (coneMat.HasProperty("_Blend")) coneMat.SetFloat("_Blend", 2f); // Additive
-                if (coneMat.HasProperty("_SrcBlend")) coneMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                if (coneMat.HasProperty("_DstBlend")) coneMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
                 if (coneMat.HasProperty("_ZWrite")) coneMat.SetFloat("_ZWrite", 0f);
                 if (coneMat.HasProperty("_Cull")) coneMat.SetFloat("_Cull", 0f);
-                coneMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
                 coneMat.renderQueue = 3035;
-                Color baseCol = new Color(1.0f, 0.96f, 0.82f, 1f);
+                Color baseCol = new Color(1.0f, 0.96f, 0.84f, 1f);
                 if (coneMat.HasProperty("_BaseColor")) coneMat.SetColor("_BaseColor", baseCol);
                 if (coneMat.HasProperty("_Color")) coneMat.SetColor("_Color", baseCol);
                 mr.sharedMaterial = coneMat;
@@ -1510,7 +1517,7 @@ namespace TheLastEmpire
             }
             if (coneMat != null)
             {
-                Color c = new Color(1.0f, 0.96f, 0.82f, a);
+                Color c = new Color(1.0f, 0.96f, 0.84f, a);
                 if (coneMat.HasProperty("_BaseColor")) coneMat.SetColor("_BaseColor", c);
                 if (coneMat.HasProperty("_Color")) coneMat.SetColor("_Color", c);
             }
@@ -1525,13 +1532,14 @@ namespace TheLastEmpire
             var colors = new List<Color>();
             var tris = new List<int>();
 
-            // Layer A: Ground-projected forward light cone fan (y = 0.08m, z = 0.35m -> 13.5m, half-angle ~24 deg)
-            const int fanRings = 6;
-            const int fanCols = 16;
-            const float nearZ = 0.35f;
+            // Soft ground-projected forward light cone fan (y = 0.06m, starts cleanly ahead at z = 0.55m -> 13.5m)
+            // Uses smoothstep fade at near tip, left/right edges, and far curved arc so there are zero hard cuts or head overlap!
+            const int fanRings = 8;
+            const int fanCols = 20;
+            const float nearZ = 0.55f;
             const float farZ = 13.5f;
-            const float nearHalfW = 0.22f;
-            const float farHalfW = 5.85f;
+            const float nearHalfW = 0.28f;
+            const float farHalfW = 5.60f;
             int fanStart = verts.Count;
 
             for (int r = 0; r <= fanRings; r++)
@@ -1540,11 +1548,11 @@ namespace TheLastEmpire
                 float zBase = Mathf.Lerp(nearZ, farZ, t);
                 float halfW = Mathf.Lerp(nearHalfW, farHalfW, t);
 
-                // Smooth length attenuation: bright near emitter, fading cleanly to 0 at far arc
-                float lenFade = (1f - t);
-                lenFade = lenFade * lenFade * (0.45f + 0.55f * (1f - t * 0.4f));
-                if (r == 0) lenFade *= 0.85f;
-                if (r == fanRings) lenFade = 0f;
+                // Smooth fade-in right in front of player (t=0 -> 0.12), then gentle quadratic falloff to 0 at far arc
+                float nearFade = Mathf.Clamp01(t / 0.14f);
+                nearFade = nearFade * nearFade * (3f - 2f * nearFade);
+                float farFade = Mathf.Pow(1f - t, 1.85f);
+                float lenFade = (r == 0 || r == fanRings) ? 0f : (nearFade * farFade);
 
                 for (int c = 0; c <= fanCols; c++)
                 {
@@ -1554,11 +1562,11 @@ namespace TheLastEmpire
                     float x = u * halfW;
 
                     float edge = Mathf.Clamp01(1f - Mathf.Abs(u));
-                    float angFade = Mathf.Pow(edge * edge * (3f - 2f * edge), 1.35f);
-                    float alpha = 0.34f * lenFade * angFade;
+                    float angFade = Mathf.Pow(edge * edge * (3f - 2f * edge), 1.6f);
+                    float alpha = 0.24f * lenFade * angFade;
 
-                    Color col = Color.Lerp(new Color(1.0f, 0.92f, 0.72f, alpha), new Color(1.0f, 0.98f, 0.90f, alpha), angFade * (1f - t * 0.6f));
-                    verts.Add(new Vector3(x, 0.08f, z));
+                    Color col = Color.Lerp(new Color(1.0f, 0.92f, 0.72f, alpha), new Color(1.0f, 0.98f, 0.90f, alpha), angFade * (1f - t * 0.5f));
+                    verts.Add(new Vector3(x, 0.06f, z));
                     colors.Add(col);
                 }
             }
@@ -1574,49 +1582,6 @@ namespace TheLastEmpire
                     int i3 = i2 + 1;
                     tris.Add(i0); tris.Add(i2); tris.Add(i1);
                     tris.Add(i1); tris.Add(i2); tris.Add(i3);
-                }
-            }
-
-            // Layer B: 3D Volumetric Air Beam Frustum (sloping gently from hand height 0.95m down to 0.28m at 10.5m ahead)
-            const int frustumRings = 4;
-            const int frustumSides = 16;
-            const float fStartZ = 0.42f;
-            const float fEndZ = 10.5f;
-            const float fStartY = 0.95f;
-            const float fEndY = 0.28f;
-            const float fStartR = 0.14f;
-            const float fEndR = 2.35f;
-            int frStart = verts.Count;
-
-            for (int r = 0; r <= frustumRings; r++)
-            {
-                float t = (float)r / frustumRings;
-                float z = Mathf.Lerp(fStartZ, fEndZ, t);
-                float cy = Mathf.Lerp(fStartY, fEndY, t);
-                float rad = Mathf.Lerp(fStartR, fEndR, t);
-                float alpha = r == frustumRings ? 0f : 0.16f * Mathf.Pow(1f - t, 1.8f);
-
-                for (int s = 0; s <= frustumSides; s++)
-                {
-                    float ang = (float)s / frustumSides * Mathf.PI * 2f;
-                    float x = Mathf.Cos(ang) * rad;
-                    float y = Mathf.Max(0.09f, cy + Mathf.Sin(ang) * rad * 0.55f);
-                    verts.Add(new Vector3(x, y, z));
-                    colors.Add(new Color(1.0f, 0.97f, 0.85f, alpha));
-                }
-            }
-
-            int fStride = frustumSides + 1;
-            for (int r = 0; r < frustumRings; r++)
-            {
-                for (int s = 0; s < frustumSides; s++)
-                {
-                    int i0 = frStart + r * fStride + s;
-                    int i1 = i0 + 1;
-                    int i2 = i0 + fStride;
-                    int i3 = i2 + 1;
-                    tris.Add(i0); tris.Add(i1); tris.Add(i2);
-                    tris.Add(i1); tris.Add(i3); tris.Add(i2);
                 }
             }
 

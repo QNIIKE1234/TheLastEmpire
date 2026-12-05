@@ -24,6 +24,19 @@ namespace TheLastEmpire
         [SerializeField] private Image sliderFillImage;
         [SerializeField] private Button toggleButton;
         [SerializeField] private TMP_Text toggleButtonText;
+        [SerializeField] private Button hideHudButton;
+
+        [Header("Hide / Slide Animation")]
+        [Tooltip("Horizontal slide offset on Panel when hidden off the right edge (+420 slides 400px panel + 20px margin cleanly off-screen)")]
+        [SerializeField] private float hiddenSlideOffsetX = 420f;
+        [SerializeField] private float hiddenButtonRotationZ = 90f;
+        [SerializeField] private float shownButtonRotationZ = 270f;
+        [SerializeField] private float slideLerpSpeed = 16f;
+
+        private RectTransform _panelRect;
+        private Vector2 _shownPanelAnchoredPos;
+        private bool _hasCapturedShownPos = false;
+        private bool _isCollapsed = false;
 
         private NightCombatItemManager.NightGearType _lastRenderedGear = NightCombatItemManager.NightGearType.None;
         private int _lastDisplayedEnergy = -1;
@@ -52,6 +65,10 @@ namespace TheLastEmpire
             {
                 toggleButton.onClick.RemoveListener(HandleToggleButtonClicked);
             }
+            if (hideHudButton != null)
+            {
+                hideHudButton.onClick.RemoveListener(HandleHideHudButtonClicked);
+            }
             if (Instance == this)
             {
                 Instance = null;
@@ -65,6 +82,12 @@ namespace TheLastEmpire
             Transform panelT = panelRoot != null ? panelRoot.transform : transform.Find("Panel");
             if (panelT == null) return;
             panelRoot = panelT.gameObject;
+            _panelRect = panelT as RectTransform;
+            if (_panelRect != null && !_hasCapturedShownPos)
+            {
+                _shownPanelAnchoredPos = _panelRect.anchoredPosition;
+                _hasCapturedShownPos = true;
+            }
 
             if (iconImage == null)
             {
@@ -127,11 +150,31 @@ namespace TheLastEmpire
                 }
             }
 
+            if (hideHudButton == null)
+            {
+                Transform t = panelT.Find("HideHudButton");
+                if (t != null) hideHudButton = t.GetComponent<Button>();
+            }
+
+            if (hideHudButton != null)
+            {
+                hideHudButton.onClick.RemoveListener(HandleHideHudButtonClicked);
+                hideHudButton.onClick.AddListener(HandleHideHudButtonClicked);
+                ApplyHideButtonRotation();
+            }
+
             _isBound = true;
         }
 
         public void HidePanelImmediate()
         {
+            _isCollapsed = false;
+            if (_panelRect != null && _hasCapturedShownPos)
+            {
+                _panelRect.anchoredPosition = _shownPanelAnchoredPos;
+            }
+            ApplyHideButtonRotation();
+
             if (panelRoot != null && panelRoot.activeSelf)
             {
                 panelRoot.SetActive(false);
@@ -139,6 +182,56 @@ namespace TheLastEmpire
             _lastRenderedGear = NightCombatItemManager.NightGearType.None;
             _lastDisplayedEnergy = -1;
             _lastPoweredOn = false;
+        }
+
+        private void HandleHideHudButtonClicked()
+        {
+            SetCollapsed(!_isCollapsed, immediate: false);
+        }
+
+        public void SetCollapsed(bool collapsed, bool immediate = false)
+        {
+            _isCollapsed = collapsed;
+            ApplyHideButtonRotation();
+
+            if (immediate && _panelRect != null && _hasCapturedShownPos)
+            {
+                _panelRect.anchoredPosition = GetTargetPanelAnchoredPos();
+            }
+        }
+
+        private Vector2 GetTargetPanelAnchoredPos()
+        {
+            return _isCollapsed
+                ? new Vector2(_shownPanelAnchoredPos.x + hiddenSlideOffsetX, _shownPanelAnchoredPos.y)
+                : _shownPanelAnchoredPos;
+        }
+
+        private void ApplyHideButtonRotation()
+        {
+            if (hideHudButton == null) return;
+            RectTransform btnRect = hideHudButton.transform as RectTransform;
+            if (btnRect == null) return;
+
+            Vector3 euler = btnRect.localEulerAngles;
+            euler.z = _isCollapsed ? hiddenButtonRotationZ : shownButtonRotationZ;
+            btnRect.localEulerAngles = euler;
+        }
+
+        private void UpdateSlideAnimation()
+        {
+            if (_panelRect == null || !_hasCapturedShownPos || panelRoot == null || !panelRoot.activeSelf) return;
+
+            Vector2 target = GetTargetPanelAnchoredPos();
+            Vector2 current = _panelRect.anchoredPosition;
+            if ((target - current).sqrMagnitude <= 0.04f)
+            {
+                _panelRect.anchoredPosition = target;
+                return;
+            }
+
+            float t = 1f - Mathf.Exp(-slideLerpSpeed * Time.unscaledDeltaTime);
+            _panelRect.anchoredPosition = Vector2.Lerp(current, target, t);
         }
 
         private void HandleToggleButtonClicked()
@@ -151,6 +244,7 @@ namespace TheLastEmpire
         private void Update()
         {
             RefreshDisplay();
+            UpdateSlideAnimation();
         }
 
         public void RefreshDisplay()
@@ -189,6 +283,10 @@ namespace TheLastEmpire
             if (gearChanged)
             {
                 _lastRenderedGear = gear;
+                if (_isCollapsed)
+                {
+                    SetCollapsed(false, immediate: false);
+                }
                 string itemName = NightCombatItemManager.GetItemNameForGear(gear);
 
                 if (titleText != null)
