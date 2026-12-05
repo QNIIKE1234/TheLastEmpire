@@ -25,10 +25,22 @@ namespace TheLastEmpire
         public const string ItemThermalBioVisor = "Thermal Bio-Visor";
         public const string ItemUVFlashbang = "UV Flashbang";
 
-        public const float FlashlightDuration = 75f;
-        public const float NvgDuration = 60f;
-        public const float SignalFlareDuration = 30f;
-        public const float ThermalVisorDuration = 45f;
+        public enum NightGearType
+        {
+            None = 0,
+            NightVisionGoggles = 1,
+            ThermalBioVisor = 2,
+            TacticalFlashlight = 3
+        }
+
+        public const float MaxGearEnergy = 100f;
+        public const float VisorSecondsPerEnergyUnit = 4f;       // 4 seconds = -1 unit (100 units = 400s)
+        public const float FlashlightSecondsPerEnergyUnit = 6f;  // 6 seconds = -1% (100% = 600s)
+
+        public const float FlashlightDuration = MaxGearEnergy * FlashlightSecondsPerEnergyUnit;
+        public const float NvgDuration = MaxGearEnergy * VisorSecondsPerEnergyUnit;
+        public const float SignalFlareDuration = 120f; // 2 minutes per stage, then disappears
+        public const float ThermalVisorDuration = MaxGearEnergy * VisorSecondsPerEnergyUnit;
         public const float UvFlashbangStunDuration = 3.5f;
         public const float UvFlashbangRadius = 8.5f;
 
@@ -37,24 +49,40 @@ namespace TheLastEmpire
         private static readonly int PropRedFlareStrength = Shader.PropertyToID("_GlobalRedFlareStrength");
         private static readonly int PropFlashbangStrength = Shader.PropertyToID("_GlobalFlashbangStrength");
 
-        // Active effect timers
+        // Energy pools (0..100) + power toggles for NightVision_HUD devices
+        public float NvgEnergy { get; private set; }
+        public float ThermalVisorEnergy { get; private set; }
+        public float FlashlightEnergy { get; private set; }
+        public NightGearType DisplayedGearType { get; private set; } = NightGearType.None;
+
+        private bool _nvgPowerOn;
+        private bool _thermalPowerOn;
+        private bool _flashlightPowerOn;
+        private NightVisionHUDController _nightVisionHud;
+
+        // Active effect timers (kept synced with energy pools for backward compatibility across all systems)
         public float FlashlightTimer { get; private set; }
         public float NvgTimer { get; private set; }
         public float RedFlareTimer { get; private set; }
         public float ThermalVisorTimer { get; private set; }
         public float FlashbangTimer { get; private set; }
 
-        public bool IsFlashlightActive => FlashlightTimer > 0f;
-        public bool IsNvgActive => NvgTimer > 0f;
+        public bool IsFlashlightActive => _flashlightPowerOn && FlashlightEnergy > 0f;
+        public bool IsNvgActive => _nvgPowerOn && NvgEnergy > 0f;
         public bool IsRedFlareActive => RedFlareTimer > 0f;
-        public bool IsThermalVisorActive => ThermalVisorTimer > 0f;
-        public bool HasScreenOverlayVisual => IsNvgActive || IsRedFlareActive || FlashbangTimer > 0f;
+        public bool IsThermalVisorActive => _thermalPowerOn && ThermalVisorEnergy > 0f;
+        public bool HasScreenOverlayVisual => IsNvgActive || FlashbangTimer > 0f;
 
         // 3D Lights & Sky Flare VFX
         private Light _flashlightSpot;
         private GameObject _flashlightObj;
         private Light _redSkyFlareLight;
+        private Light _redSkyFlareSpotLight;
         private GameObject _redSkyFlareRoot;
+        private GameObject _redSkyFlareGroundPool;
+        private Material _redSkyFlareGroundMat;
+        private Texture2D _redSkyFlareRadialTex;
+        private Coroutine _redSkyFlareCoroutine;
         private float _dazzleTickTimer;
 
         // Smooth shader ramps
@@ -132,6 +160,14 @@ namespace TheLastEmpire
 
         public void ResetAllNightCombatEffects()
         {
+            NvgEnergy = 0f;
+            ThermalVisorEnergy = 0f;
+            FlashlightEnergy = 0f;
+            _nvgPowerOn = false;
+            _thermalPowerOn = false;
+            _flashlightPowerOn = false;
+            DisplayedGearType = NightGearType.None;
+
             FlashlightTimer = 0f;
             NvgTimer = 0f;
             RedFlareTimer = 0f;
@@ -153,10 +189,13 @@ namespace TheLastEmpire
             CleanupSkyFlare();
             CleanupFlashlight();
             ResetShaderGlobals();
+            _nightVisionHud?.HidePanelImmediate();
         }
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            _nightVisionHud = null;
+
             if (!IsGameplaySceneActive())
             {
                 // Returning to MainMenu or any non-gameplay scene: wipe NVG green overlay, Thermal, Flashlight, Flare & Flashbang!
@@ -172,6 +211,7 @@ namespace TheLastEmpire
             CleanupSkyFlare();
             CleanupFlashlight();
             ResetShaderGlobals();
+            EnsureNightVisionHudBound();
         }
 
         private static void ResetShaderGlobals()
@@ -204,38 +244,60 @@ namespace TheLastEmpire
 
             if (string.Equals(n, ItemTacticalFlashlight, StringComparison.OrdinalIgnoreCase))
             {
+                FlashlightEnergy = MaxGearEnergy;
+                _flashlightPowerOn = true;
                 FlashlightTimer = FlashlightDuration;
-                ShowToast($"TACTICAL FLASHLIGHT ON ({FlashlightDuration:F0}s)", new Color(1f, 0.94f, 0.65f));
+                DisplayedGearType = NightGearType.TacticalFlashlight;
+                EnsureNightVisionHudBound();
+                _nightVisionHud?.RefreshDisplay();
+                ShowToast("TACTICAL FLASHLIGHT ON (100/100)", new Color(1f, 0.94f, 0.65f));
                 return true;
             }
 
             if (string.Equals(n, ItemNightVisionGoggles, StringComparison.OrdinalIgnoreCase))
             {
+                NvgEnergy = MaxGearEnergy;
+                _nvgPowerOn = true;
+                _thermalPowerOn = false; // Only 1 visor worn on face at a time
                 NvgTimer = NvgDuration;
-                ShowToast($"NIGHT VISION GOGGLES ACTIVE ({NvgDuration:F0}s | +15% CRIT)", new Color(0.32f, 1f, 0.45f));
+                ThermalVisorTimer = 0f;
+                DisplayedGearType = NightGearType.NightVisionGoggles;
+                EnsureNightVisionHudBound();
+                _nightVisionHud?.RefreshDisplay();
+                ShowToast("NIGHT VISION GOGGLES ACTIVE (100/100 | +15% CRIT)", new Color(0.32f, 1f, 0.45f));
                 return true;
             }
 
             if (string.Equals(n, ItemSignalFlare, StringComparison.OrdinalIgnoreCase))
             {
                 Vector3 launchPos = user.transform.position + Vector3.up * 1.1f;
-                ActivateRedSkyFlareLocal(launchPos, SignalFlareDuration);
                 int sx = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerX : 64;
                 int sy = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerY : 64;
                 int interiorId = BuildingInteriorManager.CurrentInteriorId;
-                if (EmpireNetworkManager.IsOnlineHost)
+                _lastLocalStageX = sx;
+                _lastLocalStageY = sy;
+                _lastLocalInteriorId = interiorId;
+                ActivateRedSkyFlareLocal(launchPos, SignalFlareDuration, alreadyInSky: false);
+                if (!EmpireNetworkManager.IsOnlineClient)
                 {
                     RecordHostActiveStageFlare(sx, sy, interiorId, launchPos, SignalFlareDuration);
                 }
                 BroadcastNightCombatEffectToCoop(effectType: 1, launchPos, SignalFlareDuration);
-                ShowToast($"RED SIGNAL FLARE LAUNCHED! ({SignalFlareDuration:F0}s | +15% DMG)", new Color(1f, 0.30f, 0.28f));
+                ShowToast("RED SIGNAL FLARE LAUNCHED! (2m | +15% DMG)", new Color(1f, 0.30f, 0.28f));
                 return true;
             }
 
             if (string.Equals(n, ItemThermalBioVisor, StringComparison.OrdinalIgnoreCase))
             {
+                ThermalVisorEnergy = MaxGearEnergy;
+                _thermalPowerOn = true;
+                _nvgPowerOn = false; // Switch cleanly from green NVG to Thermal Bio-Visor
                 ThermalVisorTimer = ThermalVisorDuration;
-                ShowToast($"THERMAL BIO-VISOR ONLINE ({ThermalVisorDuration:F0}s | +20% VS ALIENS)", new Color(1f, 0.56f, 0.18f));
+                NvgTimer = 0f;
+                DisplayedGearType = NightGearType.ThermalBioVisor;
+                EnsureNightVisionHudBound();
+                _nightVisionHud?.RefreshDisplay();
+                ShowToast("THERMAL BIO-VISOR ONLINE (100/100 | +20% VS ALIENS)", new Color(1f, 0.56f, 0.18f));
                 return true;
             }
 
@@ -253,6 +315,119 @@ namespace TheLastEmpire
             }
 
             return false;
+        }
+
+        // =========================================================================
+        //  NIGHTVISION_HUD ENERGY & POWER TOGGLE API
+        // =========================================================================
+
+        public static string GetItemNameForGear(NightGearType gear)
+        {
+            switch (gear)
+            {
+                case NightGearType.NightVisionGoggles: return ItemNightVisionGoggles;
+                case NightGearType.ThermalBioVisor:    return ItemThermalBioVisor;
+                case NightGearType.TacticalFlashlight: return ItemTacticalFlashlight;
+                default: return string.Empty;
+            }
+        }
+
+        public float GetGearEnergy(NightGearType gear)
+        {
+            switch (gear)
+            {
+                case NightGearType.NightVisionGoggles: return NvgEnergy;
+                case NightGearType.ThermalBioVisor:    return ThermalVisorEnergy;
+                case NightGearType.TacticalFlashlight: return FlashlightEnergy;
+                default: return 0f;
+            }
+        }
+
+        public bool IsGearPoweredOn(NightGearType gear)
+        {
+            switch (gear)
+            {
+                case NightGearType.NightVisionGoggles: return IsNvgActive;
+                case NightGearType.ThermalBioVisor:    return IsThermalVisorActive;
+                case NightGearType.TacticalFlashlight: return IsFlashlightActive;
+                default: return false;
+            }
+        }
+
+        public void ToggleDisplayedGearPower()
+        {
+            switch (DisplayedGearType)
+            {
+                case NightGearType.NightVisionGoggles:
+                    if (NvgEnergy <= 0f) return;
+                    _nvgPowerOn = !_nvgPowerOn;
+                    if (_nvgPowerOn) _thermalPowerOn = false;
+                    NvgTimer = IsNvgActive ? NvgEnergy * VisorSecondsPerEnergyUnit : 0f;
+                    ThermalVisorTimer = IsThermalVisorActive ? ThermalVisorEnergy * VisorSecondsPerEnergyUnit : 0f;
+                    break;
+
+                case NightGearType.ThermalBioVisor:
+                    if (ThermalVisorEnergy <= 0f) return;
+                    _thermalPowerOn = !_thermalPowerOn;
+                    if (_thermalPowerOn) _nvgPowerOn = false;
+                    ThermalVisorTimer = IsThermalVisorActive ? ThermalVisorEnergy * VisorSecondsPerEnergyUnit : 0f;
+                    NvgTimer = IsNvgActive ? NvgEnergy * VisorSecondsPerEnergyUnit : 0f;
+                    break;
+
+                case NightGearType.TacticalFlashlight:
+                    if (FlashlightEnergy <= 0f) return;
+                    _flashlightPowerOn = !_flashlightPowerOn;
+                    FlashlightTimer = IsFlashlightActive ? FlashlightEnergy * FlashlightSecondsPerEnergyUnit : 0f;
+                    break;
+            }
+        }
+
+        private NightGearType PickFallbackDisplayedGear()
+        {
+            if (IsNvgActive) return NightGearType.NightVisionGoggles;
+            if (IsThermalVisorActive) return NightGearType.ThermalBioVisor;
+            if (IsFlashlightActive) return NightGearType.TacticalFlashlight;
+            if (NvgEnergy > 0.001f) return NightGearType.NightVisionGoggles;
+            if (ThermalVisorEnergy > 0.001f) return NightGearType.ThermalBioVisor;
+            if (FlashlightEnergy > 0.001f) return NightGearType.TacticalFlashlight;
+            return NightGearType.None;
+        }
+
+        private float _nextHudSearchTime;
+
+        private void EnsureNightVisionHudBound()
+        {
+            if (_nightVisionHud != null) return;
+
+            if (NightVisionHUDController.Instance != null)
+            {
+                _nightVisionHud = NightVisionHUDController.Instance;
+                _nightVisionHud.BindUIReferences();
+                return;
+            }
+
+            if (Time.unscaledTime < _nextHudSearchTime) return;
+            _nextHudSearchTime = Time.unscaledTime + 0.5f;
+
+            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int c = 0; c < canvases.Length; c++)
+            {
+                if (canvases[c] == null) continue;
+                Transform[] all = canvases[c].GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && all[i].name.Equals("NightVision_HUD", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _nightVisionHud = all[i].GetComponent<NightVisionHUDController>();
+                        if (_nightVisionHud == null)
+                        {
+                            _nightVisionHud = all[i].gameObject.AddComponent<NightVisionHUDController>();
+                        }
+                        _nightVisionHud.BindUIReferences();
+                        return;
+                    }
+                }
+            }
         }
 
         // =========================================================================
@@ -481,8 +656,14 @@ namespace TheLastEmpire
 
             if (effectType == 1)
             {
+                // Sync local stage tracker before activating so Update() never mistakes a late-entry sync for a stage departure!
+                _lastLocalStageX = myX;
+                _lastLocalStageY = myY;
+                _lastLocalInteriorId = myInt;
+
                 bool alreadyActive = RedFlareTimer > 0.5f;
-                ActivateRedSkyFlareLocal(pos, effectiveDuration);
+                bool alreadyInSky = senderClientId == ulong.MaxValue || effectiveDuration < SignalFlareDuration - 2f;
+                ActivateRedSkyFlareLocal(pos, effectiveDuration, alreadyInSky);
                 if (!alreadyActive && senderClientId != ulong.MaxValue)
                 {
                     ShowToast("TEAMMATE LAUNCHED RED SIGNAL FLARE!", new Color(1f, 0.35f, 0.30f));
@@ -500,32 +681,34 @@ namespace TheLastEmpire
         //  SIGNAL FLARE (SHOOT INTO SKY -> OVERHEAD RED PARACHUTE FLARE!)
         // =========================================================================
 
-        private void ActivateRedSkyFlareLocal(Vector3 launchPos, float duration)
+        private void ActivateRedSkyFlareLocal(Vector3 launchPos, float duration, bool alreadyInSky = false)
         {
-            RedFlareTimer = Mathf.Max(RedFlareTimer, duration);
-            StartCoroutine(LaunchRedSkyFlareRoutine(launchPos, duration));
+            RedFlareTimer = Mathf.Clamp(duration, 0f, SignalFlareDuration);
+            CleanupSkyFlare();
+            _redSkyFlareCoroutine = StartCoroutine(LaunchRedSkyFlareRoutine(launchPos, RedFlareTimer, alreadyInSky));
         }
 
-        private IEnumerator LaunchRedSkyFlareRoutine(Vector3 launchPos, float duration)
+        private IEnumerator LaunchRedSkyFlareRoutine(Vector3 launchPos, float duration, bool alreadyInSky)
         {
-            CleanupSkyFlare();
-
             _redSkyFlareRoot = new GameObject("RedSkySignalFlare");
-            _redSkyFlareRoot.transform.position = launchPos;
+            Vector3 apexPos = new Vector3(launchPos.x, 10.5f, launchPos.z);
+            Vector3 endPos = new Vector3(launchPos.x, 5.8f, launchPos.z);
+            float initialProgress = alreadyInSky ? Mathf.Clamp01(1f - (duration / SignalFlareDuration)) : 0f;
+            _redSkyFlareRoot.transform.position = alreadyInSky ? Vector3.Lerp(apexPos, endPos, initialProgress) : launchPos;
 
-            // Glowing red flare core sphere
+            // Glowing red flare core sphere + overhead downward light rig
             GameObject core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             core.name = "FlareCore";
             Collider c = core.GetComponent<Collider>();
             if (c != null) Destroy(c);
             core.transform.SetParent(_redSkyFlareRoot.transform, false);
-            core.transform.localScale = Vector3.one * 0.42f;
+            core.transform.localScale = Vector3.one * 0.48f;
 
             Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
             Material coreMat = unlit != null ? new Material(unlit) : null;
             if (coreMat != null)
             {
-                Color brightRed = new Color(1f, 0.20f, 0.14f, 1f);
+                Color brightRed = new Color(1f, 0.28f, 0.18f, 1f);
                 coreMat.color = brightRed;
                 if (coreMat.HasProperty("_BaseColor")) coreMat.SetColor("_BaseColor", brightRed);
                 Renderer r = core.GetComponent<Renderer>();
@@ -536,20 +719,35 @@ namespace TheLastEmpire
                 }
             }
 
-            // Overhead crimson-red PointLight illuminating the entire ground stage!
-            GameObject lightObj = new GameObject("RedSkyFlareLight");
+            // 1. Primary downward-aimed Overhead Crimson SpotLight casting real 3D red light straight onto the ground
+            GameObject spotObj = new GameObject("RedSkyFlareSpotLight");
+            spotObj.transform.SetParent(_redSkyFlareRoot.transform, false);
+            spotObj.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // Shine straight down onto the ground
+            _redSkyFlareSpotLight = spotObj.AddComponent<Light>();
+            _redSkyFlareSpotLight.type = LightType.Spot;
+            _redSkyFlareSpotLight.color = new Color(1f, 0.18f, 0.14f);
+            _redSkyFlareSpotLight.spotAngle = 122f;
+            _redSkyFlareSpotLight.innerSpotAngle = 68f;
+            _redSkyFlareSpotLight.range = 34f;
+            _redSkyFlareSpotLight.intensity = 42f;
+            _redSkyFlareSpotLight.shadows = LightShadows.None;
+
+            // 2. Wide overhead PointLight fill so walls, vehicles, and enemies catch crimson rim-light
+            GameObject lightObj = new GameObject("RedSkyFlarePointLight");
             lightObj.transform.SetParent(_redSkyFlareRoot.transform, false);
             _redSkyFlareLight = lightObj.AddComponent<Light>();
             _redSkyFlareLight.type = LightType.Point;
-            _redSkyFlareLight.color = new Color(1f, 0.18f, 0.14f);
+            _redSkyFlareLight.color = new Color(1f, 0.20f, 0.14f);
             _redSkyFlareLight.range = 42f;
-            _redSkyFlareLight.intensity = 7.5f;
+            _redSkyFlareLight.intensity = 18f;
             _redSkyFlareLight.shadows = LightShadows.None;
 
-            // Phase 1: Shoot straight UP into the night sky (0.65s) with bright red spark trail!
-            float launchDuration = 0.65f;
+            // 3. Soft radial crimson light pool projected onto the ground beneath the sky flare
+            CreateFlareGroundPool(new Vector3(launchPos.x, 0.055f, launchPos.z));
+
+            // Phase 1: Shoot straight UP into the night sky (0.65s) with bright red spark trail (skipped on late-entry/re-entry)
+            float launchDuration = alreadyInSky ? 0f : 0.65f;
             float elapsed = 0f;
-            Vector3 apexPos = new Vector3(launchPos.x, 12.0f, launchPos.z);
             float sparkTimer = 0f;
 
             while (elapsed < launchDuration && _redSkyFlareRoot != null)
@@ -557,41 +755,51 @@ namespace TheLastEmpire
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / launchDuration);
                 float easeOut = 1f - Mathf.Pow(1f - t, 2.5f);
-                _redSkyFlareRoot.transform.position = Vector3.Lerp(launchPos, apexPos, easeOut);
-                _redSkyFlareLight.intensity = Mathf.Lerp(4.0f, 10.5f, easeOut);
+                Vector3 curPos = Vector3.Lerp(launchPos, apexPos, easeOut);
+                _redSkyFlareRoot.transform.position = curPos;
+                if (_redSkyFlareSpotLight != null) _redSkyFlareSpotLight.intensity = Mathf.Lerp(12f, 48f, easeOut);
+                if (_redSkyFlareLight != null) _redSkyFlareLight.intensity = Mathf.Lerp(6f, 20f, easeOut);
+                UpdateFlareGroundPool(curPos, Mathf.Lerp(6f, 22f, easeOut), Mathf.Lerp(0.18f, 0.42f, easeOut));
 
                 sparkTimer -= Time.deltaTime;
                 if (sparkTimer <= 0f)
                 {
                     sparkTimer = 0.04f;
-                    SpawnFlareSpark(_redSkyFlareRoot.transform.position, new Color(1f, 0.25f, 0.15f, 0.9f), 0.22f, 0.45f);
+                    SpawnFlareSpark(curPos, new Color(1f, 0.25f, 0.15f, 0.9f), 0.22f, 0.45f);
                 }
                 yield return null;
             }
 
-            // Phase 2: Burst flare canopy & slowly drift downward while bathing the stage in crimson-red light!
+            // Phase 2: Burst flare canopy & slowly drift downward while shining crimson-red light down onto the ground!
             if (_redSkyFlareRoot != null)
             {
-                for (int b = 0; b < 8; b++)
+                if (!alreadyInSky)
                 {
-                    SpawnFlareSpark(apexPos + UnityEngine.Random.insideUnitSphere * 0.6f, new Color(1f, 0.35f, 0.18f, 0.95f), 0.34f, 0.75f);
+                    for (int b = 0; b < 8; b++)
+                    {
+                        SpawnFlareSpark(apexPos + UnityEngine.Random.insideUnitSphere * 0.6f, new Color(1f, 0.35f, 0.18f, 0.95f), 0.34f, 0.75f);
+                    }
                 }
 
                 float burnElapsed = 0f;
-                float burnDuration = Mathf.Max(1f, duration - launchDuration);
-                Vector3 endPos = new Vector3(launchPos.x, 6.2f, launchPos.z);
+                float burnDuration = Mathf.Max(0.5f, duration - launchDuration);
+                Vector3 startHoverPos = alreadyInSky ? Vector3.Lerp(apexPos, endPos, initialProgress) : apexPos;
 
                 while (burnElapsed < burnDuration && _redSkyFlareRoot != null && RedFlareTimer > 0f)
                 {
                     burnElapsed += Time.deltaTime;
                     float bt = Mathf.Clamp01(burnElapsed / burnDuration);
-                    Vector3 curP = Vector3.Lerp(apexPos, endPos, bt);
+                    Vector3 curP = Vector3.Lerp(startHoverPos, endPos, bt);
                     curP.x += Mathf.Sin(burnElapsed * 1.3f) * 0.45f;
                     _redSkyFlareRoot.transform.position = curP;
 
-                    float flicker = 8.5f + Mathf.Sin(burnElapsed * 14f) * 1.4f + Mathf.Cos(burnElapsed * 23f) * 0.8f;
-                    float fadeOut = bt > 0.88f ? (1f - (bt - 0.88f) / 0.12f) : 1f;
-                    _redSkyFlareLight.intensity = flicker * fadeOut;
+                    float wave = 1f + Mathf.Sin(burnElapsed * 14f) * 0.14f + Mathf.Cos(burnElapsed * 23f) * 0.08f;
+                    float totalRemaining = burnDuration - burnElapsed;
+                    float fadeOut = totalRemaining < 3.0f ? Mathf.Clamp01(totalRemaining / 3.0f) : 1f;
+                    if (_redSkyFlareSpotLight != null) _redSkyFlareSpotLight.intensity = 46f * wave * fadeOut;
+                    if (_redSkyFlareLight != null) _redSkyFlareLight.intensity = 19f * wave * fadeOut;
+                    float poolScale = Mathf.Lerp(23f, 17f, Mathf.Lerp(initialProgress, 1f, bt)) * (0.96f + 0.04f * wave);
+                    UpdateFlareGroundPool(curP, poolScale, 0.36f * wave * fadeOut);
 
                     sparkTimer -= Time.deltaTime;
                     if (sparkTimer <= 0f)
@@ -604,7 +812,79 @@ namespace TheLastEmpire
             }
 
             if (coreMat != null) Destroy(coreMat);
+            _redSkyFlareCoroutine = null;
             CleanupSkyFlare();
+        }
+
+        private void CreateFlareGroundPool(Vector3 floorPos)
+        {
+            if (_redSkyFlareRadialTex == null)
+            {
+                const int texSize = 128;
+                _redSkyFlareRadialTex = new Texture2D(texSize, texSize, TextureFormat.RGBA32, false);
+                _redSkyFlareRadialTex.wrapMode = TextureWrapMode.Clamp;
+                Color[] pixels = new Color[texSize * texSize];
+                float half = (texSize - 1) * 0.5f;
+                for (int y = 0; y < texSize; y++)
+                {
+                    for (int x = 0; x < texSize; x++)
+                    {
+                        float nx = (x - half) / half;
+                        float ny = (y - half) / half;
+                        float dist = Mathf.Sqrt(nx * nx + ny * ny);
+                        float a = Mathf.Clamp01(1f - dist);
+                        a = a * a * (0.65f + 0.35f * a);
+                        pixels[y * texSize + x] = new Color(1f, 0.24f, 0.16f, a);
+                    }
+                }
+                _redSkyFlareRadialTex.SetPixels(pixels);
+                _redSkyFlareRadialTex.Apply(false, true);
+            }
+
+            _redSkyFlareGroundPool = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            _redSkyFlareGroundPool.name = "RedSkyFlareGroundPool";
+            Collider col = _redSkyFlareGroundPool.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            _redSkyFlareGroundPool.transform.position = floorPos;
+            _redSkyFlareGroundPool.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            _redSkyFlareGroundPool.transform.localScale = Vector3.one * 18f;
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                     ?? Shader.Find("Particles/Standard Unlit")
+                     ?? Shader.Find("Sprites/Default");
+            if (sh != null)
+            {
+                _redSkyFlareGroundMat = new Material(sh);
+                if (_redSkyFlareGroundMat.HasProperty("_BaseMap")) _redSkyFlareGroundMat.SetTexture("_BaseMap", _redSkyFlareRadialTex);
+                if (_redSkyFlareGroundMat.HasProperty("_MainTex")) _redSkyFlareGroundMat.SetTexture("_MainTex", _redSkyFlareRadialTex);
+                if (_redSkyFlareGroundMat.HasProperty("_Surface")) _redSkyFlareGroundMat.SetFloat("_Surface", 1f);
+                if (_redSkyFlareGroundMat.HasProperty("_Blend")) _redSkyFlareGroundMat.SetFloat("_Blend", 2f); // Additive
+                if (_redSkyFlareGroundMat.HasProperty("_SrcBlend")) _redSkyFlareGroundMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (_redSkyFlareGroundMat.HasProperty("_DstBlend")) _redSkyFlareGroundMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                if (_redSkyFlareGroundMat.HasProperty("_ZWrite")) _redSkyFlareGroundMat.SetFloat("_ZWrite", 0f);
+                _redSkyFlareGroundMat.renderQueue = 3020;
+
+                Renderer rend = _redSkyFlareGroundPool.GetComponent<Renderer>();
+                if (rend != null)
+                {
+                    rend.sharedMaterial = _redSkyFlareGroundMat;
+                    rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    rend.receiveShadows = false;
+                }
+            }
+        }
+
+        private void UpdateFlareGroundPool(Vector3 skyPos, float diameter, float alpha)
+        {
+            if (_redSkyFlareGroundPool == null) return;
+            _redSkyFlareGroundPool.transform.position = new Vector3(skyPos.x, 0.055f, skyPos.z);
+            _redSkyFlareGroundPool.transform.localScale = new Vector3(diameter, diameter, 1f);
+            if (_redSkyFlareGroundMat != null)
+            {
+                Color c = new Color(1f, 0.22f, 0.14f, Mathf.Clamp01(alpha));
+                if (_redSkyFlareGroundMat.HasProperty("_BaseColor")) _redSkyFlareGroundMat.SetColor("_BaseColor", c);
+                if (_redSkyFlareGroundMat.HasProperty("_Color")) _redSkyFlareGroundMat.SetColor("_Color", c);
+            }
         }
 
         private void SpawnFlareSpark(Vector3 pos, Color color, float size, float lifetime)
@@ -788,12 +1068,86 @@ namespace TheLastEmpire
 
             float dt = Time.deltaTime;
 
-            if (FlashlightTimer > 0f) FlashlightTimer = Mathf.Max(0f, FlashlightTimer - dt);
-            if (NvgTimer > 0f) NvgTimer = Mathf.Max(0f, NvgTimer - dt);
+            EnsureNightVisionHudBound();
+
+            // Drain active wearable optics & flashlight energy at exact rates:
+            // - Night Vision Goggles & Thermal Bio-Visor: 4 seconds = -1 unit (100/100 -> 400s)
+            // - Tactical Flashlight:                      6 seconds = -1%    (100/100 -> 600s)
+            if (_nvgPowerOn && NvgEnergy > 0f)
+            {
+                NvgEnergy = Mathf.Max(0f, NvgEnergy - dt / VisorSecondsPerEnergyUnit);
+                if (NvgEnergy <= 0f)
+                {
+                    _nvgPowerOn = false;
+                    ShowToast("NIGHT VISION BATTERY DEPLETED", new Color(0.95f, 0.35f, 0.30f));
+                }
+            }
+
+            if (_thermalPowerOn && ThermalVisorEnergy > 0f)
+            {
+                ThermalVisorEnergy = Mathf.Max(0f, ThermalVisorEnergy - dt / VisorSecondsPerEnergyUnit);
+                if (ThermalVisorEnergy <= 0f)
+                {
+                    _thermalPowerOn = false;
+                    ShowToast("THERMAL VISOR BATTERY DEPLETED", new Color(0.95f, 0.35f, 0.30f));
+                }
+            }
+
+            if (_flashlightPowerOn && FlashlightEnergy > 0f)
+            {
+                FlashlightEnergy = Mathf.Max(0f, FlashlightEnergy - dt / FlashlightSecondsPerEnergyUnit);
+                if (FlashlightEnergy <= 0f)
+                {
+                    _flashlightPowerOn = false;
+                    ShowToast("FLASHLIGHT BATTERY DEPLETED", new Color(0.95f, 0.35f, 0.30f));
+                }
+            }
+
+            // Keep legacy timer properties in sync with live energy
+            NvgTimer = IsNvgActive ? NvgEnergy * VisorSecondsPerEnergyUnit : 0f;
+            ThermalVisorTimer = IsThermalVisorActive ? ThermalVisorEnergy * VisorSecondsPerEnergyUnit : 0f;
+            FlashlightTimer = IsFlashlightActive ? FlashlightEnergy * FlashlightSecondsPerEnergyUnit : 0f;
+
+            // If currently displayed gear ran out of battery, seamlessly fall back to any other charged gear
+            if (DisplayedGearType != NightGearType.None && GetGearEnergy(DisplayedGearType) <= 0.001f)
+            {
+                DisplayedGearType = PickFallbackDisplayedGear();
+            }
+
             if (RedFlareTimer > 0f) RedFlareTimer = Mathf.Max(0f, RedFlareTimer - dt);
-            if (ThermalVisorTimer > 0f) ThermalVisorTimer = Mathf.Max(0f, ThermalVisorTimer - dt);
             if (FlashbangTimer > 0f) FlashbangTimer = Mathf.Max(0f, FlashbangTimer - dt);
             if (_toastTimer > 0f) _toastTimer = Mathf.Max(0f, _toastTimer - Time.unscaledDeltaTime);
+
+            // Stage-bound Red Sky Flare check FIRST (before pushing shader uniforms!)
+            // Leaving a flared stage or entering/exiting a building immediately clears the flare with 0 fade carry-over.
+            int curStageX = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerX : 64;
+            int curStageY = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerY : 64;
+            int curInteriorId = BuildingInteriorManager.CurrentInteriorId;
+            if (_lastLocalStageX != int.MinValue &&
+                (_lastLocalStageX != curStageX || _lastLocalStageY != curStageY || _lastLocalInteriorId != curInteriorId))
+            {
+                RedFlareTimer = 0f;
+                _redFlareAlpha = 0f;
+                CleanupSkyFlare();
+
+                // Restore flare only if this exact stage still has remaining time within its 2-minute window (Solo & Host)
+                if (!EmpireNetworkManager.IsOnlineClient &&
+                    _hostActiveStageFlares.TryGetValue((curStageX, curStageY, curInteriorId), out ActiveStageFlareEntry cachedFlare))
+                {
+                    float rem = cachedFlare.ExpireUnscaledTime - Time.unscaledTime;
+                    if (rem > 0.5f)
+                    {
+                        ActivateRedSkyFlareLocal(cachedFlare.Position, rem, alreadyInSky: true);
+                    }
+                    else
+                    {
+                        _hostActiveStageFlares.Remove((curStageX, curStageY, curInteriorId));
+                    }
+                }
+            }
+            _lastLocalStageX = curStageX;
+            _lastLocalStageY = curStageY;
+            _lastLocalInteriorId = curInteriorId;
 
             // Smooth fade curves
             _flashlightAlpha = Mathf.MoveTowards(_flashlightAlpha, IsFlashlightActive ? 1f : 0f, dt * 4.5f);
@@ -807,31 +1161,6 @@ namespace TheLastEmpire
             Shader.SetGlobalFloat(PropNvgStrength, _nvgAlpha);
             Shader.SetGlobalFloat(PropRedFlareStrength, _redFlareAlpha);
             Shader.SetGlobalFloat(PropFlashbangStrength, _flashbangAlpha);
-
-            // Clear stage-bound Red Sky Flare when local player leaves the flared stage or enters/exits an interior
-            int curStageX = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerX : 64;
-            int curStageY = WorldMapManager.Instance != null ? WorldMapManager.Instance.CurrentPlayerY : 64;
-            int curInteriorId = BuildingInteriorManager.CurrentInteriorId;
-            if (_lastLocalStageX != int.MinValue &&
-                (_lastLocalStageX != curStageX || _lastLocalStageY != curStageY || _lastLocalInteriorId != curInteriorId))
-            {
-                RedFlareTimer = 0f;
-                CleanupSkyFlare();
-
-                // If Host re-entered a stage that still has an active flare in cache, restore it locally
-                if (EmpireNetworkManager.IsOnlineHost &&
-                    _hostActiveStageFlares.TryGetValue((curStageX, curStageY, curInteriorId), out ActiveStageFlareEntry cachedFlare))
-                {
-                    float rem = cachedFlare.ExpireUnscaledTime - Time.unscaledTime;
-                    if (rem > 0.5f)
-                    {
-                        ActivateRedSkyFlareLocal(cachedFlare.Position, rem);
-                    }
-                }
-            }
-            _lastLocalStageX = curStageX;
-            _lastLocalStageY = curStageY;
-            _lastLocalInteriorId = curInteriorId;
 
             // Apply Tactical Flashlight dazzle slow & AlienInvisible reveal every 0.25s
             // (Authoritative on Host/Offline for both local & remote teammates' flashlights; Client runs stealth reveal locally)
@@ -946,11 +1275,27 @@ namespace TheLastEmpire
 
         private void CleanupSkyFlare()
         {
+            if (_redSkyFlareCoroutine != null)
+            {
+                StopCoroutine(_redSkyFlareCoroutine);
+                _redSkyFlareCoroutine = null;
+            }
             if (_redSkyFlareRoot != null)
             {
                 Destroy(_redSkyFlareRoot);
                 _redSkyFlareRoot = null;
                 _redSkyFlareLight = null;
+                _redSkyFlareSpotLight = null;
+            }
+            if (_redSkyFlareGroundPool != null)
+            {
+                Destroy(_redSkyFlareGroundPool);
+                _redSkyFlareGroundPool = null;
+            }
+            if (_redSkyFlareGroundMat != null)
+            {
+                Destroy(_redSkyFlareGroundMat);
+                _redSkyFlareGroundMat = null;
             }
         }
 
@@ -1066,19 +1411,21 @@ namespace TheLastEmpire
             }
 
             // 2. Active Night Combat Buff Timer Pills (Top-Right below clock)
+            // Skip duplicating whichever device is already shown on NightVision_HUD
             if (anyBuff)
             {
+                bool hudShowing = _nightVisionHud != null && DisplayedGearType != NightGearType.None && GetGearEnergy(DisplayedGearType) > 0.001f;
                 float px = Screen.width - 236f;
                 float py = 112f;
 
-                if (IsFlashlightActive)
+                if (IsFlashlightActive && (!hudShowing || DisplayedGearType != NightGearType.TacticalFlashlight))
                 {
-                    DrawBuffPill(new Rect(px, py, 220f, 24f), $"FLASHLIGHT  {FlashlightTimer:F0}s", new Color(1f, 0.90f, 0.45f));
+                    DrawBuffPill(new Rect(px, py, 220f, 24f), $"FLASHLIGHT  {Mathf.CeilToInt(FlashlightEnergy)}/100", new Color(1f, 0.90f, 0.45f));
                     py += 28f;
                 }
-                if (IsNvgActive)
+                if (IsNvgActive && (!hudShowing || DisplayedGearType != NightGearType.NightVisionGoggles))
                 {
-                    DrawBuffPill(new Rect(px, py, 220f, 24f), $"NVG (+15% CRIT)  {NvgTimer:F0}s", new Color(0.30f, 1f, 0.45f));
+                    DrawBuffPill(new Rect(px, py, 220f, 24f), $"NVG (+15% CRIT)  {Mathf.CeilToInt(NvgEnergy)}/100", new Color(0.30f, 1f, 0.45f));
                     py += 28f;
                 }
                 if (IsRedFlareActive)
@@ -1086,9 +1433,9 @@ namespace TheLastEmpire
                     DrawBuffPill(new Rect(px, py, 220f, 24f), $"RED FLARE (+15% DMG)  {RedFlareTimer:F0}s", new Color(1f, 0.30f, 0.25f));
                     py += 28f;
                 }
-                if (IsThermalVisorActive)
+                if (IsThermalVisorActive && (!hudShowing || DisplayedGearType != NightGearType.ThermalBioVisor))
                 {
-                    DrawBuffPill(new Rect(px, py, 220f, 24f), $"THERMAL (+20% ALIEN)  {ThermalVisorTimer:F0}s", new Color(1f, 0.56f, 0.16f));
+                    DrawBuffPill(new Rect(px, py, 220f, 24f), $"THERMAL (+20% ALIEN)  {Mathf.CeilToInt(ThermalVisorEnergy)}/100", new Color(1f, 0.56f, 0.16f));
                 }
             }
 

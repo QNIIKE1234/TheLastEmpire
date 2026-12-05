@@ -137,11 +137,11 @@ Shader "Custom/NightDarknessOverlay"
                 float maxDark = lerp(0.96, _MaxDarkness, hasTorch);
                 float darkness = lerp(maxDark, finalFalloff * maxDark, hasTorch);
 
-                // 4. Overhead Red Signal Flare opens up night darkness across the whole stage!
-                darkness *= (1.0 - redFlare * 0.86);
+                // 4. Overhead Red Signal Flare opens up night darkness across the stage so the 3D red sky light shines cleanly onto the ground!
+                darkness *= (1.0 - redFlare * 0.90);
 
-                // 5. Night Vision Goggles clears all night darkness across the entire screen!
-                darkness *= (1.0 - nvg * 0.96);
+                // 5. Night Vision Goggles completely removes black night darkness fog across the entire screen!
+                darkness *= (1.0 - nvg);
 
                 // 6. UV Flashbang clears darkness completely while flashing!
                 darkness *= (1.0 - flashbang);
@@ -149,24 +149,16 @@ Shader "Custom/NightDarknessOverlay"
                 float3 outRgb = _NightColor.rgb;
                 float outAlpha = darkness * darkAlpha;
 
-                // Blend dramatic Crimson-Red Sky Flare wash across the whole illuminated arena
-                if (redFlare > 0.005)
-                {
-                    float flarePulse = 0.90 + 0.10 * sin(_Time.y * 9.5 + input.uv.y * 3.0);
-                    float3 flareTint = float3(0.92, 0.10, 0.08) * flarePulse;
-                    float flareAlpha = redFlare * 0.26;
-                    outRgb = lerp(outRgb, flareTint, saturate(flareAlpha / max(0.001, outAlpha + flareAlpha)));
-                    outAlpha = saturate(max(outAlpha, flareAlpha));
-                }
+                // Note: Signal Flare uses a real 3D sky SpotLight + PointLight + projected ground pool (no red full-screen tint!)
 
-                // Blend Tactical Phosphor-Green Night Vision Goggles (scanlines + subtle binocular vignette)
+                // Blend ultra-clean Tactical Phosphor-Green NVG (crystal-clear center + subtle corner vignette, zero milky wash!)
                 if (nvg > 0.005)
                 {
-                    float scanline = 0.90 + 0.10 * sin(input.uv.y * 420.0 + _Time.y * 8.0);
-                    float2 vUv = (input.uv - 0.5) * float2(_GlobalAspect * 0.65, 1.0);
-                    float vig = smoothstep(0.45, 0.92, length(vUv));
-                    float3 nvgTint = lerp(float3(0.10, 0.88, 0.30) * scanline, float3(0.01, 0.14, 0.05), vig * 0.78);
-                    float nvgAlpha = nvg * lerp(0.22, 0.52, vig);
+                    float scanline = 0.96 + 0.04 * sin(input.uv.y * 540.0 + _Time.y * 6.0);
+                    float2 vUv = (input.uv - 0.5) * float2(_GlobalAspect * 0.62, 1.0);
+                    float vig = smoothstep(0.55, 0.96, length(vUv));
+                    float3 nvgTint = lerp(float3(0.18, 0.92, 0.36) * scanline, float3(0.01, 0.14, 0.05), vig * 0.85);
+                    float nvgAlpha = nvg * lerp(0.04, 0.26, vig);
                     outRgb = lerp(outRgb, nvgTint, nvg);
                     outAlpha = saturate(max(outAlpha, nvgAlpha));
                 }

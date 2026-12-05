@@ -584,19 +584,19 @@ namespace TheLastEmpire
                 }
 
                 AddNightRecipe("CRAFT_NIGHT_01", NightCombatItemManager.ItemTacticalFlashlight, CraftingCategory.Tools,
-                    "Active (75s): Projects an aim-following tactical light cone through night darkness, reveals cloaked Aliens, dazzles enemies & cuts night Sanity drain by 50%.",
+                    "Active (100/100 Energy, -1% / 6s): Projects an aim-following tactical light cone through night darkness, reveals cloaked Aliens, dazzles enemies & cuts night Sanity drain by 50%.",
                     ("Scrap Metal Plate", 2), ("Torn Copper Wiring", 1), ("Clean Glass Bottle", 1));
 
                 AddNightRecipe("CRAFT_NIGHT_02", NightCombatItemManager.ItemNightVisionGoggles, CraftingCategory.Tools,
-                    "Active (60s): Full-screen phosphor-green Night Vision clearing all darkness, grants Night Sanity immunity & +15% Crit Chance.",
+                    "Active (100/100 Energy, -1 / 4s): Clears all night darkness with bright phosphor-green 3D lighting, grants Night Sanity immunity & +15% Crit Chance.",
                     ("Basic Logic Chip", 1), ("High-Capacity Capacitor", 1), ("Clean Glass Bottle", 2), ("Torn Copper Wiring", 2));
 
                 AddNightRecipe("CRAFT_NIGHT_03", NightCombatItemManager.ItemSignalFlare, CraftingCategory.Consumables,
-                    "Active (30s): Fires a glowing rocket flare high into the sky, illuminating the entire stage in crimson-red light (+15% dmg to enemies, reveals cloaked Aliens, Co-op synced).",
+                    "Active (2m in current stage): Fires a glowing red sky flare shining crimson light down onto the ground (+15% dmg to enemies, reveals cloaked Aliens, Co-op synced).",
                     ("Scrap Steel Pipe", 1), ("Gunpowder Mix", 2), ("Sulfur Powder", 1));
 
                 AddNightRecipe("CRAFT_NIGHT_04", NightCombatItemManager.ItemThermalBioVisor, CraftingCategory.Tools,
-                    "Active (45s): Highlights all enemies through darkness & obstacles with thermal heat trackers, exposes cloaked Aliens 100%, and boosts damage vs Aliens by +20%.",
+                    "Active (100/100 Energy, -1 / 4s): Highlights all enemies through darkness & obstacles with thermal heat trackers, exposes cloaked Aliens 100%, and boosts damage vs Aliens by +20%.",
                     ("Basic Logic Chip", 1), ("Psionic Resonator Gland", 1), ("Phosphorescent Acid Blood", 2));
 
                 AddNightRecipe("CRAFT_NIGHT_05", NightCombatItemManager.ItemUVFlashbang, CraftingCategory.Consumables,

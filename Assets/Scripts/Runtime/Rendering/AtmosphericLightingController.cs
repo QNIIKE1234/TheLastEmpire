@@ -524,12 +524,13 @@ namespace TheLastEmpire
 
         private void SyncWithDayNightCycle()
         {
-            // Keep building interiors crisp and fog-free so the surrounding void stays pure pitch black
-            if (BuildingInteriorManager.IsInsideInterior)
+            // Keep building interiors and active Night Vision Goggles crisp and fog/mist-free
+            bool nvgActive = NightCombatItemManager.Instance != null && NightCombatItemManager.Instance.IsNvgActive;
+            if (BuildingInteriorManager.IsInsideInterior || nvgActive)
             {
                 if (RenderSettings.fog) RenderSettings.fog = false;
                 if (_groundMistObject != null && _groundMistObject.activeSelf) _groundMistObject.SetActive(false);
-                if (_dustParticleSystem != null && _dustParticleSystem.gameObject.activeSelf) _dustParticleSystem.gameObject.SetActive(false);
+                if (BuildingInteriorManager.IsInsideInterior && _dustParticleSystem != null && _dustParticleSystem.gameObject.activeSelf) _dustParticleSystem.gameObject.SetActive(false);
                 return;
             }
             if (_groundMistObject != null && !_groundMistObject.activeSelf && enableGroundMist) _groundMistObject.SetActive(true);

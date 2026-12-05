@@ -519,16 +519,32 @@ namespace TheLastEmpire
             {
                 WeatherManager.Instance.ApplyWeatherLightingModifiers(ref targetAmbient, ref targetIntensity, ref targetColor, ref targetTint);
             }
+
+            // Night Vision Goggles: amplify 3D scene lighting in crisp phosphor-green so enemies, walls, and roads are 100% clear at night
+            if (NightCombatItemManager.Instance != null && NightCombatItemManager.Instance.IsNvgActive)
+            {
+                Color nvgAmbient = new Color(0.46f, 0.68f, 0.50f, 1f);
+                Color nvgSunColor = new Color(0.76f, 1.00f, 0.80f, 1f);
+                Color nvgGroundTint = new Color(0.72f, 1.00f, 0.76f, 1f);
+                float nvgIntensity = Mathf.Max(daySunIntensity * 0.92f, 1.05f);
+
+                targetAmbient = Color.Lerp(targetAmbient, nvgAmbient, 0.92f);
+                targetIntensity = Mathf.Max(targetIntensity, nvgIntensity);
+                targetColor = Color.Lerp(targetColor, nvgSunColor, 0.88f);
+                targetTint = Color.Lerp(targetTint, nvgGroundTint, 0.90f);
+            }
         }
 
         private void UpdateFades()
         {
             float targetDarkness = (_currentPhase == TimePhase.Night) ? 1.0f : 0.0f;
+            bool nvgActive = NightCombatItemManager.Instance != null && NightCombatItemManager.Instance.IsNvgActive;
+            float effectiveFadeSpeed = nvgActive ? Mathf.Max(fadeSpeed, 6.0f) : fadeSpeed;
             GetCurrentLightingTargets(out Color targetAmbient, out float targetIntensity, out Color targetColor, out Color targetTint);
 
             _currentDarknessAlpha = Mathf.MoveTowards(_currentDarknessAlpha, targetDarkness, Time.deltaTime * fadeSpeed);
             _currentDuskAlpha = 0f; // No legacy 2D dusk overlay; Dusk uses modern URP atmospheric sunlight & fog
-            _currentAmbientTint = Color.Lerp(_currentAmbientTint, targetTint, Time.deltaTime * fadeSpeed * 1.5f);
+            _currentAmbientTint = Color.Lerp(_currentAmbientTint, targetTint, Time.deltaTime * effectiveFadeSpeed * 1.5f);
 
             // Smoothly dim Directional Light (Sun) & Ambient Fill
             UpdateSunLight();
@@ -560,8 +576,11 @@ namespace TheLastEmpire
 
             GetCurrentLightingTargets(out Color targetAmbient, out float targetIntensity, out Color targetColor, out Color targetTint);
 
+            bool nvgActive = NightCombatItemManager.Instance != null && NightCombatItemManager.Instance.IsNvgActive;
+            float lightLerpSpeed = nvgActive ? Mathf.Max(fadeSpeed, 6.0f) : fadeSpeed;
+
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, targetAmbient, Time.deltaTime * fadeSpeed);
+            RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, targetAmbient, Time.deltaTime * lightLerpSpeed);
 
             if (sceneDirectionalLight != null)
             {
@@ -570,11 +589,11 @@ namespace TheLastEmpire
                 sceneDirectionalLight.transform.rotation = Quaternion.Slerp(
                     sceneDirectionalLight.transform.rotation,
                     targetRot,
-                    Time.deltaTime * Mathf.Max(2f, fadeSpeed)
+                    Time.deltaTime * Mathf.Max(2f, lightLerpSpeed)
                 );
 
-                sceneDirectionalLight.intensity = Mathf.MoveTowards(sceneDirectionalLight.intensity, targetIntensity, Time.deltaTime * fadeSpeed);
-                sceneDirectionalLight.color = Color.Lerp(sceneDirectionalLight.color, targetColor, Time.deltaTime * fadeSpeed);
+                sceneDirectionalLight.intensity = Mathf.MoveTowards(sceneDirectionalLight.intensity, targetIntensity, Time.deltaTime * lightLerpSpeed);
+                sceneDirectionalLight.color = Color.Lerp(sceneDirectionalLight.color, targetColor, Time.deltaTime * lightLerpSpeed);
             }
         }
 
