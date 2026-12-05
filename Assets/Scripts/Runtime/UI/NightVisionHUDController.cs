@@ -170,7 +170,7 @@ namespace TheLastEmpire
 
             NightCombatItemManager.NightGearType gear = mgr.DisplayedGearType;
             float energy = mgr.GetGearEnergy(gear);
-            if (gear == NightCombatItemManager.NightGearType.None || energy <= 0.001f)
+            if (gear == NightCombatItemManager.NightGearType.None || !mgr.IsGearEquipped(gear) || energy <= 0.001f)
             {
                 HidePanelImmediate();
                 return;
@@ -183,9 +183,10 @@ namespace TheLastEmpire
 
             bool isPowerOn = mgr.IsGearPoweredOn(gear);
             int displayEnergy = Mathf.Clamp(Mathf.CeilToInt(energy), 0, Mathf.RoundToInt(NightCombatItemManager.MaxGearEnergy));
+            bool gearChanged = gear != _lastRenderedGear;
 
             // Update static device identity (icon + title) when device type changes
-            if (gear != _lastRenderedGear)
+            if (gearChanged)
             {
                 _lastRenderedGear = gear;
                 string itemName = NightCombatItemManager.GetItemNameForGear(gear);
@@ -247,7 +248,7 @@ namespace TheLastEmpire
             }
 
             // Update toggle button label: "OFF" when active (click to turn off), "ON" when paused (click to resume)
-            if (isPowerOn != _lastPoweredOn || gear != _lastRenderedGear)
+            if (isPowerOn != _lastPoweredOn || gearChanged)
             {
                 _lastPoweredOn = isPowerOn;
                 if (toggleButtonText != null)

@@ -617,6 +617,19 @@ namespace TheLastEmpire
                 PlayerController player = GetComponent<PlayerController>();
                 if (player != null && !player.PlayerHealth.IsDead && NightCombatItemManager.Instance != null)
                 {
+                    // Wearable night gear (Night Vision Goggles, Thermal Bio-Visor, Tactical Flashlight):
+                    // Toggle equip/remove without deleting the item; item is only consumed once battery reaches 0/100.
+                    if (NightCombatItemManager.IsWearableNightGear(itemData.itemName))
+                    {
+                        if (GetItemCount(itemName) > 0 && NightCombatItemManager.Instance.ToggleEquipWearableGear(itemData.itemName, player))
+                        {
+                            OnInventoryChanged?.Invoke();
+                            return true;
+                        }
+                        return false;
+                    }
+
+                    // One-shot night combat consumables (Signal Flare, UV Flashbang): consume 1 on use.
                     if (RemoveItem(itemName))
                     {
                         NightCombatItemManager.Instance.TryActivateItem(itemData.itemName, player);

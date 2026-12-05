@@ -52,10 +52,14 @@ Shader "Custom/NightDarknessOverlay"
             float _GlobalAspect;              // Screen aspect ratio for circular light
 
             // Night Combat Active Items
-            float4 _GlobalFlashlightDir;      // xy = aspect-corrected normalized aim dir, z = cone length, w = strength (0..1)
-            float _GlobalNvgStrength;         // 0..1 Full-screen tactical green Night Vision Goggles
-            float _GlobalRedFlareStrength;    // 0..1 Overhead sky Signal Flare crimson-red illumination
-            float _GlobalFlashbangStrength;   // 0..1 UV Flashbang white-violet blast flash
+            float4 _GlobalFlashlightDir;          // xy = aspect-corrected normalized aim dir, z = cone length, w = strength (0..1)
+            float4 _GlobalRemoteFlashlightPos0;   // xy = teammate 0 viewport pos, z = cone length, w = strength (0..1)
+            float4 _GlobalRemoteFlashlightDir0;   // xy = teammate 0 aspect-corrected normalized aim dir
+            float4 _GlobalRemoteFlashlightPos1;   // xy = teammate 1 viewport pos, z = cone length, w = strength (0..1)
+            float4 _GlobalRemoteFlashlightDir1;   // xy = teammate 1 aspect-corrected normalized aim dir
+            float _GlobalNvgStrength;             // 0..1 Full-screen tactical green Night Vision Goggles
+            float _GlobalRedFlareStrength;        // 0..1 Overhead sky Signal Flare crimson-red illumination
+            float _GlobalFlashbangStrength;       // 0..1 UV Flashbang white-violet blast flash
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
@@ -75,6 +79,26 @@ Shader "Custom/NightDarknessOverlay"
                 return output;
             }
 
+            float EvaluateFlashlightCone(float2 uv, float2 originUv, float2 aimDir, float coneReach, float strength)
+            {
+                if (strength <= 0.01) return 0.0;
+                float2 dir = normalize(aimDir + float2(1e-5, 0));
+                float aspect = max(0.01, _GlobalAspect);
+                // Anchor apex slightly behind character center so the beam starts narrow at the emitter and widens forward
+                float2 apexUv = originUv - float2(dir.x / aspect, dir.y) * 0.032;
+                float2 d = uv - apexUv;
+                d.x *= aspect;
+                float dist = length(d);
+                if (dist < 0.001) return 0.0;
+
+                float cosAng = dot(d / dist, dir);
+                // Crisp forward cone (~21 deg bright core, smoothly feathering out to ~33 deg)
+                float angMask = smoothstep(0.835, 0.935, cosAng);
+                float nearMask = smoothstep(0.012, 0.055, dist);
+                float farMask = 1.0 - smoothstep(coneReach * 0.56, coneReach, dist);
+                return angMask * nearMask * farMask * strength;
+            }
+
             half4 frag(Varyings input) : SV_Target
             {
                 float darkAlpha = saturate(_GlobalDarknessAlpha);
@@ -82,6 +106,9 @@ Shader "Custom/NightDarknessOverlay"
                 float redFlare = saturate(_GlobalRedFlareStrength);
                 float flashbang = saturate(_GlobalFlashbangStrength);
                 float flashlight = saturate(_GlobalFlashlightDir.w);
+                float remoteFl0 = saturate(_GlobalRemoteFlashlightPos0.w);
+                float remoteFl1 = saturate(_GlobalRemoteFlashlightPos1.w);
+                float anyFlashlight = max(flashlight, max(remoteFl0, remoteFl1));
 
                 // Day & no special Night Combat visual overlay active -> completely transparent
                 if (darkAlpha <= 0.005 && nvg <= 0.005 && redFlare <= 0.005 && flashbang <= 0.005)
@@ -95,8 +122,10 @@ Shader "Custom/NightDarknessOverlay"
                 float dist = length(diff);
 
                 float flicker = sin(_Time.y * 6.0) * cos(_Time.y * 11.0) * _FlickerAmount;
-                float inner = max(0.01, _InnerRadius + flicker);
-                float outer = max(inner + 0.08, _OuterRadius + flicker);
+                // Slightly tighten personal back-halo while directional Tactical Flashlight is ON so the forward cone reads crisply
+                float haloScale = lerp(1.0, 0.62, flashlight);
+                float inner = max(0.01, (_InnerRadius * haloScale) + flicker);
+                float outer = max(inner + 0.06, (_OuterRadius * haloScale) + flicker);
 
                 float playerFalloff = smoothstep(inner, outer, dist);
                 float finalFalloff = playerFalloff;
@@ -115,25 +144,32 @@ Shader "Custom/NightDarknessOverlay"
                     finalFalloff = min(finalFalloff, campfireFalloff);
                 }
 
-                // 3. Tactical Flashlight directional beam cone (follows player aim!)
-                if (flashlight > 0.01 && dist > 0.001)
+                // 3. Tactical Flashlight forward cone (Local + up to 2 Co-op teammates in the same stage!)
+                float totalConeLit = 0.0;
+                if (flashlight > 0.01)
                 {
-                    float2 aimDir = normalize(_GlobalFlashlightDir.xy + float2(1e-5, 0));
-                    float coneReach = max(0.35, _GlobalFlashlightDir.z);
-                    float cosAng = dot(diff / dist, aimDir);
-                    // Inner crisp cone (cos > 0.90 ~25 deg) fading smoothly out to ~38 deg
-                    float angMask = smoothstep(0.76, 0.93, cosAng);
-                    float distMask = 1.0 - smoothstep(coneReach * 0.45, coneReach, dist);
-                    float coneLit = angMask * distMask * flashlight;
-                    // Also slightly widen close halo around the flashlight wielder
-                    float closeHalo = (1.0 - smoothstep(0.08, 0.24, dist)) * flashlight * 0.85;
-                    float beamCut = 1.0 - saturate(max(coneLit, closeHalo));
-                    finalFalloff = min(finalFalloff, beamCut);
+                    float coneReach = max(0.45, _GlobalFlashlightDir.z);
+                    float localCone = EvaluateFlashlightCone(input.uv, _GlobalPlayerScreenPos, _GlobalFlashlightDir.xy, coneReach, flashlight);
+                    float closeHalo = (1.0 - smoothstep(0.06, 0.17, dist)) * flashlight * 0.85;
+                    totalConeLit = max(totalConeLit, localCone);
+                    finalFalloff = min(finalFalloff, 1.0 - saturate(max(localCone, closeHalo)));
+                }
+                if (remoteFl0 > 0.01)
+                {
+                    float rCone0 = EvaluateFlashlightCone(input.uv, _GlobalRemoteFlashlightPos0.xy, _GlobalRemoteFlashlightDir0.xy, max(0.45, _GlobalRemoteFlashlightPos0.z), remoteFl0);
+                    totalConeLit = max(totalConeLit, rCone0);
+                    finalFalloff = min(finalFalloff, 1.0 - saturate(rCone0));
+                }
+                if (remoteFl1 > 0.01)
+                {
+                    float rCone1 = EvaluateFlashlightCone(input.uv, _GlobalRemoteFlashlightPos1.xy, _GlobalRemoteFlashlightDir1.xy, max(0.45, _GlobalRemoteFlashlightPos1.z), remoteFl1);
+                    totalConeLit = max(totalConeLit, rCone1);
+                    finalFalloff = min(finalFalloff, 1.0 - saturate(rCone1));
                 }
 
                 finalFalloff = pow(finalFalloff, 1.2);
 
-                float hasTorch = saturate(max(_GlobalHasTorchLight, flashlight));
+                float hasTorch = saturate(max(_GlobalHasTorchLight, anyFlashlight));
                 float maxDark = lerp(0.96, _MaxDarkness, hasTorch);
                 float darkness = lerp(maxDark, finalFalloff * maxDark, hasTorch);
 
@@ -148,6 +184,14 @@ Shader "Custom/NightDarknessOverlay"
 
                 float3 outRgb = _NightColor.rgb;
                 float outAlpha = darkness * darkAlpha;
+
+                // Subtle warm volumetric tint inside the flashlight cone when cutting through night fog
+                if (totalConeLit > 0.01 && darkAlpha > 0.05 && nvg < 0.5)
+                {
+                    float beamGlow = totalConeLit * darkAlpha * (1.0 - nvg) * 0.14;
+                    outRgb = lerp(outRgb, float3(1.0, 0.95, 0.78), saturate(beamGlow * 3.0));
+                    outAlpha = max(outAlpha, beamGlow);
+                }
 
                 // Note: Signal Flare uses a real 3D sky SpotLight + PointLight + projected ground pool (no red full-screen tint!)
 

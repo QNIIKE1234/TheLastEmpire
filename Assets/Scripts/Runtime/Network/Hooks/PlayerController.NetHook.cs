@@ -32,6 +32,7 @@ namespace TheLastEmpire
         private byte _remoteShiftType = 0;
         private GameObject _remoteFlashlightObj;
         private Light _remoteFlashlightSpot;
+        private Material _remoteFlashlightConeMat;
         private SpriteRenderer _remoteCycloneRing;
         private float _remoteCyclonePulseTimer = 0f;
         private float _remoteCycloneYaw = 0f;
@@ -479,29 +480,22 @@ namespace TheLastEmpire
         {
             bool visible = gameObject.activeInHierarchy && IsInSameStageAsLocalPlayer && !IsDowned;
 
-            // 1. Remote teammate 3D Tactical Flashlight SpotLight
+            // 1. Remote teammate 3D Forward Cone Tactical Flashlight (Volumetric Cone Mesh + SpotLight)
             bool showFlashlight = visible && IsRemoteFlashlightOn;
             if (showFlashlight)
             {
                 if (_remoteFlashlightObj == null)
                 {
-                    _remoteFlashlightObj = new GameObject("RemoteTacticalFlashlight");
-                    _remoteFlashlightObj.transform.SetParent(transform, false);
-                    _remoteFlashlightSpot = _remoteFlashlightObj.AddComponent<Light>();
-                    _remoteFlashlightSpot.type = LightType.Spot;
-                    _remoteFlashlightSpot.color = new Color(1f, 0.96f, 0.85f);
-                    _remoteFlashlightSpot.spotAngle = 54f;
-                    _remoteFlashlightSpot.range = 16f;
-                    _remoteFlashlightSpot.intensity = 5.5f;
-                    _remoteFlashlightSpot.shadows = LightShadows.None;
+                    _remoteFlashlightObj = NightCombatItemManager.CreateFlashlightConeRig(transform, "RemoteTacticalFlashlight", out _remoteFlashlightSpot, out _remoteFlashlightConeMat);
                 }
                 if (!_remoteFlashlightObj.activeSelf) _remoteFlashlightObj.SetActive(true);
                 Vector3 aimDir = _aimDirection.sqrMagnitude > 0.01f ? _aimDirection : transform.forward;
                 aimDir.y = 0f;
                 if (aimDir.sqrMagnitude < 0.01f) aimDir = Vector3.forward;
                 aimDir.Normalize();
-                _remoteFlashlightObj.transform.position = transform.position + Vector3.up * 1.25f + aimDir * 0.35f;
-                _remoteFlashlightObj.transform.rotation = Quaternion.LookRotation((aimDir + Vector3.down * 0.14f).normalized);
+                _remoteFlashlightObj.transform.position = transform.position;
+                _remoteFlashlightObj.transform.rotation = Quaternion.LookRotation(aimDir, Vector3.up);
+                NightCombatItemManager.UpdateFlashlightRigIntensity(_remoteFlashlightSpot, _remoteFlashlightConeMat, 1f);
             }
             else if (_remoteFlashlightObj != null && _remoteFlashlightObj.activeSelf)
             {

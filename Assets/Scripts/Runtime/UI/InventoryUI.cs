@@ -599,6 +599,9 @@ namespace TheLastEmpire
                     }
 
                     bool isEquipped = false;
+                    string customButtonText = null;
+                    string customQuantityText = null;
+
                     if (isWeapon)
                     {
                         bool eqW = !string.IsNullOrEmpty(equippedWeapon) && 
@@ -610,17 +613,33 @@ namespace TheLastEmpire
                         
                         isEquipped = eqW || eqM;
                     }
+                    else if (itemData != null && NightCombatItemManager.IsWearableNightGear(itemData.itemName))
+                    {
+                        isEquipped = NightCombatItemManager.Instance != null &&
+                                     NightCombatItemManager.Instance.IsGearEquipped(itemData.itemName);
+                        customButtonText = isEquipped ? "Remove" : "Active";
+                        if (isEquipped)
+                        {
+                            customQuantityText = pair.Value > 1 ? $"x{pair.Value} [ON]" : "[ON]";
+                        }
+                    }
+                    else if (itemData != null && NightCombatItemManager.IsNightCombatItem(itemData.itemName))
+                    {
+                        customButtonText = "Use";
+                    }
 
                     Sprite icon = itemData != null ? itemData.icon : null;
 
                     slot.SetData(
-                        itemName:   key,
-                        quantity:   pair.Value,
-                        icon:       icon,
-                        isEquipped: isEquipped,
-                        onClickUse: isUsable
+                        itemName:           key,
+                        quantity:           pair.Value,
+                        icon:               icon,
+                        isEquipped:         isEquipped,
+                        onClickUse:         isUsable
                             ? (name) => { _playerInventory.UseItem(name); RefreshUI(); }
-                            : (System.Action<string>)null
+                            : (System.Action<string>)null,
+                        customButtonText:   customButtonText,
+                        customQuantityText: customQuantityText
                     );
                 }
                 else

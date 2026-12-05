@@ -45,6 +45,10 @@ namespace TheLastEmpire
         public const float UvFlashbangRadius = 8.5f;
 
         private static readonly int PropFlashlightDir = Shader.PropertyToID("_GlobalFlashlightDir");
+        private static readonly int PropRemoteFlashlightPos0 = Shader.PropertyToID("_GlobalRemoteFlashlightPos0");
+        private static readonly int PropRemoteFlashlightDir0 = Shader.PropertyToID("_GlobalRemoteFlashlightDir0");
+        private static readonly int PropRemoteFlashlightPos1 = Shader.PropertyToID("_GlobalRemoteFlashlightPos1");
+        private static readonly int PropRemoteFlashlightDir1 = Shader.PropertyToID("_GlobalRemoteFlashlightDir1");
         private static readonly int PropNvgStrength = Shader.PropertyToID("_GlobalNvgStrength");
         private static readonly int PropRedFlareStrength = Shader.PropertyToID("_GlobalRedFlareStrength");
         private static readonly int PropFlashbangStrength = Shader.PropertyToID("_GlobalFlashbangStrength");
@@ -55,6 +59,9 @@ namespace TheLastEmpire
         public float FlashlightEnergy { get; private set; }
         public NightGearType DisplayedGearType { get; private set; } = NightGearType.None;
 
+        private bool _nvgEquipped;
+        private bool _thermalEquipped;
+        private bool _flashlightEquipped;
         private bool _nvgPowerOn;
         private bool _thermalPowerOn;
         private bool _flashlightPowerOn;
@@ -67,15 +74,17 @@ namespace TheLastEmpire
         public float ThermalVisorTimer { get; private set; }
         public float FlashbangTimer { get; private set; }
 
-        public bool IsFlashlightActive => _flashlightPowerOn && FlashlightEnergy > 0f;
-        public bool IsNvgActive => _nvgPowerOn && NvgEnergy > 0f;
+        public bool IsFlashlightActive => _flashlightEquipped && _flashlightPowerOn && FlashlightEnergy > 0f;
+        public bool IsNvgActive => _nvgEquipped && _nvgPowerOn && NvgEnergy > 0f;
         public bool IsRedFlareActive => RedFlareTimer > 0f;
-        public bool IsThermalVisorActive => _thermalPowerOn && ThermalVisorEnergy > 0f;
+        public bool IsThermalVisorActive => _thermalEquipped && _thermalPowerOn && ThermalVisorEnergy > 0f;
         public bool HasScreenOverlayVisual => IsNvgActive || FlashbangTimer > 0f;
 
         // 3D Lights & Sky Flare VFX
         private Light _flashlightSpot;
         private GameObject _flashlightObj;
+        private Material _flashlightConeMat;
+        private static Mesh _sharedFlashlightConeMesh;
         private Light _redSkyFlareLight;
         private Light _redSkyFlareSpotLight;
         private GameObject _redSkyFlareRoot;
@@ -163,6 +172,9 @@ namespace TheLastEmpire
             NvgEnergy = 0f;
             ThermalVisorEnergy = 0f;
             FlashlightEnergy = 0f;
+            _nvgEquipped = false;
+            _thermalEquipped = false;
+            _flashlightEquipped = false;
             _nvgPowerOn = false;
             _thermalPowerOn = false;
             _flashlightPowerOn = false;
@@ -217,6 +229,10 @@ namespace TheLastEmpire
         private static void ResetShaderGlobals()
         {
             Shader.SetGlobalVector(PropFlashlightDir, Vector4.zero);
+            Shader.SetGlobalVector(PropRemoteFlashlightPos0, Vector4.zero);
+            Shader.SetGlobalVector(PropRemoteFlashlightDir0, Vector4.zero);
+            Shader.SetGlobalVector(PropRemoteFlashlightPos1, Vector4.zero);
+            Shader.SetGlobalVector(PropRemoteFlashlightDir1, Vector4.zero);
             Shader.SetGlobalFloat(PropNvgStrength, 0f);
             Shader.SetGlobalFloat(PropRedFlareStrength, 0f);
             Shader.SetGlobalFloat(PropFlashbangStrength, 0f);
@@ -237,35 +253,161 @@ namespace TheLastEmpire
                    string.Equals(n, ItemUVFlashbang, StringComparison.OrdinalIgnoreCase);
         }
 
+        public static bool IsWearableNightGear(string itemName)
+        {
+            return GetGearTypeForItem(itemName) != NightGearType.None;
+        }
+
+        public static NightGearType GetGearTypeForItem(string itemName)
+        {
+            if (string.IsNullOrWhiteSpace(itemName)) return NightGearType.None;
+            string n = itemName.Trim();
+            if (string.Equals(n, ItemNightVisionGoggles, StringComparison.OrdinalIgnoreCase)) return NightGearType.NightVisionGoggles;
+            if (string.Equals(n, ItemThermalBioVisor, StringComparison.OrdinalIgnoreCase)) return NightGearType.ThermalBioVisor;
+            if (string.Equals(n, ItemTacticalFlashlight, StringComparison.OrdinalIgnoreCase)) return NightGearType.TacticalFlashlight;
+            return NightGearType.None;
+        }
+
+        public bool IsGearEquipped(NightGearType gear)
+        {
+            switch (gear)
+            {
+                case NightGearType.NightVisionGoggles: return _nvgEquipped;
+                case NightGearType.ThermalBioVisor:    return _thermalEquipped;
+                case NightGearType.TacticalFlashlight: return _flashlightEquipped;
+                default: return false;
+            }
+        }
+
+        public bool IsGearEquipped(string itemName)
+        {
+            return IsGearEquipped(GetGearTypeForItem(itemName));
+        }
+
+        /// <summary>
+        /// Toggles equipping/removing wearable night gear (NVG, Thermal Bio-Visor, Tactical Flashlight) from Inventory.
+        /// Pressing once equips & opens NightVision_HUD; pressing again removes it & closes NightVision_HUD.
+        /// Item stays in Inventory until battery reaches 0/100 (preserving remaining battery when taken off).
+        /// </summary>
+        public bool ToggleEquipWearableGear(string itemName, PlayerController user)
+        {
+            if (string.IsNullOrWhiteSpace(itemName) || user == null) return false;
+            NightGearType gear = GetGearTypeForItem(itemName);
+            if (gear == NightGearType.None) return false;
+
+            if (IsGearEquipped(gear))
+            {
+                UnequipWearableGear(gear, showToast: true);
+                return true;
+            }
+
+            return EquipWearableGear(gear, forceFullCharge: false);
+        }
+
+        private bool EquipWearableGear(NightGearType gear, bool forceFullCharge)
+        {
+            switch (gear)
+            {
+                case NightGearType.TacticalFlashlight:
+                    if (forceFullCharge || FlashlightEnergy <= 0.001f) FlashlightEnergy = MaxGearEnergy;
+                    _flashlightEquipped = true;
+                    _flashlightPowerOn = true;
+                    FlashlightTimer = FlashlightEnergy * FlashlightSecondsPerEnergyUnit;
+                    DisplayedGearType = NightGearType.TacticalFlashlight;
+                    EnsureNightVisionHudBound();
+                    _nightVisionHud?.RefreshDisplay();
+                    ShowToast($"TACTICAL FLASHLIGHT ON ({Mathf.CeilToInt(FlashlightEnergy)}/100)", new Color(1f, 0.94f, 0.65f));
+                    return true;
+
+                case NightGearType.NightVisionGoggles:
+                    if (forceFullCharge || NvgEnergy <= 0.001f) NvgEnergy = MaxGearEnergy;
+                    _nvgEquipped = true;
+                    _nvgPowerOn = true;
+                    _thermalEquipped = false; // Only 1 visor worn on face at a time
+                    _thermalPowerOn = false;
+                    NvgTimer = NvgEnergy * VisorSecondsPerEnergyUnit;
+                    ThermalVisorTimer = 0f;
+                    DisplayedGearType = NightGearType.NightVisionGoggles;
+                    EnsureNightVisionHudBound();
+                    _nightVisionHud?.RefreshDisplay();
+                    ShowToast($"NIGHT VISION ACTIVE ({Mathf.CeilToInt(NvgEnergy)}/100 | +15% CRIT)", new Color(0.32f, 1f, 0.45f));
+                    return true;
+
+                case NightGearType.ThermalBioVisor:
+                    if (forceFullCharge || ThermalVisorEnergy <= 0.001f) ThermalVisorEnergy = MaxGearEnergy;
+                    _thermalEquipped = true;
+                    _thermalPowerOn = true;
+                    _nvgEquipped = false; // Switch cleanly from green NVG to Thermal Bio-Visor
+                    _nvgPowerOn = false;
+                    ThermalVisorTimer = ThermalVisorEnergy * VisorSecondsPerEnergyUnit;
+                    NvgTimer = 0f;
+                    DisplayedGearType = NightGearType.ThermalBioVisor;
+                    EnsureNightVisionHudBound();
+                    _nightVisionHud?.RefreshDisplay();
+                    ShowToast($"THERMAL BIO-VISOR ACTIVE ({Mathf.CeilToInt(ThermalVisorEnergy)}/100 | +20% VS ALIENS)", new Color(1f, 0.56f, 0.18f));
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        public void UnequipWearableGear(NightGearType gear, bool showToast = false, bool resetEnergy = false)
+        {
+            switch (gear)
+            {
+                case NightGearType.NightVisionGoggles:
+                    _nvgEquipped = false;
+                    _nvgPowerOn = false;
+                    NvgTimer = 0f;
+                    if (resetEnergy) NvgEnergy = 0f;
+                    if (showToast) ShowToast("NIGHT VISION REMOVED", new Color(0.70f, 0.85f, 0.72f));
+                    break;
+
+                case NightGearType.ThermalBioVisor:
+                    _thermalEquipped = false;
+                    _thermalPowerOn = false;
+                    ThermalVisorTimer = 0f;
+                    if (resetEnergy) ThermalVisorEnergy = 0f;
+                    if (showToast) ShowToast("THERMAL VISOR REMOVED", new Color(0.95f, 0.72f, 0.50f));
+                    break;
+
+                case NightGearType.TacticalFlashlight:
+                    _flashlightEquipped = false;
+                    _flashlightPowerOn = false;
+                    FlashlightTimer = 0f;
+                    if (resetEnergy) FlashlightEnergy = 0f;
+                    if (showToast) ShowToast("FLASHLIGHT REMOVED", new Color(0.92f, 0.88f, 0.68f));
+                    break;
+
+                default:
+                    return;
+            }
+
+            if (DisplayedGearType == gear)
+            {
+                DisplayedGearType = PickFallbackEquippedGear();
+            }
+
+            if (DisplayedGearType == NightGearType.None)
+            {
+                _nightVisionHud?.HidePanelImmediate();
+            }
+            else
+            {
+                _nightVisionHud?.RefreshDisplay();
+            }
+        }
+
         public bool TryActivateItem(string itemName, PlayerController user)
         {
             if (string.IsNullOrWhiteSpace(itemName) || user == null) return false;
             string n = itemName.Trim();
 
-            if (string.Equals(n, ItemTacticalFlashlight, StringComparison.OrdinalIgnoreCase))
+            NightGearType wearable = GetGearTypeForItem(n);
+            if (wearable != NightGearType.None)
             {
-                FlashlightEnergy = MaxGearEnergy;
-                _flashlightPowerOn = true;
-                FlashlightTimer = FlashlightDuration;
-                DisplayedGearType = NightGearType.TacticalFlashlight;
-                EnsureNightVisionHudBound();
-                _nightVisionHud?.RefreshDisplay();
-                ShowToast("TACTICAL FLASHLIGHT ON (100/100)", new Color(1f, 0.94f, 0.65f));
-                return true;
-            }
-
-            if (string.Equals(n, ItemNightVisionGoggles, StringComparison.OrdinalIgnoreCase))
-            {
-                NvgEnergy = MaxGearEnergy;
-                _nvgPowerOn = true;
-                _thermalPowerOn = false; // Only 1 visor worn on face at a time
-                NvgTimer = NvgDuration;
-                ThermalVisorTimer = 0f;
-                DisplayedGearType = NightGearType.NightVisionGoggles;
-                EnsureNightVisionHudBound();
-                _nightVisionHud?.RefreshDisplay();
-                ShowToast("NIGHT VISION GOGGLES ACTIVE (100/100 | +15% CRIT)", new Color(0.32f, 1f, 0.45f));
-                return true;
+                return EquipWearableGear(wearable, forceFullCharge: true);
             }
 
             if (string.Equals(n, ItemSignalFlare, StringComparison.OrdinalIgnoreCase))
@@ -284,20 +426,6 @@ namespace TheLastEmpire
                 }
                 BroadcastNightCombatEffectToCoop(effectType: 1, launchPos, SignalFlareDuration);
                 ShowToast("RED SIGNAL FLARE LAUNCHED! (2m | +15% DMG)", new Color(1f, 0.30f, 0.28f));
-                return true;
-            }
-
-            if (string.Equals(n, ItemThermalBioVisor, StringComparison.OrdinalIgnoreCase))
-            {
-                ThermalVisorEnergy = MaxGearEnergy;
-                _thermalPowerOn = true;
-                _nvgPowerOn = false; // Switch cleanly from green NVG to Thermal Bio-Visor
-                ThermalVisorTimer = ThermalVisorDuration;
-                NvgTimer = 0f;
-                DisplayedGearType = NightGearType.ThermalBioVisor;
-                EnsureNightVisionHudBound();
-                _nightVisionHud?.RefreshDisplay();
-                ShowToast("THERMAL BIO-VISOR ONLINE (100/100 | +20% VS ALIENS)", new Color(1f, 0.56f, 0.18f));
                 return true;
             }
 
@@ -356,12 +484,18 @@ namespace TheLastEmpire
 
         public void ToggleDisplayedGearPower()
         {
+            if (!IsGearEquipped(DisplayedGearType)) return;
+
             switch (DisplayedGearType)
             {
                 case NightGearType.NightVisionGoggles:
                     if (NvgEnergy <= 0f) return;
                     _nvgPowerOn = !_nvgPowerOn;
-                    if (_nvgPowerOn) _thermalPowerOn = false;
+                    if (_nvgPowerOn)
+                    {
+                        _thermalEquipped = false;
+                        _thermalPowerOn = false;
+                    }
                     NvgTimer = IsNvgActive ? NvgEnergy * VisorSecondsPerEnergyUnit : 0f;
                     ThermalVisorTimer = IsThermalVisorActive ? ThermalVisorEnergy * VisorSecondsPerEnergyUnit : 0f;
                     break;
@@ -369,7 +503,11 @@ namespace TheLastEmpire
                 case NightGearType.ThermalBioVisor:
                     if (ThermalVisorEnergy <= 0f) return;
                     _thermalPowerOn = !_thermalPowerOn;
-                    if (_thermalPowerOn) _nvgPowerOn = false;
+                    if (_thermalPowerOn)
+                    {
+                        _nvgEquipped = false;
+                        _nvgPowerOn = false;
+                    }
                     ThermalVisorTimer = IsThermalVisorActive ? ThermalVisorEnergy * VisorSecondsPerEnergyUnit : 0f;
                     NvgTimer = IsNvgActive ? NvgEnergy * VisorSecondsPerEnergyUnit : 0f;
                     break;
@@ -382,15 +520,49 @@ namespace TheLastEmpire
             }
         }
 
-        private NightGearType PickFallbackDisplayedGear()
+        private NightGearType PickFallbackEquippedGear()
         {
             if (IsNvgActive) return NightGearType.NightVisionGoggles;
             if (IsThermalVisorActive) return NightGearType.ThermalBioVisor;
             if (IsFlashlightActive) return NightGearType.TacticalFlashlight;
-            if (NvgEnergy > 0.001f) return NightGearType.NightVisionGoggles;
-            if (ThermalVisorEnergy > 0.001f) return NightGearType.ThermalBioVisor;
-            if (FlashlightEnergy > 0.001f) return NightGearType.TacticalFlashlight;
+            if (_nvgEquipped && NvgEnergy > 0.001f) return NightGearType.NightVisionGoggles;
+            if (_thermalEquipped && ThermalVisorEnergy > 0.001f) return NightGearType.ThermalBioVisor;
+            if (_flashlightEquipped && FlashlightEnergy > 0.001f) return NightGearType.TacticalFlashlight;
             return NightGearType.None;
+        }
+
+        private void ConsumeDepletedGearFromInventory(string itemName)
+        {
+            PlayerController localPc = PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+            PlayerInventory inv = localPc != null ? localPc.GetComponent<PlayerInventory>() : PlayerInventory.Instance;
+            if (inv != null)
+            {
+                inv.RemoveItem(itemName, 1);
+                if (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen)
+                {
+                    InventoryUI.Instance.RefreshUI();
+                }
+            }
+        }
+
+        private void VerifyEquippedGearStillInInventory(PlayerController pc)
+        {
+            if (pc == null || (!_nvgEquipped && !_thermalEquipped && !_flashlightEquipped)) return;
+            PlayerInventory inv = pc.GetComponent<PlayerInventory>();
+            if (inv == null) return;
+
+            if (_nvgEquipped && inv.GetItemCount(ItemNightVisionGoggles) <= 0)
+            {
+                UnequipWearableGear(NightGearType.NightVisionGoggles, showToast: false, resetEnergy: true);
+            }
+            if (_thermalEquipped && inv.GetItemCount(ItemThermalBioVisor) <= 0)
+            {
+                UnequipWearableGear(NightGearType.ThermalBioVisor, showToast: false, resetEnergy: true);
+            }
+            if (_flashlightEquipped && inv.GetItemCount(ItemTacticalFlashlight) <= 0)
+            {
+                UnequipWearableGear(NightGearType.TacticalFlashlight, showToast: false, resetEnergy: true);
+            }
         }
 
         private float _nextHudSearchTime;
@@ -1070,35 +1242,44 @@ namespace TheLastEmpire
 
             EnsureNightVisionHudBound();
 
+            PlayerController pc = PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+            VerifyEquippedGearStillInInventory(pc);
+
             // Drain active wearable optics & flashlight energy at exact rates:
             // - Night Vision Goggles & Thermal Bio-Visor: 4 seconds = -1 unit (100/100 -> 400s)
             // - Tactical Flashlight:                      6 seconds = -1%    (100/100 -> 600s)
-            if (_nvgPowerOn && NvgEnergy > 0f)
+            if (_nvgEquipped && _nvgPowerOn && NvgEnergy > 0f)
             {
                 NvgEnergy = Mathf.Max(0f, NvgEnergy - dt / VisorSecondsPerEnergyUnit);
                 if (NvgEnergy <= 0f)
                 {
+                    _nvgEquipped = false;
                     _nvgPowerOn = false;
+                    ConsumeDepletedGearFromInventory(ItemNightVisionGoggles);
                     ShowToast("NIGHT VISION BATTERY DEPLETED", new Color(0.95f, 0.35f, 0.30f));
                 }
             }
 
-            if (_thermalPowerOn && ThermalVisorEnergy > 0f)
+            if (_thermalEquipped && _thermalPowerOn && ThermalVisorEnergy > 0f)
             {
                 ThermalVisorEnergy = Mathf.Max(0f, ThermalVisorEnergy - dt / VisorSecondsPerEnergyUnit);
                 if (ThermalVisorEnergy <= 0f)
                 {
+                    _thermalEquipped = false;
                     _thermalPowerOn = false;
+                    ConsumeDepletedGearFromInventory(ItemThermalBioVisor);
                     ShowToast("THERMAL VISOR BATTERY DEPLETED", new Color(0.95f, 0.35f, 0.30f));
                 }
             }
 
-            if (_flashlightPowerOn && FlashlightEnergy > 0f)
+            if (_flashlightEquipped && _flashlightPowerOn && FlashlightEnergy > 0f)
             {
                 FlashlightEnergy = Mathf.Max(0f, FlashlightEnergy - dt / FlashlightSecondsPerEnergyUnit);
                 if (FlashlightEnergy <= 0f)
                 {
+                    _flashlightEquipped = false;
                     _flashlightPowerOn = false;
+                    ConsumeDepletedGearFromInventory(ItemTacticalFlashlight);
                     ShowToast("FLASHLIGHT BATTERY DEPLETED", new Color(0.95f, 0.35f, 0.30f));
                 }
             }
@@ -1108,10 +1289,10 @@ namespace TheLastEmpire
             ThermalVisorTimer = IsThermalVisorActive ? ThermalVisorEnergy * VisorSecondsPerEnergyUnit : 0f;
             FlashlightTimer = IsFlashlightActive ? FlashlightEnergy * FlashlightSecondsPerEnergyUnit : 0f;
 
-            // If currently displayed gear ran out of battery, seamlessly fall back to any other charged gear
-            if (DisplayedGearType != NightGearType.None && GetGearEnergy(DisplayedGearType) <= 0.001f)
+            // If currently displayed gear was removed or ran out of battery, switch to another equipped gear or hide panel
+            if (DisplayedGearType != NightGearType.None && (!IsGearEquipped(DisplayedGearType) || GetGearEnergy(DisplayedGearType) <= 0.001f))
             {
-                DisplayedGearType = PickFallbackDisplayedGear();
+                DisplayedGearType = PickFallbackEquippedGear();
             }
 
             if (RedFlareTimer > 0f) RedFlareTimer = Mathf.Max(0f, RedFlareTimer - dt);
@@ -1155,7 +1336,6 @@ namespace TheLastEmpire
             _redFlareAlpha = Mathf.MoveTowards(_redFlareAlpha, IsRedFlareActive ? 1f : 0f, dt * 2.2f);
             _flashbangAlpha = FlashbangTimer > 0f ? Mathf.Pow(Mathf.Clamp01(FlashbangTimer / 2.2f), 1.6f) : 0f;
 
-            PlayerController pc = PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
             UpdateFlashlightBeamAndSpot(pc);
 
             Shader.SetGlobalFloat(PropNvgStrength, _nvgAlpha);
@@ -1177,43 +1357,275 @@ namespace TheLastEmpire
 
         private void UpdateFlashlightBeamAndSpot(PlayerController pc)
         {
+            Camera cam = Camera.main;
+            float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
+
             if (_flashlightAlpha <= 0.01f || pc == null)
             {
                 Shader.SetGlobalVector(PropFlashlightDir, Vector4.zero);
                 if (_flashlightObj != null && _flashlightObj.activeSelf) _flashlightObj.SetActive(false);
-                return;
             }
-
-            Vector3 aimDir = GetPlayerAimFlatDir(pc);
-            Camera cam = Camera.main;
-            Vector2 screenDir = new Vector2(0f, 1f);
-            if (cam != null)
+            else
             {
-                Vector3 p0 = cam.WorldToViewportPoint(pc.transform.position);
-                Vector3 p1 = cam.WorldToViewportPoint(pc.transform.position + aimDir * 4f);
-                Vector2 delta = new Vector2((p1.x - p0.x) * ((float)Screen.width / Mathf.Max(1, Screen.height)), p1.y - p0.y);
-                if (delta.sqrMagnitude > 0.0001f) screenDir = delta.normalized;
+                Vector3 aimDir = GetPlayerAimFlatDir(pc);
+                Vector2 screenDir = new Vector2(0f, 1f);
+                if (cam != null)
+                {
+                    Vector3 p0 = cam.WorldToViewportPoint(pc.transform.position);
+                    Vector3 p1 = cam.WorldToViewportPoint(pc.transform.position + aimDir * 4f);
+                    Vector2 delta = new Vector2((p1.x - p0.x) * aspect, p1.y - p0.y);
+                    if (delta.sqrMagnitude > 0.0001f) screenDir = delta.normalized;
+                }
+
+                Shader.SetGlobalVector(PropFlashlightDir, new Vector4(screenDir.x, screenDir.y, 0.94f, _flashlightAlpha));
+
+                // 3D Tactical Cone Flashlight Rig (Volumetric Forward Cone Mesh + Downward-Angled SpotLight)
+                if (_flashlightObj == null)
+                {
+                    _flashlightObj = CreateFlashlightConeRig(null, "TacticalFlashlightRig", out _flashlightSpot, out _flashlightConeMat);
+                    DontDestroyOnLoad(_flashlightObj);
+                }
+
+                if (!_flashlightObj.activeSelf) _flashlightObj.SetActive(true);
+                _flashlightObj.transform.position = pc.transform.position;
+                _flashlightObj.transform.rotation = Quaternion.LookRotation(aimDir, Vector3.up);
+                UpdateFlashlightRigIntensity(_flashlightSpot, _flashlightConeMat, _flashlightAlpha);
             }
 
-            Shader.SetGlobalVector(PropFlashlightDir, new Vector4(screenDir.x, screenDir.y, 0.78f, _flashlightAlpha));
+            // Sync up to 2 Co-op teammates' active forward flashlight cones into NightDarknessOverlay shader!
+            UpdateRemoteFlashlightShaderCones(cam, aspect);
+        }
 
-            // 3D Tactical SpotLight following aim direction
-            if (_flashlightObj == null)
+        private void UpdateRemoteFlashlightShaderCones(Camera cam, float aspect)
+        {
+            Vector4 pos0 = Vector4.zero, dir0 = Vector4.zero;
+            Vector4 pos1 = Vector4.zero, dir1 = Vector4.zero;
+
+            var allPlayers = PlayerRegistry.AllPlayers;
+            if (cam != null && allPlayers != null)
             {
-                _flashlightObj = new GameObject("TacticalFlashlightSpot");
-                DontDestroyOnLoad(_flashlightObj);
-                _flashlightSpot = _flashlightObj.AddComponent<Light>();
-                _flashlightSpot.type = LightType.Spot;
-                _flashlightSpot.color = new Color(1f, 0.96f, 0.85f);
-                _flashlightSpot.spotAngle = 56f;
-                _flashlightSpot.range = 18f;
-                _flashlightSpot.shadows = LightShadows.None;
+                int slot = 0;
+                for (int i = 0; i < allPlayers.Count && slot < 2; i++)
+                {
+                    PlayerController p = allPlayers[i];
+                    if (p == null || !p.IsRemotePlayer || !p.IsRemoteFlashlightOn || !p.IsInSameStageAsLocalPlayer || p.IsDowned || !p.gameObject.activeInHierarchy)
+                        continue;
+
+                    Vector3 aim = p.AimDirection.sqrMagnitude > 0.01f ? p.AimDirection : p.transform.forward;
+                    aim.y = 0f;
+                    if (aim.sqrMagnitude < 0.01f) aim = Vector3.forward;
+                    aim.Normalize();
+
+                    Vector3 vp0 = cam.WorldToViewportPoint(p.transform.position);
+                    if (vp0.z <= 0f) continue;
+                    Vector3 vp1 = cam.WorldToViewportPoint(p.transform.position + aim * 4f);
+                    Vector2 delta = new Vector2((vp1.x - vp0.x) * aspect, vp1.y - vp0.y);
+                    if (delta.sqrMagnitude <= 0.0001f) continue;
+                    Vector2 sDir = delta.normalized;
+
+                    if (slot == 0)
+                    {
+                        pos0 = new Vector4(vp0.x, vp0.y, 0.90f, 1f);
+                        dir0 = new Vector4(sDir.x, sDir.y, 0f, 0f);
+                    }
+                    else
+                    {
+                        pos1 = new Vector4(vp0.x, vp0.y, 0.90f, 1f);
+                        dir1 = new Vector4(sDir.x, sDir.y, 0f, 0f);
+                    }
+                    slot++;
+                }
             }
 
-            if (!_flashlightObj.activeSelf) _flashlightObj.SetActive(true);
-            _flashlightObj.transform.position = pc.transform.position + Vector3.up * 1.25f + aimDir * 0.35f;
-            _flashlightObj.transform.rotation = Quaternion.LookRotation((aimDir + Vector3.down * 0.14f).normalized);
-            _flashlightSpot.intensity = 6.5f * _flashlightAlpha;
+            Shader.SetGlobalVector(PropRemoteFlashlightPos0, pos0);
+            Shader.SetGlobalVector(PropRemoteFlashlightDir0, dir0);
+            Shader.SetGlobalVector(PropRemoteFlashlightPos1, pos1);
+            Shader.SetGlobalVector(PropRemoteFlashlightDir1, dir1);
+        }
+
+        /// <summary>
+        /// Builds a reusable 3D forward cone flashlight rig (bright downward-angled SpotLight + soft volumetric 3D cone mesh)
+        /// shared by both the local player and remote Co-op teammates.
+        /// </summary>
+        public static GameObject CreateFlashlightConeRig(Transform parent, string name, out Light spotLight, out Material coneMat)
+        {
+            GameObject root = new GameObject(name);
+            if (parent != null)
+            {
+                root.transform.SetParent(parent, false);
+            }
+
+            // 1. Primary 3D Tactical SpotLight angled forward & gently downward so ground/enemies light up cleanly
+            GameObject spotObj = new GameObject("SpotLight");
+            spotObj.transform.SetParent(root.transform, false);
+            spotObj.transform.localPosition = new Vector3(0f, 1.45f, 0.42f);
+            spotObj.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
+            spotLight = spotObj.AddComponent<Light>();
+            spotLight.type = LightType.Spot;
+            spotLight.color = new Color(1.0f, 0.96f, 0.84f);
+            spotLight.spotAngle = 48f;
+            spotLight.innerSpotAngle = 22f;
+            spotLight.range = 20f;
+            spotLight.intensity = 26f;
+            spotLight.shadows = LightShadows.None;
+
+            // 2. Soft-edged 3D Volumetric Forward Cone Beam Mesh (ground-skimming fan + air beam frustum)
+            GameObject coneObj = new GameObject("VolumetricBeamCone");
+            coneObj.transform.SetParent(root.transform, false);
+            MeshFilter mf = coneObj.AddComponent<MeshFilter>();
+            mf.sharedMesh = GetOrCreateFlashlightConeMesh();
+            MeshRenderer mr = coneObj.AddComponent<MeshRenderer>();
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                     ?? Shader.Find("Particles/Standard Unlit")
+                     ?? Shader.Find("Sprites/Default");
+            coneMat = sh != null ? new Material(sh) : null;
+            if (coneMat != null)
+            {
+                if (coneMat.HasProperty("_Surface")) coneMat.SetFloat("_Surface", 1f);
+                if (coneMat.HasProperty("_Blend")) coneMat.SetFloat("_Blend", 2f); // Additive
+                if (coneMat.HasProperty("_SrcBlend")) coneMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (coneMat.HasProperty("_DstBlend")) coneMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                if (coneMat.HasProperty("_ZWrite")) coneMat.SetFloat("_ZWrite", 0f);
+                if (coneMat.HasProperty("_Cull")) coneMat.SetFloat("_Cull", 0f);
+                coneMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                coneMat.renderQueue = 3035;
+                Color baseCol = new Color(1.0f, 0.96f, 0.82f, 1f);
+                if (coneMat.HasProperty("_BaseColor")) coneMat.SetColor("_BaseColor", baseCol);
+                if (coneMat.HasProperty("_Color")) coneMat.SetColor("_Color", baseCol);
+                mr.sharedMaterial = coneMat;
+            }
+
+            return root;
+        }
+
+        public static void UpdateFlashlightRigIntensity(Light spotLight, Material coneMat, float alpha01)
+        {
+            float a = Mathf.Clamp01(alpha01);
+            if (spotLight != null)
+            {
+                spotLight.intensity = 26f * a;
+            }
+            if (coneMat != null)
+            {
+                Color c = new Color(1.0f, 0.96f, 0.82f, a);
+                if (coneMat.HasProperty("_BaseColor")) coneMat.SetColor("_BaseColor", c);
+                if (coneMat.HasProperty("_Color")) coneMat.SetColor("_Color", c);
+            }
+        }
+
+        private static Mesh GetOrCreateFlashlightConeMesh()
+        {
+            if (_sharedFlashlightConeMesh != null) return _sharedFlashlightConeMesh;
+
+            Mesh mesh = new Mesh { name = "TacticalFlashlightConeMesh" };
+            var verts = new List<Vector3>();
+            var colors = new List<Color>();
+            var tris = new List<int>();
+
+            // Layer A: Ground-projected forward light cone fan (y = 0.08m, z = 0.35m -> 13.5m, half-angle ~24 deg)
+            const int fanRings = 6;
+            const int fanCols = 16;
+            const float nearZ = 0.35f;
+            const float farZ = 13.5f;
+            const float nearHalfW = 0.22f;
+            const float farHalfW = 5.85f;
+            int fanStart = verts.Count;
+
+            for (int r = 0; r <= fanRings; r++)
+            {
+                float t = (float)r / fanRings;
+                float zBase = Mathf.Lerp(nearZ, farZ, t);
+                float halfW = Mathf.Lerp(nearHalfW, farHalfW, t);
+
+                // Smooth length attenuation: bright near emitter, fading cleanly to 0 at far arc
+                float lenFade = (1f - t);
+                lenFade = lenFade * lenFade * (0.45f + 0.55f * (1f - t * 0.4f));
+                if (r == 0) lenFade *= 0.85f;
+                if (r == fanRings) lenFade = 0f;
+
+                for (int c = 0; c <= fanCols; c++)
+                {
+                    float u = (float)c / fanCols * 2f - 1f; // -1 .. +1
+                    float arcCurve = Mathf.Cos(u * Mathf.PI * 0.5f);
+                    float z = zBase * Mathf.Lerp(0.92f, 1.0f, arcCurve);
+                    float x = u * halfW;
+
+                    float edge = Mathf.Clamp01(1f - Mathf.Abs(u));
+                    float angFade = Mathf.Pow(edge * edge * (3f - 2f * edge), 1.35f);
+                    float alpha = 0.34f * lenFade * angFade;
+
+                    Color col = Color.Lerp(new Color(1.0f, 0.92f, 0.72f, alpha), new Color(1.0f, 0.98f, 0.90f, alpha), angFade * (1f - t * 0.6f));
+                    verts.Add(new Vector3(x, 0.08f, z));
+                    colors.Add(col);
+                }
+            }
+
+            int stride = fanCols + 1;
+            for (int r = 0; r < fanRings; r++)
+            {
+                for (int c = 0; c < fanCols; c++)
+                {
+                    int i0 = fanStart + r * stride + c;
+                    int i1 = i0 + 1;
+                    int i2 = i0 + stride;
+                    int i3 = i2 + 1;
+                    tris.Add(i0); tris.Add(i2); tris.Add(i1);
+                    tris.Add(i1); tris.Add(i2); tris.Add(i3);
+                }
+            }
+
+            // Layer B: 3D Volumetric Air Beam Frustum (sloping gently from hand height 0.95m down to 0.28m at 10.5m ahead)
+            const int frustumRings = 4;
+            const int frustumSides = 16;
+            const float fStartZ = 0.42f;
+            const float fEndZ = 10.5f;
+            const float fStartY = 0.95f;
+            const float fEndY = 0.28f;
+            const float fStartR = 0.14f;
+            const float fEndR = 2.35f;
+            int frStart = verts.Count;
+
+            for (int r = 0; r <= frustumRings; r++)
+            {
+                float t = (float)r / frustumRings;
+                float z = Mathf.Lerp(fStartZ, fEndZ, t);
+                float cy = Mathf.Lerp(fStartY, fEndY, t);
+                float rad = Mathf.Lerp(fStartR, fEndR, t);
+                float alpha = r == frustumRings ? 0f : 0.16f * Mathf.Pow(1f - t, 1.8f);
+
+                for (int s = 0; s <= frustumSides; s++)
+                {
+                    float ang = (float)s / frustumSides * Mathf.PI * 2f;
+                    float x = Mathf.Cos(ang) * rad;
+                    float y = Mathf.Max(0.09f, cy + Mathf.Sin(ang) * rad * 0.55f);
+                    verts.Add(new Vector3(x, y, z));
+                    colors.Add(new Color(1.0f, 0.97f, 0.85f, alpha));
+                }
+            }
+
+            int fStride = frustumSides + 1;
+            for (int r = 0; r < frustumRings; r++)
+            {
+                for (int s = 0; s < frustumSides; s++)
+                {
+                    int i0 = frStart + r * fStride + s;
+                    int i1 = i0 + 1;
+                    int i2 = i0 + fStride;
+                    int i3 = i2 + 1;
+                    tris.Add(i0); tris.Add(i1); tris.Add(i2);
+                    tris.Add(i1); tris.Add(i3); tris.Add(i2);
+                }
+            }
+
+            mesh.SetVertices(verts);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            _sharedFlashlightConeMesh = mesh;
+            return _sharedFlashlightConeMesh;
         }
 
         private void ApplyFlashlightConeEffects()
@@ -1245,22 +1657,31 @@ namespace TheLastEmpire
         private static Vector3 GetPlayerAimFlatDir(PlayerController pc)
         {
             if (pc == null) return Vector3.forward;
-            Camera cam = Camera.main;
-            if (cam != null && UnityEngine.InputSystem.Mouse.current != null)
+
+            // Keep flashlight locked to the character's facing direction when a UI popup/inventory is open or sitting/sleeping
+            bool uiBlockingAim = (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
+                                 (PopUpManager.Instance != null && PopUpManager.Instance.HasActivePopUps) ||
+                                 pc.IsSitting || pc.IsSleeping;
+            if (!uiBlockingAim)
             {
-                Vector2 mousePos = UnityEngine.InputSystem.Mouse.current.position.ReadValue();
-                Ray ray = cam.ScreenPointToRay(mousePos);
-                Plane ground = new Plane(Vector3.up, new Vector3(0f, pc.transform.position.y, 0f));
-                if (ground.Raycast(ray, out float enter))
+                Camera cam = Camera.main;
+                if (cam != null && UnityEngine.InputSystem.Mouse.current != null)
                 {
-                    Vector3 dir = ray.GetPoint(enter) - pc.transform.position;
-                    dir.y = 0f;
-                    if (dir.sqrMagnitude > 0.01f) return dir.normalized;
+                    Vector2 mousePos = UnityEngine.InputSystem.Mouse.current.position.ReadValue();
+                    Ray ray = cam.ScreenPointToRay(mousePos);
+                    Plane ground = new Plane(Vector3.up, new Vector3(0f, pc.transform.position.y, 0f));
+                    if (ground.Raycast(ray, out float enter))
+                    {
+                        Vector3 dir = ray.GetPoint(enter) - pc.transform.position;
+                        dir.y = 0f;
+                        if (dir.sqrMagnitude > 0.01f) return dir.normalized;
+                    }
                 }
             }
-            Vector3 fwd = pc.transform.forward;
-            fwd.y = 0f;
-            return fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.forward;
+
+            Vector3 aim = pc.AimDirection.sqrMagnitude > 0.01f ? pc.AimDirection : pc.transform.forward;
+            aim.y = 0f;
+            return aim.sqrMagnitude > 0.01f ? aim.normalized : Vector3.forward;
         }
 
         private void CleanupFlashlight()
@@ -1270,6 +1691,11 @@ namespace TheLastEmpire
                 Destroy(_flashlightObj);
                 _flashlightObj = null;
                 _flashlightSpot = null;
+            }
+            if (_flashlightConeMat != null)
+            {
+                Destroy(_flashlightConeMat);
+                _flashlightConeMat = null;
             }
         }
 

@@ -189,7 +189,7 @@ namespace TheLastEmpire
                     useButton.onClick.RemoveAllListeners();
                     useButton.onClick.AddListener(OnButtonClicked);
                     if (useButtonLabel != null)
-                        useButtonLabel.text = !string.IsNullOrEmpty(customButtonText) ? customButtonText : ResolveButtonLabel(type, isEquipped, isWeapon);
+                        useButtonLabel.text = !string.IsNullOrEmpty(customButtonText) ? customButtonText : ResolveButtonLabel(type, isEquipped, isWeapon, itemData);
                 }
                 else
                 {
@@ -440,9 +440,16 @@ namespace TheLastEmpire
             }
         }
 
-        private static string ResolveButtonLabel(ItemType type, bool isEquipped, bool isWeapon)
+        private static string ResolveButtonLabel(ItemType type, bool isEquipped, bool isWeapon, ItemData itemData = null)
         {
             if (isWeapon) return isEquipped ? "Unequip" : "Equip";
+            if (itemData != null)
+            {
+                if (NightCombatItemManager.IsWearableNightGear(itemData.itemName))
+                    return isEquipped ? "Remove" : "Active";
+                if (NightCombatItemManager.IsNightCombatItem(itemData.itemName))
+                    return "Use";
+            }
             
             return type switch
             {

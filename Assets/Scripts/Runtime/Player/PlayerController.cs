@@ -1260,6 +1260,11 @@ namespace TheLastEmpire
                 Destroy(_sniperReticleSprite.gameObject);
             if (_sniperChevronSprite != null && _sniperChevronSprite.gameObject != null)
                 Destroy(_sniperChevronSprite.gameObject);
+            if (_remoteFlashlightConeMat != null)
+            {
+                Destroy(_remoteFlashlightConeMat);
+                _remoteFlashlightConeMat = null;
+            }
         }
 
         private void HandlePlayerDeath()
