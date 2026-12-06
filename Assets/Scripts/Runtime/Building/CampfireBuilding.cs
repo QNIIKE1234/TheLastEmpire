@@ -48,9 +48,9 @@ namespace TheLastEmpire
         [Header("2D 16-Frame Campfire Flame VFX")]
         [SerializeField] private bool enableFlameVfx = true;
         [SerializeField] private MeshRenderer flameRenderer;
-        [SerializeField] private float flameWidth = 0.92f;
-        [SerializeField] private float flameHeight = 1.15f;
-        [SerializeField] private float flameYOffset = 0.16f;
+        [SerializeField] private float flameWidth = 1.55f;
+        [SerializeField] private float flameHeight = 1.95f;
+        [SerializeField] private float flameYOffset = 0.10f;
         [SerializeField] private float flameFps = 16f;
 
         public float VisionAuraRadius => visionAuraRadius;
