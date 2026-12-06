@@ -480,6 +480,7 @@ namespace TheLastEmpire
                 AddDefaultShopItem("Rifle Ammo");
                 AddDefaultShopItem("Heavy Ammo");
                 AddDefaultShopItem("Bolts");
+                AddDefaultShopItem("Gas Canister", 45);
             }
         }
 

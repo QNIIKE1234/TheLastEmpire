@@ -1687,7 +1687,7 @@ namespace TheLastEmpire
 
             for (int r = 0; r < itemRolls; r++)
             {
-                PickThemeLootItem(theme, rng, out string itemName, out int qty);
+                PickContextualInteriorLoot(theme, prop.name + " " + lc.containerName, rng, out string itemName, out int qty);
                 if (string.IsNullOrEmpty(itemName) || qty <= 0) continue;
 
                 if (string.Equals(itemName, "Ammo", StringComparison.OrdinalIgnoreCase))
@@ -2761,7 +2761,7 @@ namespace TheLastEmpire
 
             for (int r = 0; r < itemRolls; r++)
             {
-                PickThemeLootItem(theme, rng, out string itemName, out int qty);
+                PickContextualInteriorLoot(theme, prop.name + " " + lc.containerName, rng, out string itemName, out int qty);
                 if (string.IsNullOrEmpty(itemName) || qty <= 0) continue;
 
                 if (string.Equals(itemName, "Ammo", StringComparison.OrdinalIgnoreCase))
@@ -2813,6 +2813,134 @@ namespace TheLastEmpire
                 "SupplyCrate" => "Supply Crate",
                 _ => propKind
             };
+        }
+
+        /// <summary>
+        /// Picks context-appropriate loot based on BOTH furniture type (propKind) and building theme.
+        /// Trash bins/barrels drop ONLY crafting scrap (never medicine), fridges/kitchens drop food & water,
+        /// medical cabinets drop medicine, metal lockers/tool chests/racks drop wire, steel, bolts & hardware.
+        /// </summary>
+        private static void PickContextualInteriorLoot(InteriorTheme theme, string propKind, System.Random rng, out string itemName, out int qty)
+        {
+            string kind = string.IsNullOrEmpty(propKind) ? "" : propKind.ToLowerInvariant();
+            double roll = rng.NextDouble();
+
+            // 1. Trash Bins & Barrels -> PURE crafting scrap (NEVER medicine or weapons)
+            if (kind.Contains("trash") || kind.Contains("bin") || kind.Contains("barrel"))
+            {
+                if (roll < 0.16) { itemName = "Clean Glass Bottle"; qty = rng.Next(1, 3); }
+                else if (roll < 0.30) { itemName = "Scrap Metal Plate"; qty = rng.Next(1, 3); }
+                else if (roll < 0.42) { itemName = "Ceramic Shard"; qty = rng.Next(1, 3); }
+                else if (roll < 0.54) { itemName = "Rubber Strips"; qty = rng.Next(1, 3); }
+                else if (roll < 0.65) { itemName = "Plant Fiber"; qty = rng.Next(1, 3); }
+                else if (roll < 0.75) { itemName = "Industrial Glue"; qty = rng.Next(1, 2); }
+                else if (roll < 0.84) { itemName = "Charcoal Lump"; qty = rng.Next(1, 3); }
+                else if (roll < 0.92) { itemName = "Duct Tape"; qty = rng.Next(1, 2); }
+                else { itemName = "Sulfur Powder"; qty = rng.Next(1, 2); }
+                return;
+            }
+
+            // 2. Medical Cabinets & Bio Supply Boxes -> Medical supplies ONLY
+            if (kind.Contains("medical") || kind.Contains("bio"))
+            {
+                if (roll < 0.28) { itemName = "Bandage"; qty = rng.Next(1, 4); }
+                else if (roll < 0.48) { itemName = "First Aid Kit"; qty = rng.Next(1, 3); }
+                else if (roll < 0.64) { itemName = "Potion"; qty = rng.Next(1, 3); }
+                else if (roll < 0.76) { itemName = "Adrenaline Shot"; qty = 1; }
+                else if (roll < 0.88) { itemName = "Anti-Panic Sedatives"; qty = rng.Next(1, 3); }
+                else { itemName = "Clean Water Filter"; qty = 1; }
+                return;
+            }
+
+            // 3. Refrigerators, Beverage Coolers & Kitchen Counters/Cabinets -> Food, Drinks & Bottles
+            if (kind.Contains("fridge") || kind.Contains("refrigerator") || kind.Contains("cooler") || kind.Contains("kitchen"))
+            {
+                if (roll < 0.24) { itemName = "Canned Food"; qty = rng.Next(1, 3); }
+                else if (roll < 0.44) { itemName = "Water Bottle"; qty = rng.Next(1, 3); }
+                else if (roll < 0.58) { itemName = "Bread"; qty = rng.Next(1, 3); }
+                else if (roll < 0.71) { itemName = "Energy Bar"; qty = rng.Next(1, 3); }
+                else if (roll < 0.81) { itemName = "Hot Black Coffee"; qty = rng.Next(1, 2); }
+                else if (roll < 0.90) { itemName = "Herbal Calming Tea"; qty = rng.Next(1, 2); }
+                else if (roll < 0.96) { itemName = "Clean Glass Bottle"; qty = rng.Next(1, 3); }
+                else { itemName = "Clean Water Filter"; qty = 1; }
+                return;
+            }
+
+            // 4. Metal Lockers, Tool Chests, Workbenches, Steel Racks, Cargo/Supply Crates -> Wiring, Metal & Hardware
+            if (kind.Contains("tool") || kind.Contains("workbench") || kind.Contains("steel") ||
+                kind.Contains("locker") || kind.Contains("cargo") || kind.Contains("pallet") || kind.Contains("crate"))
+            {
+                if (roll < 0.14) { itemName = "Scrap Metal Plate"; qty = rng.Next(1, 4); }
+                else if (roll < 0.26) { itemName = "Copper Wire Spool"; qty = rng.Next(1, 3); }
+                else if (roll < 0.37) { itemName = "Torn Copper Wiring"; qty = rng.Next(1, 3); }
+                else if (roll < 0.47) { itemName = "Scrap Steel Pipe"; qty = rng.Next(1, 3); }
+                else if (roll < 0.56) { itemName = "Box of Nails"; qty = rng.Next(1, 3); }
+                else if (roll < 0.64) { itemName = "Spring Steel Coil"; qty = rng.Next(1, 2); }
+                else if (roll < 0.71) { itemName = "Industrial Glue"; qty = rng.Next(1, 2); }
+                else if (roll < 0.78) { itemName = "Duct Tape"; qty = rng.Next(1, 3); }
+                else if (roll < 0.84) { itemName = "Hardened Resin"; qty = rng.Next(1, 2); }
+                else if (roll < 0.89) { itemName = "Rubber Strips"; qty = rng.Next(1, 2); }
+                else if (roll < 0.93) { itemName = "Refined Fuel Can"; qty = 1; }
+                else if (roll < 0.96) { itemName = "Gas Canister"; qty = 1; }
+                else { itemName = "Basic Logic Chip"; qty = 1; }
+                return;
+            }
+
+            // 5. Wardrobes & Footlockers -> Textiles, Leather, Rope, Personal Items
+            if (kind.Contains("wardrobe") || kind.Contains("footlocker") || kind.Contains("dresser"))
+            {
+                if (roll < 0.22) { itemName = "Scrap Leather"; qty = rng.Next(1, 3); }
+                else if (roll < 0.40) { itemName = "Sturdy Rope"; qty = rng.Next(1, 2); }
+                else if (roll < 0.56) { itemName = "Torn Infected Cloth"; qty = rng.Next(1, 3); }
+                else if (roll < 0.70) { itemName = "Duct Tape"; qty = rng.Next(1, 2); }
+                else if (roll < 0.82) { itemName = "Nostalgic Cassette Tape"; qty = 1; }
+                else if (roll < 0.92) { itemName = "Pack of Cigarettes"; qty = 1; }
+                else { itemName = "Ammo"; qty = rng.Next(1, 3); }
+                return;
+            }
+
+            // 6. Weapon Racks -> Munitions & Weapons
+            if (kind.Contains("weapon"))
+            {
+                if (roll < 0.35) { itemName = "Ammo"; qty = rng.Next(1, 4); }
+                else if (roll < 0.52) { itemName = "Gunpowder Mix"; qty = rng.Next(1, 3); }
+                else if (roll < 0.66) { itemName = "Grenade"; qty = rng.Next(1, 2); }
+                else if (roll < 0.78) { itemName = "Signal Flare"; qty = rng.Next(1, 2); }
+                else
+                {
+                    string[] rackWeapons = { "Knife", "Baseball Bat", "Machete", "Fire Axe", "Pistol", "Shotgun", "SMG", "Revolver" };
+                    itemName = rackWeapons[rng.Next(rackWeapons.Length)];
+                    qty = 1;
+                }
+                return;
+            }
+
+            // 7. Desks, Bookshelves, Counters -> Office / Shop / Misc Crafting
+            if (kind.Contains("desk") || kind.Contains("book") || kind.Contains("counter") || kind.Contains("shelf"))
+            {
+                if (theme == InteriorTheme.CornerShop)
+                {
+                    if (roll < 0.24) { itemName = "Canned Food"; qty = rng.Next(1, 3); }
+                    else if (roll < 0.42) { itemName = "Energy Bar"; qty = rng.Next(1, 3); }
+                    else if (roll < 0.58) { itemName = "Water Bottle"; qty = rng.Next(1, 3); }
+                    else if (roll < 0.72) { itemName = "Hot Black Coffee"; qty = rng.Next(1, 2); }
+                    else if (roll < 0.84) { itemName = "Pack of Cigarettes"; qty = 1; }
+                    else if (roll < 0.93) { itemName = "Duct Tape"; qty = rng.Next(1, 2); }
+                    else { itemName = "Clean Glass Bottle"; qty = rng.Next(1, 2); }
+                    return;
+                }
+                if (roll < 0.20) { itemName = "Nostalgic Cassette Tape"; qty = 1; }
+                else if (roll < 0.38) { itemName = "Industrial Glue"; qty = rng.Next(1, 2); }
+                else if (roll < 0.54) { itemName = "Duct Tape"; qty = rng.Next(1, 2); }
+                else if (roll < 0.68) { itemName = "Basic Logic Chip"; qty = 1; }
+                else if (roll < 0.80) { itemName = "Hot Black Coffee"; qty = 1; }
+                else if (roll < 0.90) { itemName = "Herbal Calming Tea"; qty = 1; }
+                else { itemName = "Pack of Cigarettes"; qty = 1; }
+                return;
+            }
+
+            // Fallback to theme table
+            PickThemeLootItem(theme, rng, out itemName, out qty);
         }
 
         private static void PickThemeLootItem(InteriorTheme theme, System.Random rng, out string itemName, out int qty)

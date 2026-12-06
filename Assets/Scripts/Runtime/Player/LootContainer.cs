@@ -226,10 +226,14 @@ namespace TheLastEmpire
         /// <summary>
         /// Resets search status and deterministically rolls fresh stage-seeded loot (used on Start and when
         /// EnvironmentManager recycles a pooled vehicle/container into a new stage).
+        /// Uses context-specific thematic loot tables so vehicles drop wiring/metal/fuel, trash/drums drop
+        /// crafting scrap (never medicine), rubble drops stone/wood/ceramic, and military/police drop munitions.
         /// </summary>
         public void ReinitializeForStage()
         {
             isSearched = false;
+            NormalizeLegacyContainerName();
+
             if (randomizeLoot)
             {
                 // Clear any manual editor items to prevent duplication
@@ -254,13 +258,20 @@ namespace TheLastEmpire
                 int positionHash = Mathf.RoundToInt(transform.position.x * 100f) ^ Mathf.RoundToInt(transform.position.z * 100f);
                 Random.InitState(seed + positionHash + 777);
 
-                // 1. Roll cash
-                moneyAmount = Random.Range(minRandomCash, maxRandomCash + 1);
+                // 1. Roll cash (contextual: scrap piles & trash bins rarely have cash; police/vehicles have moderate cash)
+                ContextLootCategory category = ResolveContextCategory();
+                int cashMax = category == ContextLootCategory.TrashOrDrum || category == ContextLootCategory.RubbleOrBarricade
+                    ? Mathf.Min(maxRandomCash, 12)
+                    : maxRandomCash;
+                moneyAmount = cashMax > minRandomCash ? Random.Range(minRandomCash, cashMax + 1) : minRandomCash;
 
-                // 2. Roll items
+                // 2. Roll thematic context-specific loot table
+                RandomLootEntry[] activeTable = GetContextLootTable(category);
                 bool rolledAmmoBox = false;
-                foreach (RandomLootEntry entry in possibleLoot)
+
+                for (int i = 0; i < activeTable.Length; i++)
                 {
+                    RandomLootEntry entry = activeTable[i];
                     if (string.IsNullOrEmpty(entry.itemName)) continue;
 
                     if (Random.value <= entry.dropProbability)
@@ -279,8 +290,19 @@ namespace TheLastEmpire
 
                         if (qty > 0)
                         {
-                            itemsInside.Add(new LootSlot(itemName, qty));
+                            AddItem(itemName, qty);
                         }
+                    }
+                }
+
+                // Guarantee at least 1 thematic salvage item so searchable outdoor containers feel rewarding
+                if (itemsInside.Count == 0 && activeTable.Length > 0)
+                {
+                    RandomLootEntry fallback = activeTable[Random.Range(0, Mathf.Min(4, activeTable.Length))];
+                    if (!string.IsNullOrEmpty(fallback.itemName))
+                    {
+                        int qty = Mathf.Max(1, fallback.minQuantity);
+                        AddItem(fallback.itemName, qty);
                     }
                 }
 
@@ -289,6 +311,205 @@ namespace TheLastEmpire
 
             // หากอยู่ในโหมด Co-op และเพื่อนเคยเปิดรถ/กล่องใบนี้แล้วเก็บของไปก่อนหน้านี้ ให้ใช้สถานะที่ซิงค์ไว้แทน
             TheLastEmpire.Network.NetworkLootManager.Instance?.ApplyCachedStateToContainer(this);
+        }
+
+        private enum ContextLootCategory
+        {
+            CivilianVehicle,
+            PoliceVehicle,
+            FireTruck,
+            TrashOrDrum,
+            RubbleOrBarricade,
+            MilitaryOrSandbag,
+            MedicalContainer,
+            FoodContainer,
+            IndustrialCabinet
+        }
+
+        /// <summary>
+        /// Fixes legacy prefabs whose containerName was copy-pasted as "Broken Bike" onto non-bike props.
+        /// </summary>
+        private void NormalizeLegacyContainerName()
+        {
+            string goLower = gameObject.name.ToLowerInvariant();
+            if (string.Equals(containerName, "Broken Bike", System.StringComparison.OrdinalIgnoreCase))
+            {
+                if (goLower.Contains("rusty_drum") || goLower.Contains("drum")) containerName = "Rusty Drum Stack";
+                else if (goLower.Contains("rubble")) containerName = "Rubble Pile";
+                else if (goLower.Contains("concrete_barricade")) containerName = "Concrete Barricade";
+                else if (goLower.Contains("barricade")) containerName = "Wooden Barricade";
+                else if (goLower.Contains("bus_stop")) containerName = "Ruined Bus Stop";
+                else if (goLower.Contains("sandbag")) containerName = "Sandbag Pile";
+            }
+        }
+
+        private ContextLootCategory ResolveContextCategory()
+        {
+            string key = (gameObject.name + " " + containerName).ToLowerInvariant();
+
+            if (key.Contains("firetruck") || key.Contains("fire_truck") || key.Contains("fire truck"))
+                return ContextLootCategory.FireTruck;
+            if (key.Contains("police"))
+                return ContextLootCategory.PoliceVehicle;
+            if (key.Contains("medical") || key.Contains("clinic") || key.Contains("ambulance") || key.Contains("firstaid"))
+                return ContextLootCategory.MedicalContainer;
+            if (key.Contains("fridge") || key.Contains("refrigerator") || key.Contains("cooler") || key.Contains("kitchen"))
+                return ContextLootCategory.FoodContainer;
+            if (key.Contains("sandbag") || key.Contains("military") || key.Contains("armory") || key.Contains("weapon"))
+                return ContextLootCategory.MilitaryOrSandbag;
+            if (key.Contains("trash") || key.Contains("garbage") || key.Contains("dumpster") || key.Contains("bin") || key.Contains("drum") || key.Contains("barrel"))
+                return ContextLootCategory.TrashOrDrum;
+            if (key.Contains("rubble") || key.Contains("barricade") || key.Contains("concrete") || key.Contains("bus_stop") || key.Contains("bus stop"))
+                return ContextLootCategory.RubbleOrBarricade;
+            if (key.Contains("vehicle") || key.Contains("sedan") || key.Contains("van") || key.Contains("truck") || key.Contains("bus") ||
+                key.Contains("taxi") || key.Contains("bike") || key.Contains("motorcycle") || key.Contains("scooter"))
+                return ContextLootCategory.CivilianVehicle;
+
+            return ContextLootCategory.IndustrialCabinet;
+        }
+
+        // Context-specific outdoor loot tables (zero runtime allocation via static arrays)
+        private static readonly RandomLootEntry[] LootCivilianVehicle =
+        {
+            new RandomLootEntry("Torn Copper Wiring", 1, 3, 0.55f),
+            new RandomLootEntry("Scrap Metal Plate", 1, 3, 0.52f),
+            new RandomLootEntry("Copper Wire Spool", 1, 2, 0.36f),
+            new RandomLootEntry("Rubber Strips", 1, 3, 0.38f),
+            new RandomLootEntry("Spring Steel Coil", 1, 2, 0.32f),
+            new RandomLootEntry("Hydraulic Piston Bolt", 1, 2, 0.28f),
+            new RandomLootEntry("Synthetic Machine Oil", 1, 2, 0.28f),
+            new RandomLootEntry("Refined Fuel Can", 1, 1, 0.25f),
+            new RandomLootEntry("Duct Tape", 1, 2, 0.34f),
+            new RandomLootEntry("Scrap Leather", 1, 2, 0.26f),
+            new RandomLootEntry("Basic Logic Chip", 1, 1, 0.18f),
+            new RandomLootEntry("Nostalgic Cassette Tape", 1, 1, 0.16f),
+            new RandomLootEntry("Water Bottle", 1, 2, 0.22f)
+        };
+
+        private static readonly RandomLootEntry[] LootPoliceVehicle =
+        {
+            new RandomLootEntry("Ammo", 1, 3, 0.72f),
+            new RandomLootEntry("Torn Copper Wiring", 1, 2, 0.42f),
+            new RandomLootEntry("Scrap Metal Plate", 1, 2, 0.40f),
+            new RandomLootEntry("Duct Tape", 1, 2, 0.35f),
+            new RandomLootEntry("Bandage", 1, 2, 0.32f),
+            new RandomLootEntry("Signal Flare", 1, 2, 0.26f),
+            new RandomLootEntry("UV Flashbang", 1, 2, 0.22f),
+            new RandomLootEntry("Spring Steel Coil", 1, 2, 0.24f),
+            new RandomLootEntry("Tactical Flashlight", 1, 1, 0.14f),
+            new RandomLootEntry("Pistol", 1, 1, 0.10f),
+            new RandomLootEntry("Shotgun", 1, 1, 0.08f)
+        };
+
+        private static readonly RandomLootEntry[] LootFireTruck =
+        {
+            new RandomLootEntry("Water Bottle", 1, 3, 0.65f),
+            new RandomLootEntry("Scrap Steel Pipe", 1, 3, 0.55f),
+            new RandomLootEntry("Sturdy Rope", 1, 2, 0.48f),
+            new RandomLootEntry("Rubber Strips", 1, 3, 0.42f),
+            new RandomLootEntry("Refined Fuel Can", 1, 2, 0.38f),
+            new RandomLootEntry("Gas Canister", 1, 2, 0.32f),
+            new RandomLootEntry("First Aid Kit", 1, 1, 0.35f),
+            new RandomLootEntry("Bandage", 1, 3, 0.45f),
+            new RandomLootEntry("Fire Axe", 1, 1, 0.22f)
+        };
+
+        // Trash bins & rusty drums drop ONLY crafting scrap/materials — NEVER medicine or weapons
+        private static readonly RandomLootEntry[] LootTrashOrDrum =
+        {
+            new RandomLootEntry("Scrap Metal Plate", 1, 3, 0.55f),
+            new RandomLootEntry("Clean Glass Bottle", 1, 3, 0.52f),
+            new RandomLootEntry("Plant Fiber", 1, 3, 0.42f),
+            new RandomLootEntry("Rubber Strips", 1, 2, 0.38f),
+            new RandomLootEntry("Ceramic Shard", 1, 3, 0.38f),
+            new RandomLootEntry("Charcoal Lump", 1, 3, 0.35f),
+            new RandomLootEntry("Duct Tape", 1, 2, 0.34f),
+            new RandomLootEntry("Industrial Glue", 1, 2, 0.32f),
+            new RandomLootEntry("Hardened Resin", 1, 2, 0.28f),
+            new RandomLootEntry("Sulfur Powder", 1, 2, 0.28f),
+            new RandomLootEntry("Box of Nails", 1, 3, 0.32f),
+            new RandomLootEntry("Refined Fuel Can", 1, 1, 0.22f),
+            new RandomLootEntry("Gas Canister", 1, 1, 0.16f)
+        };
+
+        // Rubble piles, concrete barricades, bus stops drop stone/wood/pipe/ceramic/fiber — NEVER medicine
+        private static readonly RandomLootEntry[] LootRubbleOrBarricade =
+        {
+            new RandomLootEntry("Rough Stone", 2, 4, 0.68f),
+            new RandomLootEntry("Wood Log", 1, 3, 0.55f),
+            new RandomLootEntry("Ceramic Shard", 1, 3, 0.48f),
+            new RandomLootEntry("Plant Fiber", 1, 4, 0.46f),
+            new RandomLootEntry("Scrap Steel Pipe", 1, 2, 0.40f),
+            new RandomLootEntry("Box of Nails", 1, 3, 0.42f),
+            new RandomLootEntry("Sturdy Rope", 1, 2, 0.34f),
+            new RandomLootEntry("Charcoal Lump", 1, 3, 0.32f),
+            new RandomLootEntry("Scrap Metal Plate", 1, 2, 0.35f),
+            new RandomLootEntry("Hardened Resin", 1, 2, 0.24f)
+        };
+
+        private static readonly RandomLootEntry[] LootMilitaryOrSandbag =
+        {
+            new RandomLootEntry("Ammo", 1, 3, 0.78f),
+            new RandomLootEntry("Gunpowder Mix", 1, 3, 0.48f),
+            new RandomLootEntry("Sulfur Powder", 1, 2, 0.36f),
+            new RandomLootEntry("Scrap Metal Plate", 1, 3, 0.40f),
+            new RandomLootEntry("Spring Steel Coil", 1, 2, 0.30f),
+            new RandomLootEntry("Grenade", 1, 2, 0.26f),
+            new RandomLootEntry("Signal Flare", 1, 2, 0.28f),
+            new RandomLootEntry("UV Flashbang", 1, 2, 0.22f),
+            new RandomLootEntry("Reinforced Titanium Plate", 1, 1, 0.18f),
+            new RandomLootEntry("Bandage", 1, 2, 0.25f)
+        };
+
+        private static readonly RandomLootEntry[] LootMedicalContainer =
+        {
+            new RandomLootEntry("Bandage", 1, 3, 0.68f),
+            new RandomLootEntry("First Aid Kit", 1, 2, 0.45f),
+            new RandomLootEntry("Potion", 1, 2, 0.40f),
+            new RandomLootEntry("Adrenaline Shot", 1, 1, 0.26f),
+            new RandomLootEntry("Anti-Panic Sedatives", 1, 2, 0.30f),
+            new RandomLootEntry("Clean Water Filter", 1, 1, 0.22f)
+        };
+
+        private static readonly RandomLootEntry[] LootFoodContainer =
+        {
+            new RandomLootEntry("Canned Food", 1, 2, 0.58f),
+            new RandomLootEntry("Water Bottle", 1, 3, 0.55f),
+            new RandomLootEntry("Bread", 1, 2, 0.45f),
+            new RandomLootEntry("Energy Bar", 1, 3, 0.42f),
+            new RandomLootEntry("Hot Black Coffee", 1, 2, 0.30f),
+            new RandomLootEntry("Herbal Calming Tea", 1, 2, 0.26f)
+        };
+
+        private static readonly RandomLootEntry[] LootIndustrialCabinet =
+        {
+            new RandomLootEntry("Copper Wire Spool", 1, 3, 0.52f),
+            new RandomLootEntry("Torn Copper Wiring", 1, 3, 0.50f),
+            new RandomLootEntry("Scrap Metal Plate", 1, 3, 0.55f),
+            new RandomLootEntry("Scrap Steel Pipe", 1, 2, 0.42f),
+            new RandomLootEntry("Box of Nails", 1, 3, 0.42f),
+            new RandomLootEntry("Spring Steel Coil", 1, 2, 0.36f),
+            new RandomLootEntry("Industrial Glue", 1, 2, 0.36f),
+            new RandomLootEntry("Duct Tape", 1, 2, 0.38f),
+            new RandomLootEntry("Hardened Resin", 1, 2, 0.30f),
+            new RandomLootEntry("Rubber Strips", 1, 2, 0.30f),
+            new RandomLootEntry("Basic Logic Chip", 1, 1, 0.22f)
+        };
+
+        private static RandomLootEntry[] GetContextLootTable(ContextLootCategory category)
+        {
+            return category switch
+            {
+                ContextLootCategory.CivilianVehicle => LootCivilianVehicle,
+                ContextLootCategory.PoliceVehicle => LootPoliceVehicle,
+                ContextLootCategory.FireTruck => LootFireTruck,
+                ContextLootCategory.TrashOrDrum => LootTrashOrDrum,
+                ContextLootCategory.RubbleOrBarricade => LootRubbleOrBarricade,
+                ContextLootCategory.MilitaryOrSandbag => LootMilitaryOrSandbag,
+                ContextLootCategory.MedicalContainer => LootMedicalContainer,
+                ContextLootCategory.FoodContainer => LootFoodContainer,
+                _ => LootIndustrialCabinet
+            };
         }
 
         private void OnDrawGizmosSelected()
