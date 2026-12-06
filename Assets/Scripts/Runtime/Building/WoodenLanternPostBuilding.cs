@@ -21,6 +21,9 @@ namespace TheLastEmpire
         [Tooltip("รัศมีของแสงไฟส่องสว่าง (เมตร)")]
         [SerializeField] private float lightRadius = 12.0f;
 
+        [Tooltip("รัศมีวงสว่างบน Shader ตอนกลางคืน (50% ของแคมป์ไฟ = 0.31)")]
+        [SerializeField] private float lightHoleRadius = 0.31f;
+
         [Tooltip("อัตราการฟื้นฟูสติของผู้เล่นเมื่ออยู่ใต้แสงไฟ (Sanity/วินาที)")]
         [SerializeField] private float sanityRegenRate = 1.0f;
 
@@ -38,6 +41,8 @@ namespace TheLastEmpire
         private float _flickerNoiseSeed;
 
         public float LightRadius => lightRadius;
+        public float LightHoleRadius => lightHoleRadius;
+        public bool IsLit => isActiveAndEnabled && gameObject.activeInHierarchy && (_buildingObject == null || !_buildingObject.IsDead) && (lanternLight == null || lanternLight.enabled);
         public Light LanternLight => lanternLight;
 
         private void Awake()
@@ -78,8 +83,13 @@ namespace TheLastEmpire
 
         private void FindPlayer()
         {
-            PlayerController pc = Object.FindFirstObjectByType<PlayerController>();
-            if (pc != null)
+            PlayerController pc = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+            if (pc == null)
+            {
+                PlayerController found = Object.FindFirstObjectByType<PlayerController>();
+                if (found != null && !found.IsRemotePlayer) pc = found;
+            }
+            if (pc != null && !pc.IsRemotePlayer)
             {
                 _playerController = pc;
                 _playerTransform = pc.transform;

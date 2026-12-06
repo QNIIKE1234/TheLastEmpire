@@ -1,13 +1,16 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TheLastEmpire
 {
     /// <summary>
     /// Toggleable illumination furniture (Desk Lamp, Standing Floor Lamp, Wood Stove, Retro CRT TV).
-    /// Press [E] to switch ON / OFF.
+    /// Press [E] to switch ON / OFF. Opens a 50%-campfire night vision circle while switched ON.
     /// </summary>
     public class ToggleableLampFurniture : MonoBehaviour, IBuildingInteractable
     {
+        public static readonly List<ToggleableLampFurniture> ActiveLamps = new List<ToggleableLampFurniture>();
+
         [SerializeField] private string lampDisplayName = "Lamp";
         [SerializeField] private float interactionDistance = 2.4f;
         [SerializeField] private bool startTurnedOn = true;
@@ -16,6 +19,8 @@ namespace TheLastEmpire
         [SerializeField] private Color lightColor = new Color(1.0f, 0.82f, 0.48f);
         [SerializeField] private Vector3 lightLocalOffset = new Vector3(0f, 1.35f, 0f);
         [SerializeField] private bool gentleFlicker = false;
+        [Tooltip("รัศมีวงสว่างบน Shader ตอนกลางคืนเมื่อเปิดโคมไฟ (50% ของแคมป์ไฟ = 0.31)")]
+        [SerializeField] private float lightHoleRadius = 0.31f;
 
         private BuildingObject _buildingObject;
         private Light _pointLight;
@@ -26,6 +31,8 @@ namespace TheLastEmpire
         public Vector3 PromptWorldOffset => Vector3.up * 1.65f;
         public float InteractionDistance => interactionDistance;
         public bool CanInteract => isActiveAndEnabled && gameObject.activeInHierarchy && (_buildingObject == null || !_buildingObject.IsDead);
+        public bool IsLit => _isOn && CanInteract;
+        public float LightHoleRadius => lightHoleRadius;
 
         private void Awake()
         {
@@ -37,12 +44,19 @@ namespace TheLastEmpire
 
         private void OnEnable()
         {
+            if (!ActiveLamps.Contains(this)) ActiveLamps.Add(this);
             BuildingInteractionRegistry.Register(this);
         }
 
         private void OnDisable()
         {
+            ActiveLamps.Remove(this);
             BuildingInteractionRegistry.Unregister(this);
+        }
+
+        private void OnDestroy()
+        {
+            ActiveLamps.Remove(this);
         }
 
         private void EnsureLight()

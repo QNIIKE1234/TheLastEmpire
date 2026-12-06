@@ -20,7 +20,7 @@ namespace TheLastEmpire
         private static readonly int PropCampfireCount = Shader.PropertyToID("_GlobalCampfireCount");
         private static readonly int PropCampfirePositions = Shader.PropertyToID("_GlobalCampfirePositions");
 
-        private const int MaxSimultaneousCampfires = 8;
+        private const int MaxSimultaneousCampfires = 12;
         private readonly Vector4[] _campfireShaderBuffer = new Vector4[MaxSimultaneousCampfires];
         private readonly float[] _campfireDistBuffer = new float[MaxSimultaneousCampfires];
 
@@ -222,8 +222,9 @@ namespace TheLastEmpire
                 }
             }
 
-            // รวบรวมกองไฟที่เปิดอยู่และอยู่ในระยะมองเห็นพร้อมกันสูงสุด 8 กอง (Zero GC)
-            // เปิดวงสว่างทุกกองพร้อมกันและผสานกันเนียนสนิท ไม่กระโดดเปิด-ปิดสลับกองเวลาเดินผ่าน!
+            // รวบรวมแหล่งกำเนิดแสงที่เปิดอยู่พร้อมกันสูงสุด 12 จุด (Zero GC):
+            // - Campfire: วงสว่างเต็ม (0.62)
+            // - Wooden Lantern Post / Sanity Beacon / Toggleable Lamps: วงสว่าง 50% ของแคมป์ไฟ (0.31)
             float targetVisionBonus = 1.0f;
             int activeCampfireCount = 0;
             Camera mainCam = Camera.main;
@@ -231,6 +232,8 @@ namespace TheLastEmpire
             if (_cachedPlayer != null && mainCam != null)
             {
                 Vector3 pPos = _cachedPlayer.transform.position;
+
+                // 1. Campfires (100% radius)
                 for (int i = 0; i < CampfireBuilding.ActiveCampfires.Count; i++)
                 {
                     CampfireBuilding cb = CampfireBuilding.ActiveCampfires[i];
@@ -241,39 +244,37 @@ namespace TheLastEmpire
                     {
                         targetVisionBonus = Mathf.Max(targetVisionBonus, 1.0f + cb.NightVisionBonus);
                     }
+                    TryInsertLightZone(mainCam, cb.transform.position + Vector3.up * 0.4f, d, cb.LightHoleRadius, ref activeCampfireCount);
+                }
 
-                    if (d >= 42f) continue;
+                // 2. Wooden Lantern Posts (50% of Campfire radius)
+                for (int i = 0; i < WoodenLanternPostBuilding.ActiveLanterns.Count; i++)
+                {
+                    WoodenLanternPostBuilding lp = WoodenLanternPostBuilding.ActiveLanterns[i];
+                    if (lp == null || !lp.IsLit) continue;
 
-                    Vector3 vp = mainCam.WorldToViewportPoint(cb.transform.position + Vector3.up * 0.4f);
-                    if (vp.z <= 0f || vp.x < -1.2f || vp.x > 2.2f || vp.y < -1.2f || vp.y > 2.2f) continue;
+                    float d = Vector3.Distance(pPos, lp.transform.position);
+                    TryInsertLightZone(mainCam, lp.transform.position + Vector3.up * 1.4f, d, lp.LightHoleRadius, ref activeCampfireCount);
+                }
 
-                    Vector4 packed = new Vector4(vp.x, vp.y, cb.LightHoleRadius, 1f);
+                // 3. Sanity Beacon Lanterns (50% of Campfire radius when powered)
+                for (int i = 0; i < SanityBeaconBuilding.ActiveBeacons.Count; i++)
+                {
+                    SanityBeaconBuilding sb = SanityBeaconBuilding.ActiveBeacons[i];
+                    if (sb == null || !sb.IsLit) continue;
 
-                    if (activeCampfireCount < MaxSimultaneousCampfires)
-                    {
-                        int insertIdx = activeCampfireCount;
-                        while (insertIdx > 0 && d < _campfireDistBuffer[insertIdx - 1])
-                        {
-                            _campfireDistBuffer[insertIdx] = _campfireDistBuffer[insertIdx - 1];
-                            _campfireShaderBuffer[insertIdx] = _campfireShaderBuffer[insertIdx - 1];
-                            insertIdx--;
-                        }
-                        _campfireDistBuffer[insertIdx] = d;
-                        _campfireShaderBuffer[insertIdx] = packed;
-                        activeCampfireCount++;
-                    }
-                    else if (d < _campfireDistBuffer[MaxSimultaneousCampfires - 1])
-                    {
-                        int insertIdx = MaxSimultaneousCampfires - 1;
-                        while (insertIdx > 0 && d < _campfireDistBuffer[insertIdx - 1])
-                        {
-                            _campfireDistBuffer[insertIdx] = _campfireDistBuffer[insertIdx - 1];
-                            _campfireShaderBuffer[insertIdx] = _campfireShaderBuffer[insertIdx - 1];
-                            insertIdx--;
-                        }
-                        _campfireDistBuffer[insertIdx] = d;
-                        _campfireShaderBuffer[insertIdx] = packed;
-                    }
+                    float d = Vector3.Distance(pPos, sb.transform.position);
+                    TryInsertLightZone(mainCam, sb.transform.position + Vector3.up * 0.9f, d, sb.LightHoleRadius, ref activeCampfireCount);
+                }
+
+                // 4. Toggleable Lamps & Stoves (Desk Lamp, Floor Lamp, Wood Stove, etc. — 50% of Campfire radius when ON)
+                for (int i = 0; i < ToggleableLampFurniture.ActiveLamps.Count; i++)
+                {
+                    ToggleableLampFurniture lamp = ToggleableLampFurniture.ActiveLamps[i];
+                    if (lamp == null || !lamp.IsLit) continue;
+
+                    float d = Vector3.Distance(pPos, lamp.transform.position);
+                    TryInsertLightZone(mainCam, lamp.transform.position + Vector3.up * 0.9f, d, lamp.LightHoleRadius, ref activeCampfireCount);
                 }
             }
 
@@ -298,6 +299,42 @@ namespace TheLastEmpire
                 _darknessMaterial.SetFloat("_InnerRadius", currentInner);
                 _darknessMaterial.SetFloat("_OuterRadius", currentOuter);
                 _darknessMaterial.SetFloat("_MaxDarkness", currentMaxDarkness);
+            }
+        }
+
+        private void TryInsertLightZone(Camera cam, Vector3 worldPos, float dist, float lightHoleRadius, ref int count)
+        {
+            if (dist >= 42f || lightHoleRadius <= 0.01f) return;
+
+            Vector3 vp = cam.WorldToViewportPoint(worldPos);
+            if (vp.z <= 0f || vp.x < -1.2f || vp.x > 2.2f || vp.y < -1.2f || vp.y > 2.2f) return;
+
+            Vector4 packed = new Vector4(vp.x, vp.y, lightHoleRadius, 1f);
+
+            if (count < MaxSimultaneousCampfires)
+            {
+                int insertIdx = count;
+                while (insertIdx > 0 && dist < _campfireDistBuffer[insertIdx - 1])
+                {
+                    _campfireDistBuffer[insertIdx] = _campfireDistBuffer[insertIdx - 1];
+                    _campfireShaderBuffer[insertIdx] = _campfireShaderBuffer[insertIdx - 1];
+                    insertIdx--;
+                }
+                _campfireDistBuffer[insertIdx] = dist;
+                _campfireShaderBuffer[insertIdx] = packed;
+                count++;
+            }
+            else if (dist < _campfireDistBuffer[MaxSimultaneousCampfires - 1])
+            {
+                int insertIdx = MaxSimultaneousCampfires - 1;
+                while (insertIdx > 0 && dist < _campfireDistBuffer[insertIdx - 1])
+                {
+                    _campfireDistBuffer[insertIdx] = _campfireDistBuffer[insertIdx - 1];
+                    _campfireShaderBuffer[insertIdx] = _campfireShaderBuffer[insertIdx - 1];
+                    insertIdx--;
+                }
+                _campfireDistBuffer[insertIdx] = dist;
+                _campfireShaderBuffer[insertIdx] = packed;
             }
         }
 

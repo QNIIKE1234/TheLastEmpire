@@ -25,6 +25,9 @@ namespace TheLastEmpire
         [Tooltip("รัศมีของแสงและออร่าฟื้นฟูสติ (เมตร)")]
         [SerializeField] private float beaconRadius = 10.0f;
 
+        [Tooltip("รัศมีวงสว่างบน Shader ตอนกลางคืน (50% ของแคมป์ไฟ = 0.31)")]
+        [SerializeField] private float lightHoleRadius = 0.31f;
+
         [Header("Light Pulse Settings")]
         [SerializeField] private Light beaconLight;
         [SerializeField] private float minIntensity = 2.0f;
@@ -36,8 +39,11 @@ namespace TheLastEmpire
         private PlayerController _playerController;
         private bool _isPlayerInsideAura = false;
         private float _appliedRegen = 0f;
+        private float _lastPowerEff = 0f;
 
         public float BeaconRadius => beaconRadius;
+        public float LightHoleRadius => lightHoleRadius;
+        public bool IsLit => isActiveAndEnabled && gameObject.activeInHierarchy && IsConsumerActive && _lastPowerEff > 0.01f;
 
         // IPowerConsumer implementation
         public Vector3 Position => transform.position;
@@ -76,8 +82,13 @@ namespace TheLastEmpire
 
         private void FindPlayer()
         {
-            PlayerController pc = Object.FindFirstObjectByType<PlayerController>();
-            if (pc != null)
+            PlayerController pc = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+            if (pc == null)
+            {
+                PlayerController found = Object.FindFirstObjectByType<PlayerController>();
+                if (found != null && !found.IsRemotePlayer) pc = found;
+            }
+            if (pc != null && !pc.IsRemotePlayer)
             {
                 _playerController = pc;
                 _playerTransform = pc.transform;
@@ -87,6 +98,7 @@ namespace TheLastEmpire
         private void Update()
         {
             float powerEff = PowerGridManager.GetPowerEfficiency(transform.position, powerDemand);
+            _lastPowerEff = powerEff;
 
             // แสงไฟกะพริบตามอัตราพลังงาน
             if (beaconLight != null)

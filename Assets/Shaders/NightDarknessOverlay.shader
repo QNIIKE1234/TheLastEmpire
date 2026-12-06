@@ -48,8 +48,8 @@ Shader "Custom/NightDarknessOverlay"
             float _GlobalDuskAlpha;           // 0.0 -> 1.0 during Dusk, 0 at Night
             float2 _GlobalPlayerScreenPos;    // Viewport position of player (0..1, 0..1)
             float4 _GlobalCampfireScreenPos;  // Legacy slot 0 (xy = pos, z = radius, w = active)
-            float _GlobalCampfireCount;       // Number of active visible campfires (0..8)
-            float4 _GlobalCampfirePositions[8]; // Up to 8 simultaneous campfires (xy = pos, z = radius, w = active)
+            float _GlobalCampfireCount;       // Number of active visible light zones (campfires + lanterns + lamps, 0..12)
+            float4 _GlobalCampfirePositions[12]; // Up to 12 simultaneous light zones (xy = pos, z = radius, w = active)
             float _GlobalHasTorchLight;       // 1 if torch/flashlight on, 0 if off
             float _GlobalAspect;              // Screen aspect ratio for circular light
 
@@ -132,20 +132,19 @@ Shader "Custom/NightDarknessOverlay"
                 float playerFalloff = smoothstep(inner, outer, dist);
                 float finalFalloff = playerFalloff;
 
-                // 2. Multi-Campfire dynamic light zones (up to 8 simultaneous campfires!)
-                // Every visible campfire opens its own vision circle simultaneously so walking between 2+ campfires
-                // merges their lit zones seamlessly with zero snapping or pop-in/out!
+                // 2. Multi-Source dynamic light zones (up to 12 simultaneous campfires, lantern posts, beacons & lamps!)
+                // Campfires use full radius (0.62); lanterns/lamps use 50% radius (0.31) — all merge smoothly!
                 float campfireMask = 1.0;
                 int cfCount = (int)_GlobalCampfireCount;
                 [unroll]
-                for (int ci = 0; ci < 8; ci++)
+                for (int ci = 0; ci < 12; ci++)
                 {
                     if (ci < cfCount)
                     {
                         float4 cf = _GlobalCampfirePositions[ci];
                         if (cf.w > 0.5)
                         {
-                            float cfScale = max(0.25, cf.z / 0.56);
+                            float cfScale = max(0.15, cf.z / 0.56);
                             float2 cfUv = ((input.uv - cf.xy) * 2.0 * float2(1.04, 0.98)) / cfScale;
                             float cfDist = length(cfUv);
                             float singleMask = pow(smoothstep(0.68, 1.12, cfDist + flicker * 1.4), 1.15);
