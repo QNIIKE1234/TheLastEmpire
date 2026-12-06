@@ -233,10 +233,12 @@ namespace TheLastEmpire
             flameGo.transform.localPosition = new Vector3(0f, flameYOffset * invY, 0f);
             flameGo.transform.localScale = new Vector3(flameWidth * invX, flameHeight * invY, invZ);
 
-            MeshFilter mf = flameGo.GetComponent<MeshFilter>() ?? flameGo.AddComponent<MeshFilter>();
+            MeshFilter mf = flameGo.GetComponent<MeshFilter>();
+            if (mf == null) mf = flameGo.AddComponent<MeshFilter>();
             mf.sharedMesh = s_flameQuadMesh;
 
-            _flameRenderer = flameGo.GetComponent<MeshRenderer>() ?? flameGo.AddComponent<MeshRenderer>();
+            _flameRenderer = flameGo.GetComponent<MeshRenderer>();
+            if (_flameRenderer == null) _flameRenderer = flameGo.AddComponent<MeshRenderer>();
             _flameRenderer.sharedMaterial = s_sharedFlameMaterial;
             _flameRenderer.shadowCastingMode = ShadowCastingMode.Off;
             _flameRenderer.receiveShadows = false;
