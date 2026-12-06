@@ -12,6 +12,9 @@
 5. [พลุสัญญาณ `Signal Flare` — แสงแดง 3D จากท้องฟ้า 2 นาทีเฉพาะแมพ (ไม่มีฟิลเตอร์แดงทับจอ)](#5-พลุสัญญาณ-signal-flare--แสงแดง-3d-จากท้องฟ้า-2-นาทีเฉพาะแมพ-ไม่มีฟิลเตอร์แดงทับจอ)
 6. [Combat VFX, QuickSlot Co-op, ล้างเลือดบนพื้น และ NPC ค่ายผู้รอดชีวิต](#6-combat-vfx-quickslot-co-op-ล้างเลือดบนพื้น-และ-npc-ค่ายผู้รอดชีวิต)
 7. [สรุปผลตรวจสอบ Multiplayer / Co-op Network Isolation & Win64 Compile](#7-สรุปผลตรวจสอบ-multiplayer--co-op-network-isolation--win64-compile)
+8. [ยกเครื่อง Performance `Gameplay_3D` สู่ 60 FPS & ขยายรัศมีไฟฉาย `+25%`](#8-ยกเครื่อง-performance-gameplay_3d-สู่-60-fps--ขยายรัศมีไฟฉาย-25)
+9. [แต่งฉากเมืองร้าง Post-Apocalyptic, World-Space Weathering, แก้โมเดลกระสอบทราย & ค่ายผู้รอดชีวิตสะอาดไร้หมอก](#9-แต่งฉากเมืองร้าง-post-apocalyptic-world-space-weathering-แก้โมเดลกระสอบทราย--ค่ายผู้รอดชีวิตสะอาดไร้หมอก)
+10. [ระบบฝุ่นและเศษใบไม้/กระดาษปลิวตามลม 3 ชั้น + ความมืดในบ้านร้างตอนกลางคืนเท่าข้างนอก](#10-ระบบฝุ่นและเศษใบไม้กระดาษปลิวตามลม-3-ชั้น--ความมืดในบ้านร้างตอนกลางคืนเท่าข้างนอก)
 
 ---
 
@@ -105,4 +108,42 @@
 | **`NightVision_HUD` + `HideHudButton`** | **Local UI 100%** + รีเซ็ตครบตอนถอด/Retry | ผ่าน |
 | **Tactical Flashlight** | **Co-op Sync เฉพาะแมพเดียวกัน** (เพื่อนเห็นแสงบนพื้นจริง) | ผ่าน |
 | **Signal Flare (2 นาที) & UV Flashbang** | **Co-op Sync เฉพาะแมพเดียวกัน** + Host-Authoritative Damage/Stun | ผ่าน |
+| **Ruin Environment Dressing & Survivor Camp Clean** | **Deterministic 100%** จาก `stageSeed` และพิกัดแมพ (Host/Client เห็นเหมือนกัน 0 Packet) | ผ่าน |
+| **3-Layer Drifting Dust & Wind Debris** | **Local VFX** อิง `DayNightManager` / `WeatherManager` / Biome ที่ซิงก์แล้ว (0 Packet) | ผ่าน |
+| **Interior Night Darkness Parity** | **Co-op Sync อัตโนมัติ** อิง `CurrentDarknessAlpha` + สถานะค่ายผู้รอดชีวิต (บ้านร้างมืดเท่าข้างนอก, ค่ายผู้รอดชีวิตสว่างปกติ) | ผ่าน |
 | **Win64 Compile (Editor + Standalone)** | **0 Errors** | ผ่าน |
+
+---
+
+## 8. ยกเครื่อง Performance `Gameplay_3D` สู่ 60 FPS & ขยายรัศมีไฟฉาย `+25%`
+
+* **แก้คอขวด CPU/GC หลัก (`Update 86.65ms -> 0.7ms`)**:
+  - เพิ่ม O(1) zero-GC dictionary cache ใน [`ItemDatabase.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Data/ItemDatabase.cs) และ [`WeaponArtifactManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Combat/WeaponArtifactManager.cs) หยุดการสแกน 338 ไอเทม + `Resources.LoadAll` ทุกเฟรม
+  - เพิ่ม dirty-check และลดการอัปเดตซ้ำใน [`PlayerController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Player/PlayerController.cs), [`PlayerHUD.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/UI/PlayerHUD.cs), [`TimeHUDController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/UI/TimeHUDController.cs), [`DayNightManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Managers/DayNightManager.cs), [`ShiftSkillHUD.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/UI/ShiftSkillHUD.cs), [`NightCombatItemManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Combat/NightCombatItemManager.cs), และ [`PerformanceMonitorRuntime.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Debug/PerformanceMonitorRuntime.cs)
+* **ลด DrawCalls & ShadowCasters (`585 -> 170`)**:
+  - ปิด `ShadowCastingMode`, `BuildingDoorWarpTrigger`, และ `AutoCollider` บนฉากตึกมุมขอบแผนที่ใน [`EnvironmentManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Map/EnvironmentManager.cs), เปิด GPU Instancing บนวัสดุถนน, และปิด `requiresColorTexture` / ปรับเงาใน [`AtmosphericLightingController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Rendering/AtmosphericLightingController.cs) + [`PC_RPAsset.asset`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Settings/PC_RPAsset.asset)
+* **ขยายรัศมีไฟฉายรอบตัว `+25%`**: เพิ่ม `haloScale = lerp(1.0, 1.25, flashlight)` ใน [`NightDarknessOverlay.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/NightDarknessOverlay.shader)
+
+---
+
+## 9. แต่งฉากเมืองร้าง Post-Apocalyptic, World-Space Weathering, แก้โมเดลกระสอบทราย & ค่ายผู้รอดชีวิตสะอาดไร้หมอก
+
+* **แก้โมเดลกระสอบทราย [`Apoc_Prop_Sandbag_Pile.fbx`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/GeneratedEnvironment/Apoc_Prop_Sandbag_Pile.fbx)**: ปั้นใหม่ใน Blender ให้ตั้งตรงแกน Y-up วางแนบพื้น `Y = 0.00` (กระสอบทราย 3 ชั้นทรงโค้งพร้อมปลายมัด) และอัปเดต Collider ใน [`Apoc_Prop_Sandbag_Pile.prefab`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Resources_Addressable/Prefabs/Environment/Apoc_Prop_Sandbag_Pile.prefab)
+* **World-Space Weathering & Overgrown Ruin Dressing (3 DrawCalls ภายนอก + 2 DrawCalls ภายใน)**:
+  - สร้าง [`RuinEnvironmentDresser.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Managers/RuinEnvironmentDresser.cs), [`WeatheredWorldLit.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/WeatheredWorldLit.shader), และ [`RuinClutterShader.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/RuinClutterShader.shader) (ลงทะเบียนใน `GraphicsSettings.asset`)
+  - เติมคราบดินโคนตึก รอยฝนไหล คราบสนิม ฝุ่นบนหลังคา เถาวัลย์/หญ้ารก เศษคอนกรีต ถังน้ำมันสนิม ไม้ตอกหน้าต่าง รถเอียงยางแบน คราบน้ำมัน และตกแต่งภายในอาคารร้าง (กระดาษปลิว คราบน้ำ กระเบื้องแตก เศษกระจก เถาวัลย์มุมห้อง) แบบ batched mesh ไม่กิน FPS
+* **ค่ายผู้รอดชีวิตสะอาด มีชีวิตชีวา และไร้หมอกตอนกลางคืน**:
+  - เมื่ออยู่ในแมพค่ายผู้รอดชีวิตที่มี NPC (`IsCurrentStageInhabitedSurvivorCamp()`) จะคืนวัสดุตึกให้สะอาดไม่เก่าโทรม (`RestoreOriginalMaterialsOnContainer` + `_GlobalSurvivorCampClean`) และปิดหมอกความมืด/หมอกพื้นตอนกลางคืนอัตโนมัติ
+* **ตรวจสอบ Addressables**: ตรวจสอบกลุ่ม Addressables ทั้งหมดแล้วไม่มี Reference ขาดหรือพัง (`0` dangling refs)
+
+---
+
+## 10. ระบบฝุ่นและเศษใบไม้/กระดาษปลิวตามลม 3 ชั้น + ความมืดในบ้านร้างตอนกลางคืนเท่าข้างนอก
+
+* **ฝุ่นและเศษซากปลิวตามลม 3 ชั้น 60 FPS ([`AtmosphericLightingController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Rendering/AtmosphericLightingController.cs))**:
+  - **ชั้นที่ 1 (Airborne Dust Motes)**: ฝุ่นละอองละเอียด (`48` particles, World-space) ลอยเฉียงตามทิศลมพร้อม Noise นุ่มๆ ปรับโทนสีตาม Biome (เมืองร้างสีฝุ่นอุ่น, ป่ารกสีละอองเกสร, ค่ายผู้รอดชีวิตสีละอองอุ่นจากกองไฟ)
+  - **ชั้นที่ 2 (Windblown Ruin Debris)**: เศษใบไม้แห้ง กระดาษฉีก ขี้เถ้า และเศษกิ่งไม้ (`16` particles, 1 DrawCall) สร้างจาก Procedural `64x64` 2×2 Atlas ในรันไทม์ หมุนพลิ้ว 3D ตามแรงลมกระโชก (ไม่ต้องใช้ไฟล์ Texture ภายนอก)
+  - **ชั้นที่ 3 (Low Ground Haze) & Weather Sync**: เมื่อฝนตกหรือหิมะตก (`WeatherManager.IsRaining` / `IsSnowing`) ฝุ่นแห้งและเศษใบไม้จะค่อยๆ จางหยุดอัตโนมัติ และปิดเมื่อเข้าในอาคาร
+* **ความมืดในอาคารร้างตอนกลางคืนเท่าข้างนอก ([`BuildingInteriorManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Map/BuildingInteriorManager.cs))**:
+  - แก้ปัญหาเข้าบ้านตอนกลางคืนแล้วสว่างจ้า: อาคารร้างนอกค่ายจะไม่เปิด `InteriorOverrideActive` และปรับ `RenderSettings.ambientLight` + ไฟเพดาน (`_interiorCeilingLights`) ให้หรี่มืดตาม `DayNightManager.CurrentDarknessAlpha` แบบเรียลไทม์ ทำให้ต้องใช้ไฟฉาย / NVG / Thermal / โคมไฟเหมือนอยู่ข้างนอกเป๊ะ
+  - อาคารภายในค่ายผู้รอดชีวิตที่มีคนอาศัย (`IsCurrentStageInhabitedSurvivorCamp()`) ยังคงสว่างอบอุ่นทั้งกลางวันและกลางคืนตามปกติ

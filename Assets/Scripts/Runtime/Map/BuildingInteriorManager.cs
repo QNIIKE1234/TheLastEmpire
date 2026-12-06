@@ -73,6 +73,10 @@ namespace TheLastEmpire
         private GameObject _interiorRoot;
         private readonly List<GameObject> _activeInteriorEnemies = new List<GameObject>();
         private readonly List<LootContainer> _activeInteriorContainers = new List<LootContainer>();
+        private readonly List<(Light light, float baseIntensity)> _interiorCeilingLights = new List<(Light, float)>();
+        private float _lastInteriorDarknessApplied = -1f;
+        private int _lastInteriorPhaseApplied = -1;
+        private int _lastInteriorCampStateApplied = -1;
 
         // Suspended exterior state
         private readonly List<GameObject> _suspendedExteriorObjects = new List<GameObject>();
@@ -270,6 +274,10 @@ namespace TheLastEmpire
             }
             _activeInteriorEnemies.Clear();
             _activeInteriorContainers.Clear();
+            _interiorCeilingLights.Clear();
+            _lastInteriorDarknessApplied = -1f;
+            _lastInteriorPhaseApplied = -1;
+            _lastInteriorCampStateApplied = -1;
             _suspendedExteriorObjects.Clear();
             _suspendedExteriorEnemies.Clear();
             _suspendedExteriorDrops.Clear();
@@ -292,6 +300,8 @@ namespace TheLastEmpire
             }
 
             if (!_isInsideInterior || _isTransitioning) return;
+
+            ApplyInteriorLightingForTimeOfDay(false);
 
             // UDP packets are not reliable, so keep advertising a cleared room while the client remains inside it.
             if (EmpireNetworkManager.IsOnlineClient &&
@@ -1001,11 +1011,66 @@ namespace TheLastEmpire
             _savedFog = RenderSettings.fog;
             _savedAmbientLight = RenderSettings.ambientLight;
             RenderSettings.fog = false;
-            RenderSettings.ambientLight = new Color(0.32f, 0.30f, 0.33f, 1f);
+            ApplyInteriorLightingForTimeOfDay(true);
+        }
 
+        private void ApplyInteriorLightingForTimeOfDay(bool force)
+        {
+            bool isInhabitedCamp = RuinEnvironmentDresser.IsCurrentStageInhabitedSurvivorCamp();
+            var dn = DayNightManager.Instance;
+            float darkness = dn != null ? Mathf.Clamp01(dn.CurrentDarknessAlpha) : 0f;
+            int phaseInt = dn != null ? (int)dn.CurrentPhase : 0;
+            int campInt = isInhabitedCamp ? 1 : 0;
+
+            if (!force &&
+                Mathf.Abs(darkness - _lastInteriorDarknessApplied) < 0.002f &&
+                phaseInt == _lastInteriorPhaseApplied &&
+                campInt == _lastInteriorCampStateApplied)
+            {
+                return;
+            }
+
+            _lastInteriorDarknessApplied = darkness;
+            _lastInteriorPhaseApplied = phaseInt;
+            _lastInteriorCampStateApplied = campInt;
+
+            // Inhabited Survivor Camp interiors stay warm & well-lit day and night;
+            // ruined/abandoned buildings outside match outdoor night darkness & visibility overlay!
             if (NightDarknessController.Instance != null)
             {
-                NightDarknessController.Instance.InteriorOverrideActive = true;
+                NightDarknessController.Instance.InteriorOverrideActive = isInhabitedCamp;
+            }
+
+            float lightScale = 1f;
+            Color targetAmbient = new Color(0.32f, 0.30f, 0.33f, 1f);
+
+            if (isInhabitedCamp)
+            {
+                lightScale = 1.0f;
+                targetAmbient = new Color(0.34f, 0.32f, 0.34f, 1f);
+            }
+            else
+            {
+                bool isDusk = dn != null && dn.CurrentPhase == DayNightManager.TimePhase.Dusk;
+                Color dayOrDuskAmbient = isDusk
+                    ? new Color(0.22f, 0.17f, 0.16f, 1f)
+                    : new Color(0.32f, 0.30f, 0.33f, 1f);
+                Color nightAmbient = new Color(0.04f, 0.05f, 0.08f, 1f);
+                targetAmbient = Color.Lerp(dayOrDuskAmbient, nightAmbient, darkness);
+
+                float dayOrDuskScale = isDusk ? 0.62f : 1.0f;
+                lightScale = Mathf.Lerp(dayOrDuskScale, 0.05f, darkness);
+            }
+
+            RenderSettings.ambientLight = targetAmbient;
+
+            for (int i = 0; i < _interiorCeilingLights.Count; i++)
+            {
+                var entry = _interiorCeilingLights[i];
+                if (entry.light != null)
+                {
+                    entry.light.intensity = entry.baseIntensity * lightScale;
+                }
             }
         }
 
@@ -1052,6 +1117,10 @@ namespace TheLastEmpire
                 }
             }
             _activeInteriorEnemies.Clear();
+            _interiorCeilingLights.Clear();
+            _lastInteriorDarknessApplied = -1f;
+            _lastInteriorPhaseApplied = -1;
+            _lastInteriorCampStateApplied = -1;
 
             // Also clean any client puppet enemies that were active inside
             if (EmpireNetworkManager.IsOnlineClient && GameManager.Instance != null && GameManager.Instance.ActiveEnemies != null)
@@ -2814,6 +2883,7 @@ namespace TheLastEmpire
 
         private void BuildInteriorLights(Transform parent, float roomW, float roomD, float wallH, Color lightColor)
         {
+            _interiorCeilingLights.Clear();
             int count = roomW >= 12.5f ? 2 : 1;
             for (int i = 0; i < count; i++)
             {
@@ -2825,9 +2895,12 @@ namespace TheLastEmpire
                 light.type = LightType.Point;
                 light.color = lightColor;
                 light.range = Mathf.Max(roomW, roomD) * 1.15f;
-                light.intensity = count == 1 ? 3.2f : 2.35f;
+                float baseIntensity = count == 1 ? 3.2f : 2.35f;
+                light.intensity = baseIntensity;
                 light.shadows = LightShadows.None;
+                _interiorCeilingLights.Add((light, baseIntensity));
             }
+            ApplyInteriorLightingForTimeOfDay(true);
         }
 
         private void SpawnInteriorEncounterIfNeeded(
