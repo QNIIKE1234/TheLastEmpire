@@ -47,6 +47,7 @@ namespace TheLastEmpire
 
         [Header("2D 16-Frame Campfire Flame VFX")]
         [SerializeField] private bool enableFlameVfx = true;
+        [SerializeField] private MeshRenderer flameRenderer;
         [SerializeField] private float flameWidth = 0.92f;
         [SerializeField] private float flameHeight = 1.15f;
         [SerializeField] private float flameYOffset = 0.16f;
@@ -161,14 +162,14 @@ namespace TheLastEmpire
         {
             if (s_flameQuadMesh == null)
             {
-                // Bottom-pivoted unit quad so flame sits directly on the campfire logs and rises upward
+                // Centered unit quad matching Unity built-in Quad so pre-wired & fallback align identically
                 s_flameQuadMesh = new Mesh { name = "CampfireFlame2DQuad" };
                 s_flameQuadMesh.vertices = new Vector3[]
                 {
-                    new Vector3(-0.5f, 0f, 0f),
-                    new Vector3( 0.5f, 0f, 0f),
-                    new Vector3(-0.5f, 1f, 0f),
-                    new Vector3( 0.5f, 1f, 0f)
+                    new Vector3(-0.5f, -0.5f, 0f),
+                    new Vector3( 0.5f, -0.5f, 0f),
+                    new Vector3(-0.5f,  0.5f, 0f),
+                    new Vector3( 0.5f,  0.5f, 0f)
                 };
                 s_flameQuadMesh.uv = new Vector2[]
                 {
@@ -214,43 +215,59 @@ namespace TheLastEmpire
         private void SetupFlame2DVfx()
         {
             if (_flameRenderer != null) return;
-            EnsureSharedFlameAssets();
-            if (s_sharedFlameMaterial == null || s_flameQuadMesh == null) return;
 
-            Transform existing = transform.Find("CampfireFlame2D_16F");
-            GameObject flameGo = existing != null ? existing.gameObject : new GameObject("CampfireFlame2D_16F");
-            if (existing == null)
+            // Prefer pre-attached prefab child MeshRenderer (zero runtime GameObject/AddComponent allocation!)
+            if (flameRenderer != null)
             {
-                flameGo.transform.SetParent(transform, false);
+                _flameRenderer = flameRenderer;
+                _flameTransform = flameRenderer.transform;
+            }
+            else
+            {
+                Transform existing = transform.Find("CampfireFlame2D_16F");
+                if (existing != null)
+                {
+                    _flameRenderer = existing.GetComponent<MeshRenderer>();
+                    if (_flameRenderer != null)
+                    {
+                        _flameTransform = existing;
+                    }
+                }
             }
 
-            // Compute consistent world-space placement even if parent prefab is scaled
-            Vector3 lossy = transform.lossyScale;
-            float invX = Mathf.Abs(lossy.x) > 0.001f ? 1f / lossy.x : 1f;
-            float invY = Mathf.Abs(lossy.y) > 0.001f ? 1f / lossy.y : 1f;
-            float invZ = Mathf.Abs(lossy.z) > 0.001f ? 1f / lossy.z : 1f;
+            // Fallback only if a campfire was created at runtime without the pre-wired prefab child
+            if (_flameRenderer == null)
+            {
+                EnsureSharedFlameAssets();
+                if (s_sharedFlameMaterial == null || s_flameQuadMesh == null) return;
 
-            flameGo.transform.localPosition = new Vector3(0f, flameYOffset * invY, 0f);
-            flameGo.transform.localScale = new Vector3(flameWidth * invX, flameHeight * invY, invZ);
+                Transform existing = transform.Find("CampfireFlame2D_16F");
+                GameObject flameGo = existing != null ? existing.gameObject : new GameObject("CampfireFlame2D_16F");
+                if (existing == null)
+                {
+                    flameGo.transform.SetParent(transform, false);
+                }
 
-            MeshFilter mf = flameGo.GetComponent<MeshFilter>();
-            if (mf == null) mf = flameGo.AddComponent<MeshFilter>();
-            mf.sharedMesh = s_flameQuadMesh;
+                MeshFilter mf = flameGo.GetComponent<MeshFilter>();
+                if (mf == null) mf = flameGo.AddComponent<MeshFilter>();
+                mf.sharedMesh = s_flameQuadMesh;
 
-            _flameRenderer = flameGo.GetComponent<MeshRenderer>();
-            if (_flameRenderer == null) _flameRenderer = flameGo.AddComponent<MeshRenderer>();
-            _flameRenderer.sharedMaterial = s_sharedFlameMaterial;
-            _flameRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            _flameRenderer.receiveShadows = false;
-            _flameRenderer.lightProbeUsage = LightProbeUsage.Off;
-            _flameRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                _flameRenderer = flameGo.GetComponent<MeshRenderer>();
+                if (_flameRenderer == null) _flameRenderer = flameGo.AddComponent<MeshRenderer>();
+                _flameRenderer.sharedMaterial = s_sharedFlameMaterial;
+                _flameRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                _flameRenderer.receiveShadows = false;
+                _flameRenderer.lightProbeUsage = LightProbeUsage.Off;
+                _flameRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                _flameTransform = flameGo.transform;
+            }
 
-            _flameTransform = flameGo.transform;
             _flameMpb = new MaterialPropertyBlock();
             _flameTimer = _flickerSeed * 0.13f;
             _lastFlameFrame = -1;
 
             ApplyFlameFrame(0);
+            UpdateFlame2DVfx(0.5f);
         }
 
         private void UpdateFlame2DVfx(float flickerNoise)
@@ -264,6 +281,12 @@ namespace TheLastEmpire
                 ApplyFlameFrame(frame);
                 _lastFlameFrame = frame;
             }
+
+            // Anchor cleanly in world-space above the campfire center (immune to Z-up FBX root rotation!)
+            float pulseX = Mathf.Lerp(0.94f, 1.06f, flickerNoise);
+            float pulseY = Mathf.Lerp(0.92f, 1.12f, flickerNoise);
+            float curH = flameHeight * pulseY;
+            _flameTransform.position = transform.position + Vector3.up * (flameYOffset + curH * 0.5f);
 
             // Face top-down camera cleanly while standing upright so flames lick upward from the logs
             if (s_cachedCam == null || !s_cachedCam.isActiveAndEnabled)
@@ -287,9 +310,7 @@ namespace TheLastEmpire
             float invX = Mathf.Abs(lossy.x) > 0.001f ? 1f / lossy.x : 1f;
             float invY = Mathf.Abs(lossy.y) > 0.001f ? 1f / lossy.y : 1f;
             float invZ = Mathf.Abs(lossy.z) > 0.001f ? 1f / lossy.z : 1f;
-            float pulseX = Mathf.Lerp(0.94f, 1.06f, flickerNoise);
-            float pulseY = Mathf.Lerp(0.92f, 1.12f, flickerNoise);
-            _flameTransform.localScale = new Vector3(flameWidth * pulseX * invX, flameHeight * pulseY * invY, invZ);
+            _flameTransform.localScale = new Vector3(flameWidth * pulseX * invX, curH * invY, invZ);
         }
 
         private void ApplyFlameFrame(int frameIndex)

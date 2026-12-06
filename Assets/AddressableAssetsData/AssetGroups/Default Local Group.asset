@@ -60,6 +60,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8f2b4c61a9e34d70b5c82e14f6a39012
+    m_Address: Assets/Resources_Addressable/Image/VFX/MAT_CampfireFlame_16F.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5fd74f73a2b76584dada46f9d526dd47
     m_Address: Assets/Resources_Addressable/Image/VFX/VFX_InkSlash_Arc.png
     m_ReadOnly: 0
