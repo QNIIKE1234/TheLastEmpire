@@ -47,7 +47,9 @@ Shader "Custom/NightDarknessOverlay"
             float _GlobalDarknessAlpha;       // 0.0 (Day) -> 1.0 (Full Night)
             float _GlobalDuskAlpha;           // 0.0 -> 1.0 during Dusk, 0 at Night
             float2 _GlobalPlayerScreenPos;    // Viewport position of player (0..1, 0..1)
-            float4 _GlobalCampfireScreenPos;  // xy = pos, z = radius, w = active
+            float4 _GlobalCampfireScreenPos;  // Legacy slot 0 (xy = pos, z = radius, w = active)
+            float _GlobalCampfireCount;       // Number of active visible campfires (0..8)
+            float4 _GlobalCampfirePositions[8]; // Up to 8 simultaneous campfires (xy = pos, z = radius, w = active)
             float _GlobalHasTorchLight;       // 1 if torch/flashlight on, 0 if off
             float _GlobalAspect;              // Screen aspect ratio for circular light
 
@@ -130,18 +132,28 @@ Shader "Custom/NightDarknessOverlay"
                 float playerFalloff = smoothstep(inner, outer, dist);
                 float finalFalloff = playerFalloff;
 
-                // 2. Campfire dynamic light zone anchored strictly on the Campfire itself!
-                // Clear & bright around the campfire's radius, fading smoothly so the 4 outer corners stay dark
-                // when centered, and gliding cleanly with the campfire as the player walks away.
+                // 2. Multi-Campfire dynamic light zones (up to 8 simultaneous campfires!)
+                // Every visible campfire opens its own vision circle simultaneously so walking between 2+ campfires
+                // merges their lit zones seamlessly with zero snapping or pop-in/out!
                 float campfireMask = 1.0;
-                if (_GlobalCampfireScreenPos.w > 0.5)
+                int cfCount = (int)_GlobalCampfireCount;
+                [unroll]
+                for (int ci = 0; ci < 8; ci++)
                 {
-                    float cfScale = max(0.25, _GlobalCampfireScreenPos.z / 0.56);
-                    float2 cfUv = ((input.uv - _GlobalCampfireScreenPos.xy) * 2.0 * float2(1.04, 0.98)) / cfScale;
-                    float cfDist = length(cfUv);
-                    campfireMask = pow(smoothstep(0.68, 1.12, cfDist + flicker * 1.4), 1.15);
-                    finalFalloff = min(finalFalloff, campfireMask);
+                    if (ci < cfCount)
+                    {
+                        float4 cf = _GlobalCampfirePositions[ci];
+                        if (cf.w > 0.5)
+                        {
+                            float cfScale = max(0.25, cf.z / 0.56);
+                            float2 cfUv = ((input.uv - cf.xy) * 2.0 * float2(1.04, 0.98)) / cfScale;
+                            float cfDist = length(cfUv);
+                            float singleMask = pow(smoothstep(0.68, 1.12, cfDist + flicker * 1.4), 1.15);
+                            campfireMask = min(campfireMask, singleMask);
+                        }
+                    }
                 }
+                finalFalloff = min(finalFalloff, campfireMask);
 
                 // 3. Tactical Flashlight forward cone (Local + up to 2 Co-op teammates in the same stage!)
                 // Pure crystal-clear darkness cutout only (no milky beige screen tint!)
