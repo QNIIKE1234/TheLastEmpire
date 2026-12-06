@@ -247,14 +247,14 @@ namespace TheLastEmpire
             float currentOuter = outerRadius * _currentVisionMultiplier;
             float currentMaxDarkness = maxDarkness;
 
-            // ส่งพิกัดของกองไฟเข้า Shader เพื่อเปิดวงสว่าง (+30% พร้อมขอบเฟดนุ่ม) ออกมาจากตัวกองไฟเอง
+            // ส่งพิกัดของกองไฟเข้า Shader เพื่อเปิดวงสว่างกว้างชัดเจนออกมาจากตัวกองไฟเอง
             Camera mainCam = Camera.main;
-            if (closestCampfire != null && mainCam != null && closestDist < 36f)
+            if (closestCampfire != null && mainCam != null && closestDist < 40f)
             {
                 Vector3 vp = mainCam.WorldToViewportPoint(closestCampfire.transform.position + Vector3.up * 0.4f);
-                if (vp.z > 0 && vp.x >= -0.95f && vp.x <= 1.95f && vp.y >= -0.95f && vp.y <= 1.95f)
+                if (vp.z > 0 && vp.x >= -1.2f && vp.x <= 2.2f && vp.y >= -1.2f && vp.y <= 2.2f)
                 {
-                    Shader.SetGlobalVector(PropCampfireScreenPos, new Vector4(vp.x, vp.y, closestCampfire.LightHoleRadius, 1f));
+                    Shader.SetGlobalVector(PropCampfireScreenPos, new Vector4(vp.x, vp.y, Mathf.Max(0.75f, closestCampfire.LightHoleRadius), 1f));
                 }
                 else
                 {
@@ -298,14 +298,22 @@ namespace TheLastEmpire
 
         private void UpdatePlayerScreenPosition()
         {
-            // Cache player safely with 1-second throttle
-            if (_cachedPlayer == null)
+            // Always prefer LocalPlayer in Online Co-op so remote avatars never hijack the local darkness/campfire vision center!
+            if (_cachedPlayer == null || _cachedPlayer.IsRemotePlayer)
             {
-                _playerSearchTimer -= Time.deltaTime;
-                if (_playerSearchTimer <= 0f)
+                _cachedPlayer = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+                if (_cachedPlayer == null)
                 {
-                    _playerSearchTimer = 1.0f;
-                    _cachedPlayer = Object.FindFirstObjectByType<PlayerController>();
+                    _playerSearchTimer -= Time.deltaTime;
+                    if (_playerSearchTimer <= 0f)
+                    {
+                        _playerSearchTimer = 1.0f;
+                        PlayerController found = Object.FindFirstObjectByType<PlayerController>();
+                        if (found != null && !found.IsRemotePlayer)
+                        {
+                            _cachedPlayer = found;
+                        }
+                    }
                 }
             }
 

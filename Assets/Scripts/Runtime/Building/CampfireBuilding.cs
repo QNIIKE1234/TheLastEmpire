@@ -30,28 +30,28 @@ namespace TheLastEmpire
             get => fireLight;
             set => fireLight = value;
         }
-        [SerializeField] private float minIntensity = 4.5f;
-        [SerializeField] private float maxIntensity = 6.5f;
-        [SerializeField] private float lightRange = 18.0f;
-        [SerializeField] private Color lightColor = new Color(1.0f, 0.68f, 0.30f);
+        [SerializeField] private float minIntensity = 7.5f;
+        [SerializeField] private float maxIntensity = 10.5f;
+        [SerializeField] private float lightRange = 20.0f;
+        [SerializeField] private Color lightColor = new Color(1.0f, 0.72f, 0.34f);
 
         [Header("Night Vision Expansion")]
         [Tooltip("เปอร์เซ็นต์ขยายระยะการมองเห็นตอนกลางคืนเมื่ออยู่ใกล้กองไฟ")]
-        [SerializeField] private float nightVisionBonus = 0.35f;
+        [SerializeField] private float nightVisionBonus = 0.55f;
 
         [Tooltip("รัศมีตรวจจับว่าผู้เล่นอยู่ใกล้กองไฟ (เมตร)")]
-        [SerializeField] private float visionAuraRadius = 8.5f;
+        [SerializeField] private float visionAuraRadius = 10.0f;
 
-        [Tooltip("รัศมีวงสว่างของกองไฟบนหน้าจอ Shader (+30% พร้อมขอบเฟดนุ่ม)")]
-        [SerializeField] private float lightHoleRadius = 0.73f;
+        [Tooltip("รัศมีวงสว่างของกองไฟบนหน้าจอ Shader (เปิดวงสว่างกว้างชัดเจนตอนกลางคืน)")]
+        [SerializeField] private float lightHoleRadius = 0.92f;
 
         [Header("2D 16-Frame Campfire Flame VFX")]
         [SerializeField] private bool enableFlameVfx = true;
         [SerializeField] private MeshRenderer flameRenderer;
         [SerializeField] private float flameWidth = 1.16f;
         [SerializeField] private float flameHeight = 1.46f;
-        [SerializeField] private float flameYOffset = 0.28f;
-        [SerializeField] private float flameDepthOffset = 0.16f;
+        [SerializeField] private float flameYOffset = 0.14f;
+        [SerializeField] private float flameDepthOffset = 0.05f;
         [SerializeField] private float flameFps = 16f;
 
         public float VisionAuraRadius => visionAuraRadius;
@@ -127,6 +127,8 @@ namespace TheLastEmpire
             {
                 fireLight.color = lightColor;
                 fireLight.range = lightRange;
+                // Keep PointLight cleanly above the ground/logs (never buried underground by Z-up prefab rotation!)
+                fireLight.transform.position = transform.position + Vector3.up * 0.95f;
             }
         }
 
@@ -140,6 +142,8 @@ namespace TheLastEmpire
             {
                 fireLight.color = lightColor;
                 fireLight.range = lightRange;
+                // Keep PointLight cleanly above the ground/logs (never buried underground by Z-up prefab rotation!)
+                fireLight.transform.position = transform.position + Vector3.up * 0.95f;
             }
 
             // สร้างเปลวไฟ 2D VFX 16 เฟรม (4x4 Flipbook, 1 DrawCall, Zero GC)

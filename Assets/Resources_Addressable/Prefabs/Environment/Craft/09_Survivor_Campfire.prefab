@@ -284,18 +284,18 @@ MonoBehaviour:
   auraRadius: 5
   sanityRegenRate: 3
   fireLight: {fileID: 1526871266489992601}
-  minIntensity: 2.2
-  maxIntensity: 3.8
-  lightRange: 10
+  minIntensity: 7.5
+  maxIntensity: 10.5
+  lightRange: 20
   lightColor: {r: 1, g: 0.62, b: 0.22, a: 1}
-  nightVisionBonus: 0.4
-  visionAuraRadius: 6.5
-  lightHoleRadius: 0.26
+  nightVisionBonus: 0.55
+  visionAuraRadius: 10
+  lightHoleRadius: 0.92
   enableFlameVfx: 1
   flameRenderer: {fileID: 7710010000000000304}
   flameWidth: 1.16
   flameHeight: 1.46
-  flameYOffset: 0.28
+  flameYOffset: 0.14
   flameFps: 16
 --- !u!208 &2978242561285922323
 NavMeshObstacle:
@@ -340,7 +340,7 @@ Transform:
   m_GameObject: {fileID: 7710010000000000301}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0, z: 0.98}
+  m_LocalPosition: {x: 0, y: 0, z: 0.85}
   m_LocalScale: {x: 1.16, y: 1.46, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
