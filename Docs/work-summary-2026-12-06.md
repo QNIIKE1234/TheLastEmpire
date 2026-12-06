@@ -140,10 +140,10 @@
 
 ## 10. ระบบฝุ่นและเศษใบไม้/กระดาษปลิวตามลม 3 ชั้น + ความมืดในบ้านร้างตอนกลางคืนเท่าข้างนอก
 
-* **ฝุ่นและเศษซากปลิวตามลม 3 ชั้น 60 FPS ([`AtmosphericLightingController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Rendering/AtmosphericLightingController.cs))**:
-  - **ชั้นที่ 1 (Airborne Dust Motes)**: ฝุ่นละอองละเอียด (`48` particles, World-space) ลอยเฉียงตามทิศลมพร้อม Noise นุ่มๆ ปรับโทนสีตาม Biome (เมืองร้างสีฝุ่นอุ่น, ป่ารกสีละอองเกสร, ค่ายผู้รอดชีวิตสีละอองอุ่นจากกองไฟ)
-  - **ชั้นที่ 2 (Windblown Ruin Debris)**: เศษใบไม้แห้ง กระดาษฉีก ขี้เถ้า และเศษกิ่งไม้ (`16` particles, 1 DrawCall) สร้างจาก Procedural `64x64` 2×2 Atlas ในรันไทม์ หมุนพลิ้ว 3D ตามแรงลมกระโชก (ไม่ต้องใช้ไฟล์ Texture ภายนอก)
-  - **ชั้นที่ 3 (Low Ground Haze) & Weather Sync**: เมื่อฝนตกหรือหิมะตก (`WeatherManager.IsRaining` / `IsSnowing`) ฝุ่นแห้งและเศษใบไม้จะค่อยๆ จางหยุดอัตโนมัติ และปิดเมื่อเข้าในอาคาร
+* **ฝุ่นฟุ้งหนาแน่นแบบสะบัดผ้าห่ม + เศษใบไม้/กระดาษปลิวตามลม 60 FPS ([`AtmosphericLightingController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Rendering/AtmosphericLightingController.cs), [`AtmosphericDustMote.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/AtmosphericDustMote.shader))**:
+  - **ชั้นที่ 1 (High-Density Swirling Dust Specks)**: เม็ดฝุ่นละเอียดฟุ้งเต็มอากาศ (`200` particles, 1 DrawCall) ลอยวนด้วย 3D Noise + Shimmer วิบวับเบาๆ ตอนโดนแดด/ไฟฉาย ทำงานทั้งกลางแจ้งและ **ภายในอาคารร้าง** (ปรับกล่องให้พอดีห้องไม่ล้นขอบดำ)
+  - **ชั้นที่ 2 (Soft Billowing Dust Puffs)**: กลุ่มควันฝุ่นนุ่มๆ โปร่งแสง (`28` particles, 1 DrawCall) สร้างจาก Procedural `64x64` Cloud Texture ค่อยๆ ขยายตัวแล้วจางหาย
+  - **ชั้นที่ 3 (Windblown Ruin Debris) & Movement Dust Kick-Up**: เศษใบไม้แห้ง กระดาษฉีก ขี้เถ้า และเศษกิ่งไม้ (`16` particles, 2×2 Procedural Atlas) หมุน 3D ตามแรงลม + **ฝุ่นฟุ้งจากเท้าอัตโนมัติ** เมื่อผู้เล่นหรือเพื่อน Co-op ในฉากเดียวกันวิ่ง/กลิ้ง Dash (`EmitDustBurst`) โดยฝุ่นแห้งทั้งหมดจะค่อยๆ หยุดเมื่อฝนตก/หิมะตก และลดลงในค่ายผู้รอดชีวิต
 * **ความมืดในอาคารร้างตอนกลางคืนเท่าข้างนอก ([`BuildingInteriorManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Map/BuildingInteriorManager.cs))**:
   - แก้ปัญหาเข้าบ้านตอนกลางคืนแล้วสว่างจ้า: อาคารร้างนอกค่ายจะไม่เปิด `InteriorOverrideActive` และปรับ `RenderSettings.ambientLight` + ไฟเพดาน (`_interiorCeilingLights`) ให้หรี่มืดตาม `DayNightManager.CurrentDarknessAlpha` แบบเรียลไทม์ ทำให้ต้องใช้ไฟฉาย / NVG / Thermal / โคมไฟเหมือนอยู่ข้างนอกเป๊ะ
   - อาคารภายในค่ายผู้รอดชีวิตที่มีคนอาศัย (`IsCurrentStageInhabitedSurvivorCamp()`) ยังคงสว่างอบอุ่นทั้งกลางวันและกลางคืนตามปกติ

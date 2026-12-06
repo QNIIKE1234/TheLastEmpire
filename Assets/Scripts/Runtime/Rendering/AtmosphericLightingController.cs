@@ -1,7 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using TheLastEmpire.Network;
 
 namespace TheLastEmpire
 {
@@ -51,16 +53,23 @@ namespace TheLastEmpire
         [Range(50f, 150f)]
         [SerializeField] private float fogEndDistance = 90.0f;
 
-        [Header("Airborne Micro-Dust Particles (ฝุ่นละอองทองบางๆ ลอยในอากาศ)")]
+        [Header("Airborne Micro-Dust Particles (ฝุ่นละอองละเอียดฟุ้งเต็มอากาศแบบสะบัดผ้าห่ม)")]
         [SerializeField] private bool enableDustMotes = true;
-        [Range(10, 100)]
-        [SerializeField] private int dustMoteCount = 48;
+        [Range(40, 320)]
+        [SerializeField] private int dustMoteCount = 200;
         [Range(0.04f, 0.3f)]
-        [SerializeField] private float dustMoteSize = 0.11f;
-        [SerializeField] private Color dayDustColor = new Color(0.96f, 0.88f, 0.66f, 0.42f);
-        [SerializeField] private Color duskDustColor = new Color(0.94f, 0.62f, 0.34f, 0.44f);
-        [SerializeField] private Color nightDustColor = new Color(0.45f, 0.54f, 0.68f, 0.22f);
+        [SerializeField] private float dustMoteSize = 0.085f;
+        [SerializeField] private Color dayDustColor = new Color(0.98f, 0.91f, 0.72f, 0.56f);
+        [SerializeField] private Color duskDustColor = new Color(0.96f, 0.66f, 0.38f, 0.54f);
+        [SerializeField] private Color nightDustColor = new Color(0.56f, 0.64f, 0.78f, 0.34f);
         [SerializeField] private Material dustMoteMaterial;
+
+        [Header("Soft Billowing Dust Puffs (กลุ่มควันฝุ่นฟุ้งบางๆ ลอยขยายตัว)")]
+        [SerializeField] private bool enableDustPuffs = true;
+        [Range(8, 48)]
+        [SerializeField] private int dustPuffCount = 28;
+        [Range(0.8f, 3.5f)]
+        [SerializeField] private float dustPuffSize = 2.1f;
 
         [Header("Windblown Ruin Debris (เศษใบไม้แห้ง กระดาษ ขี้เถ้าปลิวตามลม)")]
         [SerializeField] private bool enableWindDebris = true;
@@ -77,13 +86,19 @@ namespace TheLastEmpire
 
         private Volume _sceneGlobalVolume;
         private ParticleSystem _dustParticleSystem;
+        private ParticleSystem _dustPuffParticleSystem;
         private ParticleSystem _windDebrisParticleSystem;
         private GameObject _groundMistObject;
         private Material _instancedGroundMistMaterial;
         private Material _instancedDustMaterial;
+        private Material _dustPuffMaterial;
+        private Texture2D _dustPuffTexture;
         private Material _windDebrisMaterial;
         private Texture2D _windDebrisAtlas;
         private float _dustWeatherVisibility = 1f;
+        private bool _dustBoxInInteriorMode = false;
+        private float _movementDustCheckTimer = 0f;
+        private readonly Dictionary<int, Vector3> _trackedPlayerPositions = new Dictionary<int, Vector3>(4);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoInit()
@@ -159,6 +174,19 @@ namespace TheLastEmpire
                     if (_dustParticleSystem.gameObject.activeSelf) _dustParticleSystem.gameObject.SetActive(false);
                 }
             }
+            if (_dustPuffParticleSystem != null)
+            {
+                if (visible)
+                {
+                    if (!_dustPuffParticleSystem.gameObject.activeSelf) _dustPuffParticleSystem.gameObject.SetActive(true);
+                    if (!_dustPuffParticleSystem.isPlaying) _dustPuffParticleSystem.Play();
+                }
+                else
+                {
+                    _dustPuffParticleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    if (_dustPuffParticleSystem.gameObject.activeSelf) _dustPuffParticleSystem.gameObject.SetActive(false);
+                }
+            }
             if (_windDebrisParticleSystem != null)
             {
                 if (visible)
@@ -188,6 +216,7 @@ namespace TheLastEmpire
             SetupCameraAndVolume();
             SetupGroundMist();
             SetupDustMotes();
+            SetupDustPuffs();
             SetupWindDebris();
             SetAtmosphereVisualsVisible(true);
         }
@@ -204,6 +233,7 @@ namespace TheLastEmpire
             SetupCameraAndVolume();
             SetupGroundMist();
             SetupDustMotes();
+            SetupDustPuffs();
             SetupWindDebris();
         }
 
@@ -218,6 +248,7 @@ namespace TheLastEmpire
             ApplyAtmosphere();
             SetupGroundMist();
             SetupDustMotes();
+            SetupDustPuffs();
             SetupWindDebris();
         }
 
@@ -241,12 +272,25 @@ namespace TheLastEmpire
                     _groundMistObject.transform.localScale = new Vector3(groundMistSize, groundMistSize, 1f);
                 }
 
-                // Keep micro-dust particulate volume centered around camera view
+                // Keep micro-dust particulate volume centered around camera view (or player inside cutaway rooms)
+                Vector3 dustCenter = camPos;
+                if (BuildingInteriorManager.IsInsideInterior && PlayerRegistry.LocalPlayer != null)
+                {
+                    dustCenter = PlayerRegistry.LocalPlayer.transform.position;
+                }
+
                 if (_dustParticleSystem != null)
                 {
-                    Vector3 dustPos = camPos;
-                    dustPos.y = 1.9f;
+                    Vector3 dustPos = dustCenter;
+                    dustPos.y = BuildingInteriorManager.IsInsideInterior ? 1.5f : 1.9f;
                     _dustParticleSystem.transform.position = dustPos;
+                }
+
+                if (_dustPuffParticleSystem != null)
+                {
+                    Vector3 puffPos = dustCenter;
+                    puffPos.y = BuildingInteriorManager.IsInsideInterior ? 1.1f : 1.4f;
+                    _dustPuffParticleSystem.transform.position = puffPos;
                 }
 
                 // Keep windblown debris emitter slightly upwind of camera view
@@ -262,6 +306,12 @@ namespace TheLastEmpire
             if (Application.isPlaying && DayNightManager.Instance != null)
             {
                 SyncWithDayNightCycle();
+            }
+
+            // Kick up localized "shaken-blanket" dust bursts when local or nearby Co-op players sprint/dash
+            if (Application.isPlaying)
+            {
+                UpdateMovementDustKickup();
             }
         }
 
@@ -519,40 +569,42 @@ namespace TheLastEmpire
             var ps = _dustParticleSystem;
             var main = ps.main;
             main.loop = true;
-            main.maxParticles = dustMoteCount;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(5.5f, 10.0f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.24f);
-            main.startSize = new ParticleSystem.MinMaxCurve(dustMoteSize * 0.65f, dustMoteSize * 1.95f);
+            main.maxParticles = dustMoteCount + 48; // Reserve headroom for movement dust bursts
+            main.startLifetime = new ParticleSystem.MinMaxCurve(5.0f, 9.5f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.22f);
+            main.startSize = new ParticleSystem.MinMaxCurve(dustMoteSize * 0.38f, dustMoteSize * 1.65f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
             main.startColor = dayDustColor;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.scalingMode = ParticleSystemScalingMode.Shape;
 
             var emission = ps.emission;
-            emission.rateOverTime = dustMoteCount / 6.5f;
+            emission.rateOverTime = dustMoteCount / 6.2f;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(28f, 4.5f, 22f);
-            shape.position = new Vector3(0f, 1.3f, 0f);
+            shape.scale = new Vector3(26f, 4.2f, 20f);
+            shape.position = new Vector3(0f, 1.2f, 0f);
+            _dustBoxInInteriorMode = false;
 
             var velocity = ps.velocityOverLifetime;
             velocity.enabled = true;
             velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = new ParticleSystem.MinMaxCurve(dir.x * 0.45f, dir.x * 1.15f);
-            velocity.y = new ParticleSystem.MinMaxCurve(-0.05f, 0.07f);
-            velocity.z = new ParticleSystem.MinMaxCurve(dir.y * 0.45f, dir.y * 1.15f);
+            velocity.x = new ParticleSystem.MinMaxCurve(dir.x * 0.18f, dir.x * 0.68f);
+            velocity.y = new ParticleSystem.MinMaxCurve(-0.07f, 0.11f);
+            velocity.z = new ParticleSystem.MinMaxCurve(dir.y * 0.18f, dir.y * 0.68f);
 
             var rotLife = ps.rotationOverLifetime;
             rotLife.enabled = true;
             rotLife.separateAxes = false;
-            rotLife.z = new ParticleSystem.MinMaxCurve(-0.45f, 0.45f);
+            rotLife.z = new ParticleSystem.MinMaxCurve(-0.75f, 0.75f);
 
             var noise = ps.noise;
             noise.enabled = true;
             noise.separateAxes = false;
-            noise.strength = 0.22f;
-            noise.frequency = 0.35f;
+            noise.strength = 0.48f;
+            noise.frequency = 0.52f;
+            noise.scrollSpeed = 0.35f;
             noise.damping = true;
             noise.quality = ParticleSystemNoiseQuality.Low;
 
@@ -561,11 +613,231 @@ namespace TheLastEmpire
             Gradient grad = new Gradient();
             grad.SetKeys(
                 new GradientColorKey[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new GradientAlphaKey[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.20f), new GradientAlphaKey(1f, 0.80f), new GradientAlphaKey(0f, 1f) }
+                new GradientAlphaKey[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.18f), new GradientAlphaKey(1f, 0.78f), new GradientAlphaKey(0f, 1f) }
             );
             colorLife.color = grad;
 
             if (!ps.isPlaying) ps.Play();
+        }
+
+        public void SetupDustPuffs()
+        {
+            if (!enableDustPuffs)
+            {
+                if (_dustPuffParticleSystem != null)
+                {
+                    if (Application.isPlaying) Destroy(_dustPuffParticleSystem.gameObject);
+                    else DestroyImmediate(_dustPuffParticleSystem.gameObject);
+                    _dustPuffParticleSystem = null;
+                }
+                return;
+            }
+
+            if (_dustPuffTexture == null)
+            {
+                _dustPuffTexture = CreateProceduralDustPuffTexture();
+            }
+
+            if (_dustPuffMaterial == null)
+            {
+                Shader s = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+                if (s == null) s = Shader.Find("Sprites/Default");
+                if (s != null)
+                {
+                    _dustPuffMaterial = new Material(s);
+                    _dustPuffMaterial.name = "RuntimeDustPuffMat";
+                    if (_dustPuffMaterial.HasProperty("_BaseMap"))
+                        _dustPuffMaterial.SetTexture("_BaseMap", _dustPuffTexture);
+                    if (_dustPuffMaterial.HasProperty("_MainTex"))
+                        _dustPuffMaterial.SetTexture("_MainTex", _dustPuffTexture);
+                    if (_dustPuffMaterial.HasProperty("_Surface"))
+                        _dustPuffMaterial.SetFloat("_Surface", 1f);
+                    if (_dustPuffMaterial.HasProperty("_Blend"))
+                        _dustPuffMaterial.SetFloat("_Blend", 0f);
+                    if (_dustPuffMaterial.HasProperty("_SrcBlend"))
+                        _dustPuffMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                    if (_dustPuffMaterial.HasProperty("_DstBlend"))
+                        _dustPuffMaterial.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                    if (_dustPuffMaterial.HasProperty("_ZWrite"))
+                        _dustPuffMaterial.SetFloat("_ZWrite", 0f);
+                    if (_dustPuffMaterial.HasProperty("_Cull"))
+                        _dustPuffMaterial.SetFloat("_Cull", (float)CullMode.Off);
+                    _dustPuffMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    _dustPuffMaterial.renderQueue = (int)RenderQueue.Transparent + 120;
+                }
+            }
+
+            if (_dustPuffParticleSystem == null)
+            {
+                GameObject puffObj = new GameObject("AtmosphericDustPuffs");
+                puffObj.transform.SetParent(transform);
+                _dustPuffParticleSystem = puffObj.AddComponent<ParticleSystem>();
+
+                var renderer = puffObj.GetComponent<ParticleSystemRenderer>();
+                renderer.sharedMaterial = _dustPuffMaterial;
+                renderer.renderMode = ParticleSystemRenderMode.Billboard;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+
+            Vector2 dir = windDirection.sqrMagnitude > 0.001f ? windDirection.normalized : new Vector2(0.95f, 0.31f);
+
+            var ps = _dustPuffParticleSystem;
+            var main = ps.main;
+            main.loop = true;
+            main.maxParticles = dustPuffCount + 12;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(5.0f, 8.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.25f);
+            main.startSize = new ParticleSystem.MinMaxCurve(dustPuffSize * 0.65f, dustPuffSize * 1.45f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, 360f * Mathf.Deg2Rad);
+            main.startColor = new Color(0.92f, 0.86f, 0.72f, 0.11f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.scalingMode = ParticleSystemScalingMode.Shape;
+
+            var emission = ps.emission;
+            emission.rateOverTime = dustPuffCount / 6.5f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(24f, 2.2f, 18f);
+            shape.position = new Vector3(0f, 0.7f, 0f);
+
+            var velocity = ps.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.World;
+            velocity.x = new ParticleSystem.MinMaxCurve(dir.x * 0.35f, dir.x * 0.85f);
+            velocity.y = new ParticleSystem.MinMaxCurve(0.02f, 0.12f);
+            velocity.z = new ParticleSystem.MinMaxCurve(dir.y * 0.35f, dir.y * 0.85f);
+
+            var rotLife = ps.rotationOverLifetime;
+            rotLife.enabled = true;
+            rotLife.separateAxes = false;
+            rotLife.z = new ParticleSystem.MinMaxCurve(-0.22f, 0.22f);
+
+            var sizeLife = ps.sizeOverLifetime;
+            sizeLife.enabled = true;
+            AnimationCurve expandCurve = new AnimationCurve(
+                new Keyframe(0f, 0.65f),
+                new Keyframe(0.5f, 1.05f),
+                new Keyframe(1f, 1.40f)
+            );
+            sizeLife.size = new ParticleSystem.MinMaxCurve(1f, expandCurve);
+
+            var colorLife = ps.colorOverLifetime;
+            colorLife.enabled = true;
+            Gradient grad = new Gradient();
+            grad.SetKeys(
+                new GradientColorKey[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new GradientAlphaKey[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(0.85f, 0.70f), new GradientAlphaKey(0f, 1f) }
+            );
+            colorLife.color = grad;
+
+            if (!ps.isPlaying) ps.Play();
+        }
+
+        private static Texture2D CreateProceduralDustPuffTexture()
+        {
+            const int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.name = "ProceduralDustPuffTex";
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size * 2f - 1f;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size * 2f - 1f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float ang = Mathf.Atan2(ny, nx);
+
+                    // Soft cloudy wisp silhouette (multi-lobe organic puff)
+                    float lobe = 0.84f + Mathf.Sin(ang * 3f + 0.6f) * 0.08f + Mathf.Cos(ang * 5f - 1.1f) * 0.05f;
+                    float radial = Mathf.Clamp01(1f - r / lobe);
+                    float soft = radial * radial * (3f - 2f * radial);
+                    float noise = 0.80f + 0.20f * Mathf.Sin(nx * 6.5f + ny * 4.2f) * Mathf.Cos(ny * 5.8f - nx * 3.1f);
+                    float alpha = Mathf.Clamp01(soft * noise);
+
+                    byte a = (byte)Mathf.RoundToInt(alpha * 255f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return tex;
+        }
+
+        /// <summary>
+        /// Emits a localized burst of swirling dust specks & soft dust puffs (e.g. sprint/dash kick-up).
+        /// </summary>
+        public void EmitDustBurst(Vector3 worldPos, int speckCount = 12, int puffCount = 2)
+        {
+            if (_dustWeatherVisibility < 0.25f) return;
+
+            if (_dustParticleSystem != null && _dustParticleSystem.gameObject.activeInHierarchy && speckCount > 0)
+            {
+                var emitParams = new ParticleSystem.EmitParams();
+                for (int i = 0; i < speckCount; i++)
+                {
+                    Vector2 rnd = Random.insideUnitCircle * 0.55f;
+                    emitParams.position = new Vector3(worldPos.x + rnd.x, worldPos.y + Random.Range(0.15f, 0.85f), worldPos.z + rnd.y);
+                    emitParams.velocity = new Vector3(rnd.x * 1.4f, Random.Range(0.45f, 1.25f), rnd.y * 1.4f);
+                    emitParams.startLifetime = Random.Range(1.8f, 3.6f);
+                    emitParams.startSize = Random.Range(dustMoteSize * 0.55f, dustMoteSize * 1.75f);
+                    _dustParticleSystem.Emit(emitParams, 1);
+                }
+            }
+
+            if (_dustPuffParticleSystem != null && _dustPuffParticleSystem.gameObject.activeInHierarchy && puffCount > 0)
+            {
+                var puffParams = new ParticleSystem.EmitParams();
+                for (int i = 0; i < puffCount; i++)
+                {
+                    Vector2 rnd = Random.insideUnitCircle * 0.35f;
+                    puffParams.position = new Vector3(worldPos.x + rnd.x, worldPos.y + 0.35f, worldPos.z + rnd.y);
+                    puffParams.velocity = new Vector3(rnd.x * 0.6f, Random.Range(0.15f, 0.45f), rnd.y * 0.6f);
+                    puffParams.startLifetime = Random.Range(1.6f, 2.8f);
+                    puffParams.startSize = Random.Range(0.95f, 1.55f);
+                    _dustPuffParticleSystem.Emit(puffParams, 1);
+                }
+            }
+        }
+
+        private void UpdateMovementDustKickup()
+        {
+            _movementDustCheckTimer -= Time.deltaTime;
+            if (_movementDustCheckTimer > 0f) return;
+            _movementDustCheckTimer = 0.28f;
+
+            if (_dustWeatherVisibility < 0.25f) return;
+            if (RuinEnvironmentDresser.IsCurrentStageInhabitedSurvivorCamp()) return;
+
+            var players = PlayerRegistry.AllPlayers;
+            if (players == null || players.Count == 0) return;
+
+            for (int i = 0; i < players.Count; i++)
+            {
+                PlayerController p = players[i];
+                if (p == null || !p.gameObject.activeInHierarchy) continue;
+                if (!PlayerRegistry.IsPlayerInCurrentArea(p)) continue;
+
+                int id = p.GetInstanceID();
+                Vector3 curPos = p.transform.position;
+                if (_trackedPlayerPositions.TryGetValue(id, out Vector3 prevPos))
+                {
+                    float distSq = (curPos - prevPos).sqrMagnitude;
+                    // Ignore teleports/warps (> 9m in 0.28s) and trigger on sprint/dash (> 1.55m in 0.28s => ~5.5 m/s)
+                    if (distSq > 2.4f && distSq < 81f)
+                    {
+                        bool isFastDash = distSq > 9.0f;
+                        EmitDustBurst(curPos, isFastDash ? 14 : 6, isFastDash ? 2 : 1);
+                    }
+                }
+                _trackedPlayerPositions[id] = curPos;
+            }
         }
 
         public void SetupWindDebris()
@@ -787,14 +1059,75 @@ namespace TheLastEmpire
             bool isNight = dn != null && (dn.IsNight || dn.CurrentDarknessAlpha > 0.005f);
             bool isCampNight = isInhabitedCamp && isNight;
 
-            // Keep building interiors completely clean of exterior ground mist & outdoor windblown debris
-            if (BuildingInteriorManager.IsInsideInterior)
+            bool isInsideInterior = BuildingInteriorManager.IsInsideInterior;
+
+            // Keep building interiors clean of exterior ground mist & outdoor windblown debris,
+            // while keeping dense suspended dust motes floating inside ruined buildings (great with Flashlight!)
+            if (isInsideInterior)
             {
                 if (RenderSettings.fog) RenderSettings.fog = false;
                 if (_groundMistObject != null && _groundMistObject.activeSelf) _groundMistObject.SetActive(false);
-                if (_dustParticleSystem != null && _dustParticleSystem.gameObject.activeSelf) _dustParticleSystem.gameObject.SetActive(false);
                 if (_windDebrisParticleSystem != null && _windDebrisParticleSystem.gameObject.activeSelf) _windDebrisParticleSystem.gameObject.SetActive(false);
+
+                bool showInteriorDust = !isInhabitedCamp && enableDustMotes;
+                if (_dustParticleSystem != null)
+                {
+                    if (_dustParticleSystem.gameObject.activeSelf != showInteriorDust)
+                        _dustParticleSystem.gameObject.SetActive(showInteriorDust);
+                    if (showInteriorDust && !_dustBoxInInteriorMode)
+                    {
+                        var shape = _dustParticleSystem.shape;
+                        shape.scale = new Vector3(13f, 3.0f, 11f);
+                        _dustBoxInInteriorMode = true;
+                    }
+                    if (showInteriorDust && dn != null)
+                    {
+                        Color indoorDust = isNight
+                            ? new Color(0.72f, 0.78f, 0.88f, 0.44f)
+                            : new Color(0.96f, 0.90f, 0.76f, 0.56f);
+                        var main = _dustParticleSystem.main;
+                        main.startColor = Color.Lerp(main.startColor.color, indoorDust, Time.deltaTime * 3f);
+                        var em = _dustParticleSystem.emission;
+                        em.rateOverTime = (dustMoteCount / 6.2f) * 0.75f;
+                    }
+                }
+
+                bool showInteriorPuffs = !isInhabitedCamp && enableDustPuffs && !nvgActive;
+                if (_dustPuffParticleSystem != null)
+                {
+                    if (_dustPuffParticleSystem.gameObject.activeSelf != showInteriorPuffs)
+                        _dustPuffParticleSystem.gameObject.SetActive(showInteriorPuffs);
+                    if (showInteriorPuffs && dn != null)
+                    {
+                        var puffShape = _dustPuffParticleSystem.shape;
+                        puffShape.scale = new Vector3(11f, 1.8f, 9f);
+                        Color indoorPuff = isNight
+                            ? new Color(0.45f, 0.50f, 0.60f, 0.035f)
+                            : new Color(0.90f, 0.84f, 0.72f, 0.085f);
+                        var main = _dustPuffParticleSystem.main;
+                        main.startColor = Color.Lerp(main.startColor.color, indoorPuff, Time.deltaTime * 3f);
+                        var em = _dustPuffParticleSystem.emission;
+                        em.rateOverTime = (dustPuffCount / 6.5f) * 0.60f;
+                    }
+                }
+
+                _dustWeatherVisibility = 1f;
                 return;
+            }
+
+            if (_dustBoxInInteriorMode)
+            {
+                if (_dustParticleSystem != null)
+                {
+                    var shape = _dustParticleSystem.shape;
+                    shape.scale = new Vector3(26f, 4.2f, 20f);
+                }
+                if (_dustPuffParticleSystem != null)
+                {
+                    var puffShape = _dustPuffParticleSystem.shape;
+                    puffShape.scale = new Vector3(24f, 2.2f, 18f);
+                }
+                _dustBoxInInteriorMode = false;
             }
 
             // Suppress ground mist & distance fog during NVG or in inhabited Survivor Camp at night
@@ -812,6 +1145,14 @@ namespace TheLastEmpire
             if (_dustParticleSystem != null && !_dustParticleSystem.gameObject.activeSelf && enableDustMotes)
             {
                 _dustParticleSystem.gameObject.SetActive(true);
+            }
+            if (_dustPuffParticleSystem != null)
+            {
+                bool shouldShowPuffs = enableDustPuffs && !suppressMistAndFog;
+                if (_dustPuffParticleSystem.gameObject.activeSelf != shouldShowPuffs)
+                {
+                    _dustPuffParticleSystem.gameObject.SetActive(shouldShowPuffs);
+                }
             }
             if (_windDebrisParticleSystem != null && !_windDebrisParticleSystem.gameObject.activeSelf && enableWindDebris)
             {
@@ -908,7 +1249,22 @@ namespace TheLastEmpire
                 var main = _dustParticleSystem.main;
                 main.startColor = Color.Lerp(main.startColor.color, targetDust, Time.deltaTime * 2f);
                 var em = _dustParticleSystem.emission;
-                em.rateOverTime = (dustMoteCount / 6.5f) * _dustWeatherVisibility * (isInhabitedCamp ? 0.65f : 1f);
+                em.rateOverTime = (dustMoteCount / 6.2f) * _dustWeatherVisibility * (isInhabitedCamp ? 0.35f : 1f);
+            }
+
+            // Sync soft billowing dust puffs
+            if (_dustPuffParticleSystem != null && _dustPuffParticleSystem.gameObject.activeSelf)
+            {
+                Color targetPuff = (dn.CurrentPhase == DayNightManager.TimePhase.Night)
+                    ? new Color(0.42f, 0.50f, 0.65f, 0.055f)
+                    : (dn.CurrentPhase == DayNightManager.TimePhase.Dusk)
+                        ? new Color(0.92f, 0.62f, 0.38f, 0.115f)
+                        : new Color(0.94f, 0.88f, 0.74f, 0.11f);
+                if (isInhabitedCamp) targetPuff.a *= 0.35f;
+                var main = _dustPuffParticleSystem.main;
+                main.startColor = Color.Lerp(main.startColor.color, targetPuff, Time.deltaTime * 2f);
+                var em = _dustPuffParticleSystem.emission;
+                em.rateOverTime = (dustPuffCount / 6.5f) * gust * campRateScale * _dustWeatherVisibility;
             }
 
             // Sync windblown debris color & gust emission
@@ -924,6 +1280,7 @@ namespace TheLastEmpire
         private void OnDisable()
         {
             DestroyLegacyGodRayContainers();
+            _trackedPlayerPositions.Clear();
 
             if (_groundMistObject != null)
             {
@@ -937,6 +1294,13 @@ namespace TheLastEmpire
                 if (Application.isPlaying) Destroy(_dustParticleSystem.gameObject);
                 else DestroyImmediate(_dustParticleSystem.gameObject);
                 _dustParticleSystem = null;
+            }
+
+            if (_dustPuffParticleSystem != null)
+            {
+                if (Application.isPlaying) Destroy(_dustPuffParticleSystem.gameObject);
+                else DestroyImmediate(_dustPuffParticleSystem.gameObject);
+                _dustPuffParticleSystem = null;
             }
 
             if (_windDebrisParticleSystem != null)
@@ -958,6 +1322,20 @@ namespace TheLastEmpire
                 if (Application.isPlaying) Destroy(_instancedDustMaterial);
                 else DestroyImmediate(_instancedDustMaterial);
                 _instancedDustMaterial = null;
+            }
+
+            if (_dustPuffMaterial != null)
+            {
+                if (Application.isPlaying) Destroy(_dustPuffMaterial);
+                else DestroyImmediate(_dustPuffMaterial);
+                _dustPuffMaterial = null;
+            }
+
+            if (_dustPuffTexture != null)
+            {
+                if (Application.isPlaying) Destroy(_dustPuffTexture);
+                else DestroyImmediate(_dustPuffTexture);
+                _dustPuffTexture = null;
             }
 
             if (_windDebrisMaterial != null)
