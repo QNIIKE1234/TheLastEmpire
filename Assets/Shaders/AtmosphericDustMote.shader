@@ -63,7 +63,7 @@ Shader "Custom/AtmosphericDustMote"
                 return output;
             }
 
-            half4 frag(Attributes input) : SV_Target
+            half4 frag(Varyings input) : SV_Target
             {
                 // Organic suspended dust speck & ash flake shape
                 float2 center = input.uv - 0.5;
