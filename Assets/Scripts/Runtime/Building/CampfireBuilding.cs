@@ -48,9 +48,10 @@ namespace TheLastEmpire
         [Header("2D 16-Frame Campfire Flame VFX")]
         [SerializeField] private bool enableFlameVfx = true;
         [SerializeField] private MeshRenderer flameRenderer;
-        [SerializeField] private float flameWidth = 1.55f;
-        [SerializeField] private float flameHeight = 1.95f;
-        [SerializeField] private float flameYOffset = 0.10f;
+        [SerializeField] private float flameWidth = 1.16f;
+        [SerializeField] private float flameHeight = 1.46f;
+        [SerializeField] private float flameYOffset = 0.28f;
+        [SerializeField] private float flameDepthOffset = 0.16f;
         [SerializeField] private float flameFps = 16f;
 
         public float VisionAuraRadius => visionAuraRadius;
@@ -282,13 +283,8 @@ namespace TheLastEmpire
                 _lastFlameFrame = frame;
             }
 
-            // Anchor cleanly in world-space above the campfire center (immune to Z-up FBX root rotation!)
-            float pulseX = Mathf.Lerp(0.94f, 1.06f, flickerNoise);
-            float pulseY = Mathf.Lerp(0.92f, 1.12f, flickerNoise);
-            float curH = flameHeight * pulseY;
-            _flameTransform.position = transform.position + Vector3.up * (flameYOffset + curH * 0.5f);
-
             // Face top-down camera cleanly while standing upright so flames lick upward from the logs
+            Vector3 screenUpOffset = Vector3.zero;
             if (s_cachedCam == null || !s_cachedCam.isActiveAndEnabled)
             {
                 s_cachedCam = Camera.main;
@@ -299,11 +295,20 @@ namespace TheLastEmpire
                 Vector3 flatDir = new Vector3(-camFwd.x, 0f, -camFwd.z);
                 if (flatDir.sqrMagnitude > 0.0001f)
                 {
-                    // Tilt slightly back toward the top-down camera (~28 deg) so flames look tall & lush from above
-                    Quaternion upright = Quaternion.LookRotation(flatDir.normalized, Vector3.up);
-                    _flameTransform.rotation = upright * Quaternion.Euler(-28f, 0f, 0f);
+                    Vector3 toCamFlat = flatDir.normalized;
+                    // Tilt slightly back toward the top-down camera (~24 deg) & nudge slightly away from camera
+                    // so the flame base sits dead-center on the crossed logs in top-down perspective
+                    Quaternion upright = Quaternion.LookRotation(toCamFlat, Vector3.up);
+                    _flameTransform.rotation = upright * Quaternion.Euler(-24f, 0f, 0f);
+                    screenUpOffset = -toCamFlat * flameDepthOffset;
                 }
             }
+
+            // Anchor cleanly in world-space right above the crossed logs center (immune to Z-up FBX root rotation!)
+            float pulseX = Mathf.Lerp(0.95f, 1.05f, flickerNoise);
+            float pulseY = Mathf.Lerp(0.93f, 1.09f, flickerNoise);
+            float curH = flameHeight * pulseY;
+            _flameTransform.position = transform.position + Vector3.up * (flameYOffset + curH * 0.5f) + screenUpOffset;
 
             // Gentle organic breath synced with campfire light flicker
             Vector3 lossy = transform.lossyScale;
