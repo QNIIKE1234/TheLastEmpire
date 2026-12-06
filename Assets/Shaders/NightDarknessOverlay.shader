@@ -130,15 +130,16 @@ Shader "Custom/NightDarknessOverlay"
                 float playerFalloff = smoothstep(inner, outer, dist);
                 float finalFalloff = playerFalloff;
 
-                // 2. Campfire dynamic Night-Vision-sized light zone anchored directly on the Campfire itself!
-                // Soft smooth fade from clear center around the campfire out into night darkness.
+                // 2. Campfire dynamic light zone anchored strictly on the Campfire itself!
+                // Clear & bright around the campfire's radius, fading smoothly so the 4 outer corners stay dark
+                // when centered, and gliding cleanly with the campfire as the player walks away.
                 float campfireMask = 1.0;
                 if (_GlobalCampfireScreenPos.w > 0.5)
                 {
                     float cfScale = max(0.25, _GlobalCampfireScreenPos.z / 0.56);
                     float2 cfUv = ((input.uv - _GlobalCampfireScreenPos.xy) * 2.0 * float2(1.04, 0.98)) / cfScale;
                     float cfDist = length(cfUv);
-                    campfireMask = pow(smoothstep(0.50, 1.25, cfDist + flicker * 1.6), 1.15);
+                    campfireMask = pow(smoothstep(0.68, 1.12, cfDist + flicker * 1.4), 1.15);
                     finalFalloff = min(finalFalloff, campfireMask);
                 }
 

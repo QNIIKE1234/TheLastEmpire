@@ -36,14 +36,14 @@ namespace TheLastEmpire
         [SerializeField] private Color lightColor = new Color(1.0f, 0.72f, 0.34f);
 
         [Header("Night Vision Expansion")]
-        [Tooltip("เปอร์เซ็นต์ขยายระยะการมองเห็นตอนกลางคืนเมื่ออยู่ใกล้กองไฟ")]
-        [SerializeField] private float nightVisionBonus = 0.55f;
+        [Tooltip("โบนัสขยายวงรอบตัวผู้เล่น (ตั้ง 0 เพื่อให้แสงอิงตามขอบเขตของตัวกองไฟเองเท่านั้น)")]
+        [SerializeField] private float nightVisionBonus = 0.0f;
 
         [Tooltip("รัศมีตรวจจับว่าผู้เล่นอยู่ใกล้กองไฟ (เมตร)")]
         [SerializeField] private float visionAuraRadius = 10.0f;
 
-        [Tooltip("รัศมีวงสว่างของกองไฟบนหน้าจอ Shader (เปิดวงสว่างกว้างชัดเจนตอนกลางคืน)")]
-        [SerializeField] private float lightHoleRadius = 0.92f;
+        [Tooltip("รัศมีวงสว่างของกองไฟบนหน้าจอ Shader อิงจากตัวกองไฟเอง (เหลือ 4 มุมมืดเมื่ออยู่กลางจอ)")]
+        [SerializeField] private float lightHoleRadius = 0.62f;
 
         [Header("2D 16-Frame Campfire Flame VFX")]
         [SerializeField] private bool enableFlameVfx = true;

@@ -254,7 +254,7 @@ namespace TheLastEmpire
                 Vector3 vp = mainCam.WorldToViewportPoint(closestCampfire.transform.position + Vector3.up * 0.4f);
                 if (vp.z > 0 && vp.x >= -1.2f && vp.x <= 2.2f && vp.y >= -1.2f && vp.y <= 2.2f)
                 {
-                    Shader.SetGlobalVector(PropCampfireScreenPos, new Vector4(vp.x, vp.y, Mathf.Max(0.75f, closestCampfire.LightHoleRadius), 1f));
+                    Shader.SetGlobalVector(PropCampfireScreenPos, new Vector4(vp.x, vp.y, closestCampfire.LightHoleRadius, 1f));
                 }
                 else
                 {

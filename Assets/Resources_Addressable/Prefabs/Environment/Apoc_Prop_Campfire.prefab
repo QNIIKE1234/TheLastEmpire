@@ -233,9 +233,9 @@ MonoBehaviour:
   maxIntensity: 10.5
   lightRange: 20
   lightColor: {r: 1, g: 0.68, b: 0.3, a: 1}
-  nightVisionBonus: 0.55
+  nightVisionBonus: 0
   visionAuraRadius: 10
-  lightHoleRadius: 0.92
+  lightHoleRadius: 0.62
   enableFlameVfx: 1
   flameRenderer: {fileID: 7710010000000000204}
   flameWidth: 1.16
