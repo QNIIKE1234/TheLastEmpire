@@ -17,6 +17,12 @@ namespace TheLastEmpire
         private static readonly int PropAspect = Shader.PropertyToID("_GlobalAspect");
         private static readonly int PropHasTorchLight = Shader.PropertyToID("_GlobalHasTorchLight");
         private static readonly int PropCampfireScreenPos = Shader.PropertyToID("_GlobalCampfireScreenPos");
+        private static readonly int PropCampfireCount = Shader.PropertyToID("_GlobalCampfireCount");
+        private static readonly int PropCampfirePositions = Shader.PropertyToID("_GlobalCampfirePositions");
+
+        private const int MaxSimultaneousCampfires = 8;
+        private readonly Vector4[] _campfireShaderBuffer = new Vector4[MaxSimultaneousCampfires];
+        private readonly float[] _campfireDistBuffer = new float[MaxSimultaneousCampfires];
 
         [Header("Light / Flashlight Settings")]
         [SerializeField] private bool hasTorchLight = true;
@@ -102,6 +108,9 @@ namespace TheLastEmpire
                 _overlayCanvasObj.SetActive(false);
             }
             Shader.SetGlobalVector(PropCampfireScreenPos, Vector4.zero);
+            Shader.SetGlobalFloat(PropCampfireCount, 0f);
+            for (int i = 0; i < MaxSimultaneousCampfires; i++) _campfireShaderBuffer[i] = Vector4.zero;
+            Shader.SetGlobalVectorArray(PropCampfirePositions, _campfireShaderBuffer);
             Shader.SetGlobalFloat("_GlobalDarknessAlpha", 0f);
             Shader.SetGlobalFloat("_GlobalNightDarkness", 0f);
             Shader.SetGlobalFloat("_GlobalNvgStrength", 0f);
@@ -213,12 +222,13 @@ namespace TheLastEmpire
                 }
             }
 
-            // ตรวจสอบว่าผู้เล่นอยู่ใกล้กองไฟ (Campfire) หรือไม่ หากอยู่ใกล้จะได้รับโบนัสขยายระยะการมองเห็น +70%
+            // รวบรวมกองไฟที่เปิดอยู่และอยู่ในระยะมองเห็นพร้อมกันสูงสุด 8 กอง (Zero GC)
+            // เปิดวงสว่างทุกกองพร้อมกันและผสานกันเนียนสนิท ไม่กระโดดเปิด-ปิดสลับกองเวลาเดินผ่าน!
             float targetVisionBonus = 1.0f;
-            CampfireBuilding closestCampfire = null;
-            float closestDist = float.MaxValue;
+            int activeCampfireCount = 0;
+            Camera mainCam = Camera.main;
 
-            if (_cachedPlayer != null)
+            if (_cachedPlayer != null && mainCam != null)
             {
                 Vector3 pPos = _cachedPlayer.transform.position;
                 for (int i = 0; i < CampfireBuilding.ActiveCampfires.Count; i++)
@@ -232,12 +242,44 @@ namespace TheLastEmpire
                         targetVisionBonus = Mathf.Max(targetVisionBonus, 1.0f + cb.NightVisionBonus);
                     }
 
-                    if (d < closestDist)
+                    if (d >= 42f) continue;
+
+                    Vector3 vp = mainCam.WorldToViewportPoint(cb.transform.position + Vector3.up * 0.4f);
+                    if (vp.z <= 0f || vp.x < -1.2f || vp.x > 2.2f || vp.y < -1.2f || vp.y > 2.2f) continue;
+
+                    Vector4 packed = new Vector4(vp.x, vp.y, cb.LightHoleRadius, 1f);
+
+                    if (activeCampfireCount < MaxSimultaneousCampfires)
                     {
-                        closestDist = d;
-                        closestCampfire = cb;
+                        int insertIdx = activeCampfireCount;
+                        while (insertIdx > 0 && d < _campfireDistBuffer[insertIdx - 1])
+                        {
+                            _campfireDistBuffer[insertIdx] = _campfireDistBuffer[insertIdx - 1];
+                            _campfireShaderBuffer[insertIdx] = _campfireShaderBuffer[insertIdx - 1];
+                            insertIdx--;
+                        }
+                        _campfireDistBuffer[insertIdx] = d;
+                        _campfireShaderBuffer[insertIdx] = packed;
+                        activeCampfireCount++;
+                    }
+                    else if (d < _campfireDistBuffer[MaxSimultaneousCampfires - 1])
+                    {
+                        int insertIdx = MaxSimultaneousCampfires - 1;
+                        while (insertIdx > 0 && d < _campfireDistBuffer[insertIdx - 1])
+                        {
+                            _campfireDistBuffer[insertIdx] = _campfireDistBuffer[insertIdx - 1];
+                            _campfireShaderBuffer[insertIdx] = _campfireShaderBuffer[insertIdx - 1];
+                            insertIdx--;
+                        }
+                        _campfireDistBuffer[insertIdx] = d;
+                        _campfireShaderBuffer[insertIdx] = packed;
                     }
                 }
+            }
+
+            for (int i = activeCampfireCount; i < MaxSimultaneousCampfires; i++)
+            {
+                _campfireShaderBuffer[i] = Vector4.zero;
             }
 
             VisionBonusMultiplier = targetVisionBonus;
@@ -247,24 +289,9 @@ namespace TheLastEmpire
             float currentOuter = outerRadius * _currentVisionMultiplier;
             float currentMaxDarkness = maxDarkness;
 
-            // ส่งพิกัดของกองไฟเข้า Shader เพื่อเปิดวงสว่างกว้างชัดเจนออกมาจากตัวกองไฟเอง
-            Camera mainCam = Camera.main;
-            if (closestCampfire != null && mainCam != null && closestDist < 40f)
-            {
-                Vector3 vp = mainCam.WorldToViewportPoint(closestCampfire.transform.position + Vector3.up * 0.4f);
-                if (vp.z > 0 && vp.x >= -1.2f && vp.x <= 2.2f && vp.y >= -1.2f && vp.y <= 2.2f)
-                {
-                    Shader.SetGlobalVector(PropCampfireScreenPos, new Vector4(vp.x, vp.y, closestCampfire.LightHoleRadius, 1f));
-                }
-                else
-                {
-                    Shader.SetGlobalVector(PropCampfireScreenPos, Vector4.zero);
-                }
-            }
-            else
-            {
-                Shader.SetGlobalVector(PropCampfireScreenPos, Vector4.zero);
-            }
+            Shader.SetGlobalFloat(PropCampfireCount, activeCampfireCount);
+            Shader.SetGlobalVectorArray(PropCampfirePositions, _campfireShaderBuffer);
+            Shader.SetGlobalVector(PropCampfireScreenPos, activeCampfireCount > 0 ? _campfireShaderBuffer[0] : Vector4.zero);
 
             if (_darknessMaterial != null)
             {
