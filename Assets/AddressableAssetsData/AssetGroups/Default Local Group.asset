@@ -15,8 +15,18 @@ MonoBehaviour:
   m_GroupName: Default Local Group
   m_GUID: 4f1632ff5be677547bd55fd812558886
   m_SerializeEntries:
+  - m_GUID: 007577f647136e14392bcc7a51d9426f
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_InkImpactBurst.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 103ba9f3fad0155409f986c627e2fef0
     m_Address: Assets/Resources_Addressable/Image/Picture/exec-a55f4187-b882-43ee-ac82-750571e6d2fb.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2f3a4374cd2ba71489581130349e3b5a
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_InkSlash_BrushStrip.png
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -27,6 +37,26 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 379edd1773da66846b54d574b832a5a0
     m_Address: Assets/Resources_Addressable/Image/UI/ITEM91TO102.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4e8a1b73c9f24d56a31c7e90b2d4f812
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_InkBloodSplash.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5e0346cd18f7c9947945c888788ab8eb
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_InkBloodPool.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5e1d8c42b9a74f03c628d1e4a7b39f20
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_FlamethrowerStream_8F.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5fd74f73a2b76584dada46f9d526dd47
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_InkSlash_Arc.png
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -60,83 +90,18 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10004e5f60718293a4b5c6d7e8f04
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Captain_Kenji.asset
+  - m_GUID: 9f3c6a12d84e4b71a20c5e8f1b3d49a6
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_StylizedFlame.png
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10005e5f60718293a4b5c6d7e8f05
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Briggs.asset
+  - m_GUID: ae0447c632ecb9b4c89185991b56d3b7
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_InkMuzzleFlash.png
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10008e5f60718293a4b5c6d7e8f08
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Cole.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10009e5f60718293a4b5c6d7e8f09
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Dante.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10019e5f60718293a4b5c6d7e8f19
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Hale.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10006e5f60718293a4b5c6d7e8f06
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Jax.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10007e5f60718293a4b5c6d7e8f07
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Kael.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10014e5f60718293a4b5c6d7e8f14
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Kira.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10016e5f60718293a4b5c6d7e8f16
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Leo.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10012e5f60718293a4b5c6d7e8f12
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Marcus.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10013e5f60718293a4b5c6d7e8f13
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Mercer.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10010e5f60718293a4b5c6d7e8f10
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Ren.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10018e5f60718293a4b5c6d7e8f18
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Rook.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10015e5f60718293a4b5c6d7e8f15
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Soren.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10011e5f60718293a4b5c6d7e8f11
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Vance.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10017e5f60718293a4b5c6d7e8f17
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Officer_Rex.asset
+  - m_GUID: b3ee6c0eec3f0c045a4446b75c97b45f
+    m_Address: Assets/Resources_Addressable/Prefabs/UI/Tutorial_HUD.prefab
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -150,13 +115,103 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10003e5f60718293a4b5c6d7e8f03
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Tech_Tessa.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10004e5f60718293a4b5c6d7e8f04
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Captain_Kenji.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10005e5f60718293a4b5c6d7e8f05
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Briggs.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10006e5f60718293a4b5c6d7e8f06
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Jax.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10007e5f60718293a4b5c6d7e8f07
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Kael.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10008e5f60718293a4b5c6d7e8f08
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Cole.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10009e5f60718293a4b5c6d7e8f09
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Dante.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10010e5f60718293a4b5c6d7e8f10
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Ren.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10011e5f60718293a4b5c6d7e8f11
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Vance.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10012e5f60718293a4b5c6d7e8f12
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Marcus.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10013e5f60718293a4b5c6d7e8f13
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Mercer.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10014e5f60718293a4b5c6d7e8f14
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Kira.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10015e5f60718293a4b5c6d7e8f15
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Soren.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10016e5f60718293a4b5c6d7e8f16
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Leo.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10017e5f60718293a4b5c6d7e8f17
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Officer_Rex.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10018e5f60718293a4b5c6d7e8f18
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Rook.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4a10019e5f60718293a4b5c6d7e8f19
+    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Guard_Hale.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c4a10020e5f60718293a4b5c6d7e8f20
     m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Sitter_Liam.asset
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c4a10003e5f60718293a4b5c6d7e8f03
-    m_Address: Assets/Resources_Addressable/Database/NPCData/NPC_Camp_Tech_Tessa.asset
+  - m_GUID: ccd9a75ee44268741ac39271c2206e57
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_StylizedBullet.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ddeb4ac4fdd77ef4a89500c5b6e2107c
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_InkShockRing.png
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

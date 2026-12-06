@@ -490,17 +490,12 @@ namespace TheLastEmpire
             if (s_sharedMaterial == null)
             {
                 Shader sh = Shader.Find(ShaderName);
-                if (sh == null)
+                if (sh == null) return;
+
+                s_sharedMaterial = new Material(sh) { name = "Mat_StylizedInkSlash_Shared" };
+                if (s_sharedBrushTex != null)
                 {
-                    sh = Shader.Find("Universal Render Pipeline/Unlit");
-                }
-                if (sh != null)
-                {
-                    s_sharedMaterial = new Material(sh) { name = "Mat_StylizedInkSlash_Shared" };
-                    if (s_sharedBrushTex != null)
-                    {
-                        s_sharedMaterial.SetTexture(PropMainTex, s_sharedBrushTex);
-                    }
+                    s_sharedMaterial.SetTexture(PropMainTex, s_sharedBrushTex);
                 }
             }
             else if (s_sharedBrushTex != null && s_sharedMaterial.GetTexture(PropMainTex) != s_sharedBrushTex)

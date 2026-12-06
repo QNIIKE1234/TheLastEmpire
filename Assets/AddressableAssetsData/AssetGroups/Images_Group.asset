@@ -320,13 +320,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - Image
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: d4e056f2b27cf7e4891b2f4f553ac1f8
-    m_Address: Image/UI/ChatGPT Image Oct 24, 2026, 12_56_17 AM
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Image
-    - UI
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d7b55e23f8624c968e4b2a89d7310f52
     m_Address: Image/Animation/Chibi_ZombieBoss_Controller
     m_ReadOnly: 0

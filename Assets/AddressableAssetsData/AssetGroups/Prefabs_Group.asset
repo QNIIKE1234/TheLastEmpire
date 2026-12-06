@@ -246,6 +246,42 @@ MonoBehaviour:
     m_SerializedLabels:
     - default
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1e860615f7e6018469d218070b23119e
+    m_Address: Prefabs/VFX/Use/Boom
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - default
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 55b8fce188b85b54083b6d5ee64758cb
+    m_Address: Prefabs/VFX/Use/Explosion
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - default
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5855504941bd1bc4aa26fd00ba95cbd7
+    m_Address: Prefabs/VFX/Use/GunHit
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - default
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ba19923a4f3b90548b5e5f1db7b9c413
+    m_Address: Prefabs/VFX/Use/NormalSlash
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - default
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9d11447644b0e0842a7edb034fe1ac72
+    m_Address: Prefabs/VFX/Use/WaterBlastGreen
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - default
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5015c2232b7e9074c96641721b713ff9
+    m_Address: Prefabs/VFX/Use/WaterBlastRed
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - default
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 1679bd3e89310f84aa00a4da94206da9, type: 2}
   m_SchemaSet:

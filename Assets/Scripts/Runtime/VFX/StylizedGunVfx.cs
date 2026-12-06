@@ -54,6 +54,8 @@ namespace TheLastEmpire
         private static Material s_impactMat;
         private static Material s_shockRingMat;
         private static Material s_bulletMat;
+        private static Texture2D s_transparentFallbackTexture;
+        private static bool s_addressablesRefreshSubscribed;
         private static Camera s_cachedCam;
 
         // Zero-GC cached TrailRenderer gradients per weapon style
@@ -65,6 +67,8 @@ namespace TheLastEmpire
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
         {
+            AddressableManager.OnPreloadCompleted -= RefreshTexturesAfterAddressablesPreload;
+            s_addressablesRefreshSubscribed = false;
             s_pool.Clear();
             s_active.Clear();
             s_poolRoot = null;
@@ -75,6 +79,7 @@ namespace TheLastEmpire
             s_impactMat = null;
             s_shockRingMat = null;
             s_bulletMat = null;
+            s_transparentFallbackTexture = null;
             s_cachedCam = null;
             s_trailGold = null;
             s_trailShotgun = null;
@@ -879,40 +884,74 @@ namespace TheLastEmpire
                 s_bulletCrossMesh = BuildBulletCrossedQuadMesh();
             }
 
-            if (s_muzzleMat == null || s_impactMat == null || s_shockRingMat == null || s_bulletMat == null)
+            Shader sh = Shader.Find(ShaderName);
+            if (sh == null)
             {
-                Shader sh = Shader.Find(ShaderName) ?? Shader.Find("Universal Render Pipeline/Unlit");
-                if (sh != null)
-                {
-                    if (s_muzzleMat == null)
-                    {
-                        Texture2D muzzleTex = LoadVfxTexture(MuzzleKey, "VFX_InkMuzzleFlash");
-                        s_muzzleMat = new Material(sh) { name = "Mat_StylizedInkMuzzle_Shared" };
-                        if (muzzleTex != null) s_muzzleMat.SetTexture(PropMainTex, muzzleTex);
-                    }
-
-                    if (s_impactMat == null)
-                    {
-                        Texture2D impactTex = LoadVfxTexture(ImpactKey, "VFX_InkImpactBurst");
-                        s_impactMat = new Material(sh) { name = "Mat_StylizedInkImpact_Shared" };
-                        if (impactTex != null) s_impactMat.SetTexture(PropMainTex, impactTex);
-                    }
-
-                    if (s_shockRingMat == null)
-                    {
-                        Texture2D shockTex = LoadVfxTexture(ShockRingKey, "VFX_InkShockRing");
-                        s_shockRingMat = new Material(sh) { name = "Mat_StylizedInkShockRing_Shared" };
-                        if (shockTex != null) s_shockRingMat.SetTexture(PropMainTex, shockTex);
-                    }
-
-                    if (s_bulletMat == null)
-                    {
-                        Texture2D bulletTex = LoadVfxTexture(BulletKey, "VFX_StylizedBullet");
-                        s_bulletMat = new Material(sh) { name = "Mat_StylizedBullet_Shared" };
-                        if (bulletTex != null) s_bulletMat.SetTexture(PropMainTex, bulletTex);
-                    }
-                }
+                return;
             }
+
+            if (s_muzzleMat == null) s_muzzleMat = CreateSharedMaterial(sh, "Mat_StylizedInkMuzzle_Shared");
+            if (s_impactMat == null) s_impactMat = CreateSharedMaterial(sh, "Mat_StylizedInkImpact_Shared");
+            if (s_shockRingMat == null) s_shockRingMat = CreateSharedMaterial(sh, "Mat_StylizedInkShockRing_Shared");
+            if (s_bulletMat == null) s_bulletMat = CreateSharedMaterial(sh, "Mat_StylizedBullet_Shared");
+
+            BindTextureIfAvailable(s_muzzleMat, MuzzleKey, "VFX_InkMuzzleFlash");
+            BindTextureIfAvailable(s_impactMat, ImpactKey, "VFX_InkImpactBurst");
+            BindTextureIfAvailable(s_shockRingMat, ShockRingKey, "VFX_InkShockRing");
+            BindTextureIfAvailable(s_bulletMat, BulletKey, "VFX_StylizedBullet");
+
+            if (!AddressableManager.IsPreloadComplete && !s_addressablesRefreshSubscribed)
+            {
+                AddressableManager.OnPreloadCompleted += RefreshTexturesAfterAddressablesPreload;
+                s_addressablesRefreshSubscribed = true;
+            }
+        }
+
+        private static Material CreateSharedMaterial(Shader shader, string materialName)
+        {
+            Material material = new Material(shader) { name = materialName };
+            material.SetTexture(PropMainTex, GetTransparentFallbackTexture());
+            return material;
+        }
+
+        private static Texture2D GetTransparentFallbackTexture()
+        {
+            if (s_transparentFallbackTexture == null)
+            {
+                s_transparentFallbackTexture = new Texture2D(1, 1, TextureFormat.RGBA32, false, true)
+                {
+                    name = "StylizedVfx_TransparentFallback",
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+                s_transparentFallbackTexture.SetPixel(0, 0, Color.clear);
+                s_transparentFallbackTexture.Apply(false, true);
+            }
+
+            return s_transparentFallbackTexture;
+        }
+
+        private static void BindTextureIfAvailable(Material material, string addressableKey, string fileNameNoExt)
+        {
+            if (material == null) return;
+
+            Texture currentTexture = material.GetTexture(PropMainTex);
+            if (currentTexture != null && currentTexture != s_transparentFallbackTexture && currentTexture != Texture2D.whiteTexture)
+            {
+                return;
+            }
+
+            Texture2D texture = LoadVfxTexture(addressableKey, fileNameNoExt);
+            if (texture != null)
+            {
+                material.SetTexture(PropMainTex, texture);
+            }
+        }
+
+        private static void RefreshTexturesAfterAddressablesPreload()
+        {
+            AddressableManager.OnPreloadCompleted -= RefreshTexturesAfterAddressablesPreload;
+            s_addressablesRefreshSubscribed = false;
+            EnsureSharedAssets();
         }
 
         private static Texture2D LoadVfxTexture(string addressableKey, string fileNameNoExt)
