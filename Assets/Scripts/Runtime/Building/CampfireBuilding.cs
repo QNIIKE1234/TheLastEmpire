@@ -99,11 +99,21 @@ namespace TheLastEmpire
             {
                 ActiveCampfires.Add(this);
             }
+            if (_flameTransform != null && _flameRenderer != null)
+            {
+                UpdateFlame2DVfx(0.5f);
+            }
         }
 
         private void OnDisable()
         {
             ActiveCampfires.Remove(this);
+            if (_activePlayer != null && _isPlayerInsideAura)
+            {
+                _activePlayer.RemoveSanityAura(sanityRegenRate);
+                _isPlayerInsideAura = false;
+                _activePlayer = null;
+            }
         }
 
         private void Awake()
