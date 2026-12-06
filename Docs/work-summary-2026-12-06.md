@@ -15,6 +15,8 @@
 8. [ยกเครื่อง Performance `Gameplay_3D` สู่ 60 FPS & ขยายรัศมีไฟฉาย `+25%`](#8-ยกเครื่อง-performance-gameplay_3d-สู่-60-fps--ขยายรัศมีไฟฉาย-25)
 9. [แต่งฉากเมืองร้าง Post-Apocalyptic, World-Space Weathering, แก้โมเดลกระสอบทราย & ค่ายผู้รอดชีวิตสะอาดไร้หมอก](#9-แต่งฉากเมืองร้าง-post-apocalyptic-world-space-weathering-แก้โมเดลกระสอบทราย--ค่ายผู้รอดชีวิตสะอาดไร้หมอก)
 10. [ระบบฝุ่นและเศษใบไม้/กระดาษปลิวตามลม 3 ชั้น + ความมืดในบ้านร้างตอนกลางคืนเท่าข้างนอก](#10-ระบบฝุ่นและเศษใบไม้กระดาษปลิวตามลม-3-ชั้น--ความมืดในบ้านร้างตอนกลางคืนเท่าข้างนอก)
+11. [โมเดลกองไฟ Low-Poly ใหม่ + Multi-Source Vision (กองไฟ + โคมไฟ/ตะเกียง 50%) + Hoodie Boy Portrait](#11-โมเดลกองไฟ-low-poly-ใหม่--multi-source-vision-กองไฟ--โคมไฟตะเกียง-50--hoodie-boy-portrait)
+12. [หน้าต่างคู่มือเอาตัวรอด `GuideBook` HUD บนหน้า Gameplay (`[G] GUIDE`)](#12-หน้าต่างคู่มือเอาตัวรอด-guidebook-hud-บนหน้า-gameplay-g-guide)
 
 ---
 
@@ -111,6 +113,8 @@
 | **Ruin Environment Dressing & Survivor Camp Clean** | **Deterministic 100%** จาก `stageSeed` และพิกัดแมพ (Host/Client เห็นเหมือนกัน 0 Packet) | ผ่าน |
 | **3-Layer Drifting Dust & Wind Debris** | **Local VFX** อิง `DayNightManager` / `WeatherManager` / Biome ที่ซิงก์แล้ว (0 Packet) | ผ่าน |
 | **Interior Night Darkness Parity** | **Co-op Sync อัตโนมัติ** อิง `CurrentDarknessAlpha` + สถานะค่ายผู้รอดชีวิต (บ้านร้างมืดเท่าข้างนอก, ค่ายผู้รอดชีวิตสว่างปกติ) | ผ่าน |
+| **Multi-Source Night Vision (Campfire & Lamps 50%)** | **Co-op Sync อัตโนมัติ** ใช้ `PlayerRegistry.LocalPlayer` + GPU Array 12 จุดพร้อมกัน (Host/Client เห็นทุกดวงสว่างพร้อมกันไม่กระตุก) | ผ่าน |
+| **In-Game `GuideBook` HUD (`[G] GUIDE`)** | **Local UI 100%** ไม่หยุด `Time.timeScale`, บล็อกการยิง/ปุ่มลัดเฉพาะเครื่องที่เปิด, ปิดอัตโนมัติเมื่อเปลี่ยนฉาก/Retry | ผ่าน |
 | **Win64 Compile (Editor + Standalone)** | **0 Errors** | ผ่าน |
 
 ---
@@ -150,3 +154,30 @@
 * **ความมืดในอาคารร้างตอนกลางคืนเท่าข้างนอก ([`BuildingInteriorManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Map/BuildingInteriorManager.cs))**:
   - แก้ปัญหาเข้าบ้านตอนกลางคืนแล้วสว่างจ้า: อาคารร้างนอกค่ายจะไม่เปิด `InteriorOverrideActive` และปรับ `RenderSettings.ambientLight` + ไฟเพดาน (`_interiorCeilingLights`) ให้หรี่มืดตาม `DayNightManager.CurrentDarknessAlpha` แบบเรียลไทม์ ทำให้ต้องใช้ไฟฉาย / NVG / Thermal / โคมไฟเหมือนอยู่ข้างนอกเป๊ะ
   - อาคารภายในค่ายผู้รอดชีวิตที่มีคนอาศัย (`IsCurrentStageInhabitedSurvivorCamp()`) ยังคงสว่างอบอุ่นทั้งกลางวันและกลางคืนตามปกติ
+
+---
+
+## 11. โมเดลกองไฟ Low-Poly ใหม่ + Multi-Source Vision (กองไฟ + โคมไฟ/ตะเกียง 50%) + Hoodie Boy Portrait
+
+* **โมเดลกองไฟ Low-Poly ใหม่ & วัสดุ URP แยกชิ้น ([`Apoc_Prop_Campfire.fbx`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/GeneratedEnvironment/Apoc_Prop_Campfire.fbx), [`MAT_CampfireFlame_16F.mat`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Resources_Addressable/Image/VFX/MAT_CampfireFlame_16F.mat))**:
+  - ปั้นโมเดลกองไฟวงหิน 10 ก้อนสีเทาเย็น + ท่อนไม้ไขว้ 5 ท่อน + ถ่านเรืองแสงใน Blender และแยก Material URP Lit 7 ไฟล์ใน `Assets/GeneratedEnvironment/CampfireMats/` หมดปัญหาสีชมพูบานเย็น พร้อมติดลูก `CampfireFlame2D_16F` ล่วงหน้าลงบน Prefab กองไฟทั้ง 4 ตัว
+  - ยก `fireLight` ขึ้นสูง `Y = +0.95m` (`intensity = 7.5–10.5`, `range = 20m`) และปรับตำแหน่ง/ขนาดเปลวไฟให้อยู่กลางกองไม้พอดี
+* **Multi-Source Night Vision GPU Array (สูงสุด 12 แหล่งแสงพร้อมกัน) ([`NightDarknessOverlay.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/NightDarknessOverlay.shader), [`NightDarknessController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Rendering/NightDarknessController.cs))**:
+  - อัปเกรด Shader จากกองไฟเดี่ยวเป็น Array `_GlobalCampfirePositions[12]` เพื่อเปิดวงสว่างทุกกองไฟและโคมไฟพร้อมกันแบบกลมกลืน ไม่เปิด-ปิดกระตุกตอนเดินผ่านระหว่าง 2 ดวง และยึดขอบเขตวงสว่างตามตำแหน่งของกองไฟ/โคมไฟจริง (4 มุมจอนอกระยะยังคงมืด)
+  - เพิ่มวงสว่างตอนกลางคืน **ขนาด 50% ของกองไฟ (`lightHoleRadius = 0.31` เทียบกับกองไฟ `0.62`)** ให้กับเสาตะเกียง [`WoodenLanternPostBuilding.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Building/WoodenLanternPostBuilding.cs), แท่นไฟสติ [`SanityBeaconBuilding.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Building/SanityBeaconBuilding.cs) (เมื่อมีไฟเลี้ยง), และโคมไฟตั้งพื้น/โต๊ะในบ้าน [`ToggleableLampFurniture.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/World/ToggleableLampFurniture.cs) (เมื่อกด `[E]` เปิดไฟ) พร้อมแก้ Co-op `PlayerRegistry.LocalPlayer` ครบทุกไฟล์
+* **อัปเดตภาพ Portrait NPC `char_hoodie_boy_v1.png`**: วาดใหม่สไตล์การ์ตูนเวกเตอร์ตัดขอบพื้นโปร่งใสสะอาดและอัปเดต Addressables `Images_Group.asset`
+
+---
+
+## 12. หน้าต่างคู่มือเอาตัวรอด `GuideBook` HUD บนหน้า Gameplay (`[G] GUIDE`)
+
+สร้าง [`GuideBookUI.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/UI/GuideBookUI.cs) และเชื่อมต่อกับ [`HUDNavigationManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/UI/HUDNavigationManager.cs), [`PlayerController.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Player/PlayerController.cs), และ [`GameManager.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Managers/GameManager.cs):
+
+* **ปุ่ม `[G] GUIDE` บน Gameplay HUD (ซ่อนอัตโนมัติใน MainMenu)**:
+  - ออกแบบโทน Comic-Bold ขอบทอง-พื้นม่วงเข้มเข้าชุดกับ HUD หลัก วางเรียงถัดจากกลุ่มปุ่ม `[TAB] / [U] / [C] / [ESC]` มุมขวาล่าง เปิด/ปิดได้ทั้งการคลิกปุ่มและปุ่มลัด **`G`** (หรือกด **`ESC`** / คลิกพื้นหลังเพื่อปิดผ่าน `IPopUp` / `PopUpManager`)
+* **คู่มือ 6 หมวดพร้อมช่องค้นหาเรียลไทม์ + ไอคอนไอเทมจริงจาก `ItemDatabase`**:
+  - ครบทั้ง 6 แท็บ: **`LOOT MAP`** (ตารางดรอปตามภาชนะและอาคาร), **`MATERIALS`** (แหล่งหาวัตถุดิบคราฟต์และร้านค้า), **`WEAPONS`** (อาวุธ + ระบบ Alias กระสุน + Trait อาวุธประชิด), **`SURVIVAL`** (แสงกลางคืน กองไฟ โคมไฟ 50% NVG Thermal อาหาร/น้ำ/สติ), **`MONSTERS`** (วิธีรับมือซอมบี้ บอส เอเลี่ยน หุ่นยนต์), และ **`CONTROLS`** (ปุ่มลัดและทริคเอาตัวรอด)
+  - ใช้ตัวอักษร ASCII มาตรฐาน 100% ไร้ปัญหาสี่เหลี่ยมฟอนต์ (`□`)
+* **Co-op & Input Safe 100%**:
+  - เป็น UI ฝั่ง Local เท่านั้น ไม่หยุด `Time.timeScale` เพื่อความลื่นไหลใน Online Co-op
+  - บล็อกการยิง/ฟัน/เลื่อนลูกกลิ้งอาวุธ/ปุ่มลัดขณะเปิดหรือพิมพ์ในช่อง Search (`HUDNavigationManager.IsTypingInInputField()`) สลับหน้าต่างกับ `Inventory / Craft / Upgrade / Setting` โดยไม่ซ้อนทับ และปิดอัตโนมัติเมื่อเปลี่ยนซีนหรือ Retry (`GameManager.ResetAllGameplayStateForRetry()`)

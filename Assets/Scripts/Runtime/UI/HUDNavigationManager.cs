@@ -131,6 +131,8 @@ namespace TheLastEmpire
         {
             if (CraftController.Instance != null && CraftController.Instance.IsSearchFocused)
                 return true;
+            if (GuideBookUI.HasInstance && GuideBookUI.Instance.IsSearchFocused)
+                return true;
 
             if (EventSystem.current == null) return false;
             GameObject selected = EventSystem.current.currentSelectedGameObject;
@@ -388,7 +390,42 @@ namespace TheLastEmpire
             }
         }
 
-        private void CloseOtherMainPanels(bool keepBuilding = false, bool keepInventory = false, bool keepSetting = false, bool keepUpgrade = false)
+        // =========================================================================
+        //  3.6 Survival GuideBook Panel [G]
+        // =========================================================================
+
+        public void OpenGuideBook()
+        {
+            CloseOtherMainPanels(keepGuideBook: true);
+            GuideBookUI.Instance?.Open();
+        }
+
+        public void CloseGuideBook()
+        {
+            if (GuideBookUI.HasInstance && GuideBookUI.Instance.IsOpen) GuideBookUI.Instance.Close();
+        }
+
+        public void ToggleGuideBook()
+        {
+            GuideBookUI ui = GuideBookUI.Instance;
+            if (ui == null) return;
+            if (ui.IsOpen)
+            {
+                ui.Close();
+            }
+            else
+            {
+                CloseOtherMainPanels(keepGuideBook: true);
+                ui.Open();
+            }
+        }
+
+        public void CloseOtherMainPanelsFromExternal(bool keepGuideBook = false)
+        {
+            CloseOtherMainPanels(keepGuideBook: keepGuideBook);
+        }
+
+        private void CloseOtherMainPanels(bool keepBuilding = false, bool keepInventory = false, bool keepSetting = false, bool keepUpgrade = false, bool keepGuideBook = false)
         {
             if (!keepBuilding)
             {
@@ -408,6 +445,10 @@ namespace TheLastEmpire
             if (!keepUpgrade && WeaponUpgradeUI.HasInstance && WeaponUpgradeUI.Instance.IsOpen)
             {
                 WeaponUpgradeUI.Instance.Close();
+            }
+            if (!keepGuideBook && GuideBookUI.HasInstance && GuideBookUI.Instance.IsOpen)
+            {
+                GuideBookUI.Instance.Close();
             }
         }
 
@@ -432,6 +473,7 @@ namespace TheLastEmpire
             CloseInventory();
             CloseSetting();
             CloseWeaponUpgrade();
+            CloseGuideBook();
         }
 
         // =========================================================================

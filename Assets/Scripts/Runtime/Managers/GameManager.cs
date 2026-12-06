@@ -107,6 +107,7 @@ namespace TheLastEmpire
                 LootUI.Instance.HideDialogHint();
             }
             if (WeaponUpgradeUI.HasInstance && WeaponUpgradeUI.Instance.IsOpen) WeaponUpgradeUI.Instance.Close();
+            if (GuideBookUI.HasInstance) GuideBookUI.Instance.CloseImmediate();
             if (TheLastEmpire.UI.DialogueUI.HasInstance && TheLastEmpire.UI.DialogueUI.Instance.IsDialogueActive)
             {
                 TheLastEmpire.UI.DialogueUI.Instance.ClosePopUp();

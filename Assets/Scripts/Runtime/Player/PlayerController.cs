@@ -1461,6 +1461,7 @@ namespace TheLastEmpire
                               (LootUI.HasInstance && LootUI.Instance.IsOpen) ||
                               (StorageUI.HasInstance && StorageUI.Instance.IsOpen) ||
                               (WeaponUpgradeUI.HasInstance && WeaponUpgradeUI.Instance.IsOpen) ||
+                              (GuideBookUI.HasInstance && GuideBookUI.Instance.IsOpen) ||
                               (ShopUI.Instance != null && ShopUI.Instance.IsOpen) ||
                               (TheLastEmpire.UI.DialogueUI.HasInstance && TheLastEmpire.UI.DialogueUI.Instance.IsDialogueActive);
             if (isMenuOpen)
@@ -2210,7 +2211,8 @@ namespace TheLastEmpire
             if ((InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
                 (LootUI.HasInstance && LootUI.Instance.IsOpen) ||
                 (StorageUI.HasInstance && StorageUI.Instance.IsOpen) ||
-                (WeaponUpgradeUI.HasInstance && WeaponUpgradeUI.Instance.IsOpen)) return;
+                (WeaponUpgradeUI.HasInstance && WeaponUpgradeUI.Instance.IsOpen) ||
+                (GuideBookUI.HasInstance && GuideBookUI.Instance.IsOpen)) return;
 
             // Direct input checks to ensure combat always works regardless of playerinput maps
             if (Mouse.current != null)
@@ -2298,6 +2300,7 @@ namespace TheLastEmpire
             {
                 bool isUIBlocked = (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
                                    (CraftController.Instance != null && CraftController.Instance.IsOpen) ||
+                                   (GuideBookUI.HasInstance && GuideBookUI.Instance.IsOpen) ||
                                    (PopUpManager.Instance != null && PopUpManager.Instance.HasActivePopUps) ||
                                    (BuildingPlacer.Instance != null && BuildingPlacer.Instance.IsInBuildMode);
 
