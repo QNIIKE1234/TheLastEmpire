@@ -81,21 +81,36 @@ namespace TheLastEmpire
         [Range(0.2f, 2.0f)]
         [SerializeField] private float windGustStrength = 1.0f;
 
-        [Header("Stylized Rising Ruin Wisps (ควัน/ไอลอยพริ้วขึ้นจากซากปรักหักพังแบบการ์ตูน)")]
-        [SerializeField] private bool enableRisingWisps = true;
-        [Range(4, 24)]
-        [SerializeField] private int risingWispCount = 14;
-        [Range(0.8f, 3.0f)]
-        [SerializeField] private float risingWispHeight = 1.65f;
+        [Header("Dust Control & Random Wind Cycle (ควบคุมเปิด-ปิดฝุ่น & สุ่มเปิด-ปิดอัตโนมัติ)")]
+        [SerializeField] private bool dustMasterEnabled = true;
+        [SerializeField] private bool enableRandomDustCycle = true;
+        [Range(0.15f, 0.85f)]
+        [SerializeField] private float randomDustOnChance = 0.52f;
+        [Range(10f, 60f)]
+        [SerializeField] private float randomDustWindowSeconds = 26f;
 
         [Header("Post-Processing & Volume")]
         [SerializeField] private VolumeProfile targetVolumeProfile;
+
+        public bool DustEnabled
+        {
+            get => dustMasterEnabled;
+            set => SetDustEnabled(value);
+        }
+
+        public void SetDustEnabled(bool enabled)
+        {
+            dustMasterEnabled = enabled;
+            if (!enabled)
+            {
+                StopAndHideAllDustSystems();
+            }
+        }
 
         private Volume _sceneGlobalVolume;
         private ParticleSystem _dustParticleSystem;
         private ParticleSystem _dustPuffParticleSystem;
         private ParticleSystem _windDebrisParticleSystem;
-        private ParticleSystem _risingWispParticleSystem;
         private GameObject _groundMistObject;
         private Material _instancedGroundMistMaterial;
         private Material _instancedDustMaterial;
@@ -103,8 +118,8 @@ namespace TheLastEmpire
         private Texture2D _dustPuffTexture;
         private Material _windDebrisMaterial;
         private Texture2D _windDebrisAtlas;
-        private Material _risingWispMaterial;
         private float _dustWeatherVisibility = 1f;
+        private float _randomDustCycleAlpha = 1f;
         private bool _dustBoxInInteriorMode = false;
         private float _movementDustCheckTimer = 0f;
         private readonly Dictionary<int, Vector3> _trackedPlayerPositions = new Dictionary<int, Vector3>(4);
@@ -209,19 +224,6 @@ namespace TheLastEmpire
                     if (_windDebrisParticleSystem.gameObject.activeSelf) _windDebrisParticleSystem.gameObject.SetActive(false);
                 }
             }
-            if (_risingWispParticleSystem != null)
-            {
-                if (visible)
-                {
-                    if (!_risingWispParticleSystem.gameObject.activeSelf) _risingWispParticleSystem.gameObject.SetActive(true);
-                    if (!_risingWispParticleSystem.isPlaying) _risingWispParticleSystem.Play();
-                }
-                else
-                {
-                    _risingWispParticleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                    if (_risingWispParticleSystem.gameObject.activeSelf) _risingWispParticleSystem.gameObject.SetActive(false);
-                }
-            }
         }
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -240,7 +242,6 @@ namespace TheLastEmpire
             SetupDustMotes();
             SetupDustPuffs();
             SetupWindDebris();
-            SetupRisingWisps();
             SetAtmosphereVisualsVisible(true);
         }
 
@@ -258,7 +259,6 @@ namespace TheLastEmpire
             SetupDustMotes();
             SetupDustPuffs();
             SetupWindDebris();
-            SetupRisingWisps();
         }
 
         private void OnEnable()
@@ -274,7 +274,6 @@ namespace TheLastEmpire
             SetupDustMotes();
             SetupDustPuffs();
             SetupWindDebris();
-            SetupRisingWisps();
         }
 
         private void Update()
@@ -324,12 +323,6 @@ namespace TheLastEmpire
                     Vector2 dir = windDirection.sqrMagnitude > 0.001f ? windDirection.normalized : new Vector2(0.95f, 0.31f);
                     Vector3 debrisPos = new Vector3(camPos.x - dir.x * 4.5f, 1.6f, camPos.z - dir.y * 4.5f);
                     _windDebrisParticleSystem.transform.position = debrisPos;
-                }
-
-                // Keep rising ruin wisps centered around the playable ground area beneath camera
-                if (_risingWispParticleSystem != null)
-                {
-                    _risingWispParticleSystem.transform.position = new Vector3(camPos.x, 0.25f, camPos.z);
                 }
             }
 
@@ -1082,94 +1075,61 @@ namespace TheLastEmpire
             return tex;
         }
 
-        public void SetupRisingWisps()
+        private void StopAndHideAllDustSystems()
         {
-            if (!enableRisingWisps)
+            if (_dustParticleSystem != null)
             {
-                if (_risingWispParticleSystem != null)
-                {
-                    if (Application.isPlaying) Destroy(_risingWispParticleSystem.gameObject);
-                    else DestroyImmediate(_risingWispParticleSystem.gameObject);
-                    _risingWispParticleSystem = null;
-                }
-                return;
+                if (_dustParticleSystem.isPlaying) _dustParticleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                if (_dustParticleSystem.gameObject.activeSelf) _dustParticleSystem.gameObject.SetActive(false);
+            }
+            if (_dustPuffParticleSystem != null)
+            {
+                if (_dustPuffParticleSystem.isPlaying) _dustPuffParticleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                if (_dustPuffParticleSystem.gameObject.activeSelf) _dustPuffParticleSystem.gameObject.SetActive(false);
+            }
+            if (_windDebrisParticleSystem != null)
+            {
+                if (_windDebrisParticleSystem.isPlaying) _windDebrisParticleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                if (_windDebrisParticleSystem.gameObject.activeSelf) _windDebrisParticleSystem.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>
+        /// Deterministic random ON/OFF wind dust window driven by synced DayNightManager time
+        /// so Host and Client experience dust wind gusts turning ON/OFF in sync with zero network packets.
+        /// </summary>
+        private bool IsRandomDustWindowActive(DayNightManager dn)
+        {
+            if (!enableRandomDustCycle) return true;
+
+            float windowSec = Mathf.Max(8f, randomDustWindowSeconds);
+            int bucket;
+            if (dn != null)
+            {
+                // Synced day + game hour mapped into deterministic windows (~26 real seconds each)
+                double totalHours = dn.DayCount * 24.0 + dn.GetGameHour24();
+                bucket = Mathf.FloorToInt((float)(totalHours * (3600.0 / (windowSec * 12.0))));
+            }
+            else
+            {
+                bucket = Mathf.FloorToInt(Time.time / windowSec);
             }
 
-            if (_risingWispMaterial == null)
+            // Deterministic stage offset so different stages vary naturally while staying synced across Co-op
+            int stageSalt = 0;
+            if (WorldMapManager.Instance != null && WorldMapManager.Instance.IsWorldInitialized)
             {
-                Shader s = Shader.Find("Custom/StylizedRisingWisp");
-                if (s != null)
-                {
-                    _risingWispMaterial = new Material(s);
-                    _risingWispMaterial.name = "RuntimeStylizedRisingWispMat";
-                    _risingWispMaterial.SetColor("_TintColor", new Color(0.95f, 0.96f, 0.88f, 0.72f));
-                }
+                stageSalt = WorldMapManager.Instance.CurrentPlayerX * 73856093 ^ WorldMapManager.Instance.CurrentPlayerY * 19349663;
             }
 
-            if (_risingWispParticleSystem == null)
+            unchecked
             {
-                GameObject wispObj = new GameObject("AtmosphericRisingWisps");
-                wispObj.transform.SetParent(transform);
-                _risingWispParticleSystem = wispObj.AddComponent<ParticleSystem>();
-
-                var renderer = wispObj.GetComponent<ParticleSystemRenderer>();
-                renderer.sharedMaterial = _risingWispMaterial;
-                renderer.renderMode = ParticleSystemRenderMode.VerticalBillboard;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
+                uint h = (uint)(bucket * 374761393 + stageSalt * 668265263 + 1442695041);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h ^= (h >> 16);
+                float roll = (h & 0xFFFFu) / 65535f;
+                return roll <= randomDustOnChance;
             }
-
-            var ps = _risingWispParticleSystem;
-            var main = ps.main;
-            main.loop = true;
-            main.maxParticles = risingWispCount;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(4.2f, 7.2f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.14f);
-            main.startSize3D = true;
-            main.startSizeX = new ParticleSystem.MinMaxCurve(0.65f, 1.15f);
-            main.startSizeY = new ParticleSystem.MinMaxCurve(risingWispHeight * 0.78f, risingWispHeight * 1.35f);
-            main.startSizeZ = 1f;
-            main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.86f, 0.82f, 0.66f, 0.48f), // Dusty ruin vapor
-                new Color(0.76f, 0.84f, 0.44f, 0.45f)  // Subtle stylized toxic olive wisp
-            );
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.scalingMode = ParticleSystemScalingMode.Shape;
-
-            var emission = ps.emission;
-            emission.rateOverTime = risingWispCount / 5.5f;
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(24f, 0.25f, 18f);
-            shape.position = new Vector3(0f, 0.45f, 0f);
-
-            var velocity = ps.velocityOverLifetime;
-            velocity.enabled = true;
-            velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = new ParticleSystem.MinMaxCurve(0.08f, 0.26f);
-            velocity.y = new ParticleSystem.MinMaxCurve(0.24f, 0.48f);
-            velocity.z = new ParticleSystem.MinMaxCurve(-0.08f, 0.12f);
-
-            var sizeLife = ps.sizeOverLifetime;
-            sizeLife.enabled = true;
-            AnimationCurve stretchCurve = new AnimationCurve(
-                new Keyframe(0f, 0.55f),
-                new Keyframe(0.35f, 1.0f),
-                new Keyframe(1f, 1.25f)
-            );
-            sizeLife.size = new ParticleSystem.MinMaxCurve(1f, stretchCurve);
-
-            var colorLife = ps.colorOverLifetime;
-            colorLife.enabled = true;
-            Gradient grad = new Gradient();
-            grad.SetKeys(
-                new GradientColorKey[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new GradientAlphaKey[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.22f), new GradientAlphaKey(0.90f, 0.68f), new GradientAlphaKey(0f, 1f) }
-            );
-            colorLife.color = grad;
-
-            if (!ps.isPlaying) ps.Play();
         }
 
         private void SyncWithDayNightCycle()
@@ -1180,18 +1140,34 @@ namespace TheLastEmpire
             bool isNight = dn != null && (dn.IsNight || dn.CurrentDarknessAlpha > 0.005f);
             bool isCampNight = isInhabitedCamp && isNight;
 
+            // Check Rain / Snow weather (Weather stays untouched; ONLY dust is completely turned OFF during Rain/Snow!)
+            bool isRainOrSnow = WeatherManager.Instance != null &&
+                                (WeatherManager.Instance.IsRaining ||
+                                 WeatherManager.Instance.IsSnowing ||
+                                 WeatherManager.Instance.RainIntensity > 0.01f ||
+                                 WeatherManager.Instance.SnowParticleIntensity > 0.01f);
+
+            // Smooth random ON/OFF dust wind cycle (synced deterministically across Co-op)
+            bool dustAllowedNow = dustMasterEnabled && !isRainOrSnow && IsRandomDustWindowActive(dn);
+            _randomDustCycleAlpha = Mathf.MoveTowards(_randomDustCycleAlpha, dustAllowedNow ? 1f : 0f, Time.deltaTime * (isRainOrSnow ? 6f : 0.65f));
+            _dustWeatherVisibility = isRainOrSnow ? 0f : _randomDustCycleAlpha;
+
             bool isInsideInterior = BuildingInteriorManager.IsInsideInterior;
 
-            // Keep building interiors clean of exterior ground mist & outdoor windblown debris,
-            // while keeping dense suspended dust motes floating inside ruined buildings (great with Flashlight!)
+            // Keep building interiors clean of exterior ground mist & outdoor windblown debris
             if (isInsideInterior)
             {
                 if (RenderSettings.fog) RenderSettings.fog = false;
                 if (_groundMistObject != null && _groundMistObject.activeSelf) _groundMistObject.SetActive(false);
                 if (_windDebrisParticleSystem != null && _windDebrisParticleSystem.gameObject.activeSelf) _windDebrisParticleSystem.gameObject.SetActive(false);
-                if (_risingWispParticleSystem != null && _risingWispParticleSystem.gameObject.activeSelf) _risingWispParticleSystem.gameObject.SetActive(false);
 
-                bool showInteriorDust = !isInhabitedCamp && enableDustMotes;
+                if (!dustMasterEnabled || isInhabitedCamp)
+                {
+                    StopAndHideAllDustSystems();
+                    return;
+                }
+
+                bool showInteriorDust = enableDustMotes && _randomDustCycleAlpha > 0.01f;
                 if (_dustParticleSystem != null)
                 {
                     if (_dustParticleSystem.gameObject.activeSelf != showInteriorDust)
@@ -1204,23 +1180,25 @@ namespace TheLastEmpire
                     }
                     if (showInteriorDust && dn != null)
                     {
+                        if (!_dustParticleSystem.isPlaying) _dustParticleSystem.Play();
                         Color indoorDust = isNight
                             ? new Color(0.72f, 0.78f, 0.88f, 0.44f)
                             : new Color(0.96f, 0.90f, 0.76f, 0.56f);
                         var main = _dustParticleSystem.main;
                         main.startColor = Color.Lerp(main.startColor.color, indoorDust, Time.deltaTime * 3f);
                         var em = _dustParticleSystem.emission;
-                        em.rateOverTime = (dustMoteCount / 6.2f) * 0.75f;
+                        em.rateOverTime = (dustMoteCount / 6.2f) * 0.75f * _randomDustCycleAlpha;
                     }
                 }
 
-                bool showInteriorPuffs = !isInhabitedCamp && enableDustPuffs && !nvgActive;
+                bool showInteriorPuffs = enableDustPuffs && !nvgActive && _randomDustCycleAlpha > 0.01f;
                 if (_dustPuffParticleSystem != null)
                 {
                     if (_dustPuffParticleSystem.gameObject.activeSelf != showInteriorPuffs)
                         _dustPuffParticleSystem.gameObject.SetActive(showInteriorPuffs);
                     if (showInteriorPuffs && dn != null)
                     {
+                        if (!_dustPuffParticleSystem.isPlaying) _dustPuffParticleSystem.Play();
                         var puffShape = _dustPuffParticleSystem.shape;
                         puffShape.scale = new Vector3(11f, 1.8f, 9f);
                         Color indoorPuff = isNight
@@ -1229,11 +1207,10 @@ namespace TheLastEmpire
                         var main = _dustPuffParticleSystem.main;
                         main.startColor = Color.Lerp(main.startColor.color, indoorPuff, Time.deltaTime * 3f);
                         var em = _dustPuffParticleSystem.emission;
-                        em.rateOverTime = (dustPuffCount / 6.5f) * 0.60f;
+                        em.rateOverTime = (dustPuffCount / 6.5f) * 0.60f * _randomDustCycleAlpha;
                     }
                 }
 
-                _dustWeatherVisibility = 1f;
                 return;
             }
 
@@ -1264,41 +1241,34 @@ namespace TheLastEmpire
                 _groundMistObject.SetActive(true);
             }
 
-            if (_dustParticleSystem != null && !_dustParticleSystem.gameObject.activeSelf && enableDustMotes)
+            // During Rain or Snow (or when Dust is disabled), completely turn OFF & clear all outdoor dust particles
+            bool showOutdoorDust = dustMasterEnabled && !isRainOrSnow && _dustWeatherVisibility > 0.01f;
+            if (!showOutdoorDust)
             {
-                _dustParticleSystem.gameObject.SetActive(true);
+                StopAndHideAllDustSystems();
             }
-            if (_dustPuffParticleSystem != null)
+            else
             {
-                bool shouldShowPuffs = enableDustPuffs && !suppressMistAndFog;
-                if (_dustPuffParticleSystem.gameObject.activeSelf != shouldShowPuffs)
+                if (_dustParticleSystem != null && enableDustMotes)
                 {
-                    _dustPuffParticleSystem.gameObject.SetActive(shouldShowPuffs);
+                    if (!_dustParticleSystem.gameObject.activeSelf) _dustParticleSystem.gameObject.SetActive(true);
+                    if (!_dustParticleSystem.isPlaying) _dustParticleSystem.Play();
                 }
-            }
-            if (_windDebrisParticleSystem != null && !_windDebrisParticleSystem.gameObject.activeSelf && enableWindDebris)
-            {
-                _windDebrisParticleSystem.gameObject.SetActive(true);
-            }
-            if (_risingWispParticleSystem != null)
-            {
-                bool shouldShowWisps = enableRisingWisps && !isInhabitedCamp && !nvgActive;
-                if (_risingWispParticleSystem.gameObject.activeSelf != shouldShowWisps)
+                if (_dustPuffParticleSystem != null)
                 {
-                    _risingWispParticleSystem.gameObject.SetActive(shouldShowWisps);
+                    bool shouldShowPuffs = enableDustPuffs && !suppressMistAndFog;
+                    if (_dustPuffParticleSystem.gameObject.activeSelf != shouldShowPuffs)
+                        _dustPuffParticleSystem.gameObject.SetActive(shouldShowPuffs);
+                    if (shouldShowPuffs && !_dustPuffParticleSystem.isPlaying) _dustPuffParticleSystem.Play();
+                }
+                if (_windDebrisParticleSystem != null && enableWindDebris)
+                {
+                    if (!_windDebrisParticleSystem.gameObject.activeSelf) _windDebrisParticleSystem.gameObject.SetActive(true);
+                    if (!_windDebrisParticleSystem.isPlaying) _windDebrisParticleSystem.Play();
                 }
             }
 
             if (dn == null) return;
-
-            // Rain & snow wash dry airborne dust and leaves down smoothly
-            bool isWetOrSnow = WeatherManager.Instance != null &&
-                               (WeatherManager.Instance.IsRaining ||
-                                WeatherManager.Instance.IsSnowing ||
-                                WeatherManager.Instance.RainIntensity > 0.15f ||
-                                WeatherManager.Instance.SnowParticleIntensity > 0.15f);
-            float targetWeatherVis = isWetOrSnow ? 0f : 1f;
-            _dustWeatherVisibility = Mathf.MoveTowards(_dustWeatherVisibility, targetWeatherVis, Time.deltaTime * 1.4f);
 
             Color targetFog = (dn.CurrentPhase == DayNightManager.TimePhase.Night) ? nightFogColor :
                               (dn.CurrentPhase == DayNightManager.TimePhase.Dusk) ? duskFogColor : goldenFogColor;
@@ -1360,21 +1330,23 @@ namespace TheLastEmpire
                     RenderSettings.fog = false;
                 }
 
-                // Sync dynamic ground mist color (dim slightly when raining so rain stays crisp)
+                // Sync dynamic ground mist color (dim slightly when raining/snowing so rain/snow stays crisp)
                 if (_instancedGroundMistMaterial != null)
                 {
-                    targetMist.a *= Mathf.Lerp(0.45f, 1f, _dustWeatherVisibility);
+                    targetMist.a *= isRainOrSnow ? 0.40f : 1.0f;
                     Color cur = _instancedGroundMistMaterial.GetColor("_MistColor");
                     _instancedGroundMistMaterial.SetColor("_MistColor", Color.Lerp(cur, targetMist, Time.deltaTime * 2f));
                 }
             }
 
+            if (!showOutdoorDust) return;
+
             // Gentle organic wind gust wave (zero-GC)
             float gust = 1f + (Mathf.Sin(Time.time * 0.37f) * 0.28f + Mathf.Sin(Time.time * 0.89f) * 0.14f) * windGustStrength;
             float campRateScale = isInhabitedCamp ? 0.45f : 1.0f;
 
-            // Sync dust motes color & weather-aware emission
-            if (_dustParticleSystem != null)
+            // Sync dust motes color & random-cycle emission
+            if (_dustParticleSystem != null && _dustParticleSystem.gameObject.activeSelf)
             {
                 var main = _dustParticleSystem.main;
                 main.startColor = Color.Lerp(main.startColor.color, targetDust, Time.deltaTime * 2f);
@@ -1398,19 +1370,12 @@ namespace TheLastEmpire
             }
 
             // Sync windblown debris color & gust emission
-            if (_windDebrisParticleSystem != null)
+            if (_windDebrisParticleSystem != null && _windDebrisParticleSystem.gameObject.activeSelf)
             {
                 var main = _windDebrisParticleSystem.main;
                 main.startColor = Color.Lerp(main.startColor.color, targetDebris, Time.deltaTime * 2f);
                 var em = _windDebrisParticleSystem.emission;
                 em.rateOverTime = (windDebrisCount / 5.8f) * gust * campRateScale * _dustWeatherVisibility;
-            }
-
-            // Sync stylized rising wisps (fade out in rain/snow & clean Survivor Camp)
-            if (_risingWispParticleSystem != null && _risingWispParticleSystem.gameObject.activeSelf)
-            {
-                var em = _risingWispParticleSystem.emission;
-                em.rateOverTime = (risingWispCount / 5.5f) * _dustWeatherVisibility;
             }
         }
 
@@ -1445,13 +1410,6 @@ namespace TheLastEmpire
                 if (Application.isPlaying) Destroy(_windDebrisParticleSystem.gameObject);
                 else DestroyImmediate(_windDebrisParticleSystem.gameObject);
                 _windDebrisParticleSystem = null;
-            }
-
-            if (_risingWispParticleSystem != null)
-            {
-                if (Application.isPlaying) Destroy(_risingWispParticleSystem.gameObject);
-                else DestroyImmediate(_risingWispParticleSystem.gameObject);
-                _risingWispParticleSystem = null;
             }
 
             if (_instancedGroundMistMaterial != null)
@@ -1494,13 +1452,6 @@ namespace TheLastEmpire
                 if (Application.isPlaying) Destroy(_windDebrisAtlas);
                 else DestroyImmediate(_windDebrisAtlas);
                 _windDebrisAtlas = null;
-            }
-
-            if (_risingWispMaterial != null)
-            {
-                if (Application.isPlaying) Destroy(_risingWispMaterial);
-                else DestroyImmediate(_risingWispMaterial);
-                _risingWispMaterial = null;
             }
         }
     }

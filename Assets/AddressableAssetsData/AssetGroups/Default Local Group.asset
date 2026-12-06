@@ -55,6 +55,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4f7a8192b6e4d509a3c1f8e7d2b6041
+    m_Address: Assets/Resources_Addressable/Image/VFX/VFX_CampfireFlame_16F.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5fd74f73a2b76584dada46f9d526dd47
     m_Address: Assets/Resources_Addressable/Image/VFX/VFX_InkSlash_Arc.png
     m_ReadOnly: 0
