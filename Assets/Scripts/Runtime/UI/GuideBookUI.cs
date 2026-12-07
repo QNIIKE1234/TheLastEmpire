@@ -2,26 +2,36 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace TheLastEmpire
 {
     /// <summary>
-    /// GuideBookUI - In-game Survival Guidebook HUD on the Gameplay screen.
-    /// - Shows a sleek [G] GUIDE button on the Gameplay HUD (hidden in MainMenu).
-    /// - Opens a stylized comic-bold searchable Guidebook modal with 6 tabs:
-    ///   LOOT MAP, MATERIALS, WEAPONS, SURVIVAL, MONSTERS, CONTROLS.
-    /// - Pulls real item icons from ItemDatabase at runtime.
+    /// GuideBookUI - Scene-placed Survival Guidebook HUD (attached to GuideBook_HUD in Gameplay_3D).
+    /// - All UI objects (GuideBook_HudButton, GuideBook_Modal, Tabs, Search, ScrollView, CardTemplate)
+    ///   live directly inside GuideBook_HUD in the Scene so designers can customize sprites, colors,
+    ///   fonts, layout, and card styling freely in the Unity Editor.
+    /// - Pulls real item icons from ItemDatabase at runtime and clones CardTemplate for every entry.
     /// - Strictly local-player UI (never pauses Time.timeScale, 100% Online Co-op safe).
     /// - Implements IPopUp so [ESC] and HUDNavigationManager panel switching work seamlessly.
     /// </summary>
     public class GuideBookUI : MonoBehaviour, IPopUp
     {
-        public static GuideBookUI Instance { get; private set; }
-        public static bool HasInstance => Instance != null;
+        public static GuideBookUI Instance
+        {
+            get
+            {
+                if (_instance == null)
+                {
+                    _instance = FindExistingInScene();
+                }
+                return _instance;
+            }
+        }
+        private static GuideBookUI _instance;
+        public static bool HasInstance => _instance != null;
 
         private enum GuideTab
         {
@@ -63,109 +73,105 @@ namespace TheLastEmpire
             "CONTROLS"
         };
 
-        // Comic-bold palette matching The Last Empire HUD
-        private static readonly Color ColBackdrop = new Color(0.05f, 0.03f, 0.08f, 0.72f);
-        private static readonly Color ColBorderGold = new Color(0.95f, 0.78f, 0.28f, 1.0f);
-        private static readonly Color ColPanelBg = new Color(0.11f, 0.08f, 0.16f, 0.98f);
-        private static readonly Color ColHeaderBg = new Color(0.17f, 0.11f, 0.24f, 1.0f);
-        private static readonly Color ColCardBg = new Color(0.16f, 0.12f, 0.23f, 0.96f);
-        private static readonly Color ColCardHover = new Color(0.22f, 0.16f, 0.31f, 0.98f);
-        private static readonly Color ColTabIdle = new Color(0.20f, 0.14f, 0.28f, 1.0f);
-        private static readonly Color ColTabActive = new Color(0.95f, 0.76f, 0.24f, 1.0f);
-        private static readonly Color ColTextLight = new Color(0.98f, 0.95f, 0.88f, 1.0f);
-        private static readonly Color ColTextMuted = new Color(0.76f, 0.73f, 0.82f, 1.0f);
-        private static readonly Color ColTextDark = new Color(0.12f, 0.08f, 0.16f, 1.0f);
+        private static readonly string[] TabObjectNames =
+        {
+            "Tab_LootMap",
+            "Tab_Materials",
+            "Tab_Weapons",
+            "Tab_Survival",
+            "Tab_Monsters",
+            "Tab_Controls"
+        };
 
-        private Canvas _canvas;
-        private GameObject _hudButtonObj;
-        private GameObject _modalRoot;
-        private TMP_InputField _searchInput;
-        private TMP_Text _resultCountText;
-        private RectTransform _contentRect;
-        private ScrollRect _scrollRect;
-        private readonly Button[] _tabButtons = new Button[6];
+        [Header("HUD Toggle Button")]
+        [Tooltip("Button on Gameplay HUD that opens/closes the GuideBook (e.g. [G] GUIDE).")]
+        [SerializeField] private Button hudToggleButton;
+
+        [Header("Modal Root & Controls")]
+        [Tooltip("Main popup container toggled on/off when opening or closing the GuideBook.")]
+        [SerializeField] private GameObject modalRoot;
+        [Tooltip("Optional full-screen dim backdrop button behind the frame to close on outside click.")]
+        [SerializeField] private Button backdropCloseButton;
+        [Tooltip("Close [X] button in the modal header.")]
+        [SerializeField] private Button closeButton;
+
+        [Header("Search & Status")]
+        [SerializeField] private TMP_InputField searchInput;
+        [SerializeField] private TMP_Text resultCountText;
+
+        [Header("Category Tabs (6 Tabs: LootMap, Materials, Weapons, Survival, Monsters, Controls)")]
+        [SerializeField] private Button[] tabButtons = new Button[6];
+        [SerializeField] private bool applyTabSelectionColors = true;
+        [SerializeField] private Color tabIdleColor = new Color(0.20f, 0.14f, 0.28f, 1.0f);
+        [SerializeField] private Color tabActiveColor = new Color(0.95f, 0.76f, 0.24f, 1.0f);
+        [SerializeField] private Color tabIdleTextColor = new Color(0.98f, 0.95f, 0.88f, 1.0f);
+        [SerializeField] private Color tabActiveTextColor = new Color(0.12f, 0.08f, 0.16f, 1.0f);
+
+        [Header("Content Scroll List & Customizable Card Template")]
+        [SerializeField] private ScrollRect scrollRect;
+        [SerializeField] private RectTransform contentRect;
+        [Tooltip("Editable sample card inside Content. Style this object in the Scene - GuideBookUI clones it for every entry!")]
+        [SerializeField] private GameObject cardTemplate;
+        [SerializeField] private bool tintCardAccentBar = true;
+
         private readonly Image[] _tabBgImages = new Image[6];
         private readonly TMP_Text[] _tabTexts = new TMP_Text[6];
         private readonly List<GameObject> _spawnedCards = new List<GameObject>(64);
 
-        private TMP_FontAsset _font;
         private GuideTab _currentTab = GuideTab.LootMap;
         private string _searchQuery = "";
         private bool _isOpen = false;
-        private bool _isBuilt = false;
+        private bool _listenersWired = false;
 
         public bool IsOpen => _isOpen;
-        public bool IsSearchFocused => _isOpen && _searchInput != null && _searchInput.isFocused;
+        public bool IsSearchFocused => _isOpen && searchInput != null && searchInput.isFocused;
 
         private static List<GuideEntry> s_entries;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void AutoInitialize()
+        private static GuideBookUI FindExistingInScene()
         {
-            if (Instance != null) return;
-            GameObject go = new GameObject("[GuideBookUI]");
-            DontDestroyOnLoad(go);
-            go.AddComponent<GuideBookUI>();
+            GuideBookUI existing = FindFirstObjectByType<GuideBookUI>(FindObjectsInactive.Include);
+            if (existing != null) return existing;
+
+            GameObject hudObj = GameObject.Find("GuideBook_HUD");
+            if (hudObj != null)
+            {
+                GuideBookUI comp = hudObj.GetComponent<GuideBookUI>();
+                if (comp == null) comp = hudObj.AddComponent<GuideBookUI>();
+                return comp;
+            }
+            return null;
         }
 
         private void Awake()
         {
-            if (Instance == null)
+            if (_instance == null || _instance == this)
             {
-                Instance = this;
-                DontDestroyOnLoad(gameObject);
-                SceneManager.sceneLoaded += HandleSceneLoaded;
-            }
-            else if (Instance != this)
-            {
-                Destroy(gameObject);
-                return;
+                _instance = this;
             }
 
             EnsureEntries();
-            EnsureBuilt();
-            RefreshSceneVisibility();
+            AutoBindReferences();
+            WireListeners();
+
+            if (cardTemplate != null)
+            {
+                cardTemplate.SetActive(false);
+            }
+
+            CloseImmediate();
         }
 
         private void OnDestroy()
         {
-            if (Instance == this)
+            if (_instance == this)
             {
-                SceneManager.sceneLoaded -= HandleSceneLoaded;
-                Instance = null;
-            }
-        }
-
-        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
-        {
-            CloseImmediate();
-            RefreshSceneVisibility();
-        }
-
-        private static bool IsGameplaySceneActive()
-        {
-            string sceneName = SceneManager.GetActiveScene().name;
-            if (string.IsNullOrEmpty(sceneName)) return false;
-            return sceneName.IndexOf("Gameplay", StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        private void RefreshSceneVisibility()
-        {
-            bool gameplay = IsGameplaySceneActive();
-            if (_hudButtonObj != null && _hudButtonObj.activeSelf != gameplay)
-            {
-                _hudButtonObj.SetActive(gameplay);
-            }
-            if (!gameplay && _isOpen)
-            {
-                CloseImmediate();
+                _instance = null;
             }
         }
 
         private void Update()
         {
-            if (!IsGameplaySceneActive()) return;
-
             bool gPressed = Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (Input.GetKeyDown(KeyCode.G)) gPressed = true;
@@ -184,14 +190,14 @@ namespace TheLastEmpire
 
         public void Open()
         {
-            if (!IsGameplaySceneActive()) return;
-            EnsureBuilt();
+            AutoBindReferences();
+            WireListeners();
             if (_isOpen) return;
 
             HUDNavigationManager.Instance?.CloseOtherMainPanelsFromExternal(keepGuideBook: true);
 
             _isOpen = true;
-            if (_modalRoot != null) _modalRoot.SetActive(true);
+            if (modalRoot != null) modalRoot.SetActive(true);
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
 
@@ -200,6 +206,7 @@ namespace TheLastEmpire
                 PopUpManager.Instance.Push(this);
             }
 
+            UpdateTabVisuals();
             RebuildList();
         }
 
@@ -207,11 +214,11 @@ namespace TheLastEmpire
         {
             if (!_isOpen) return;
             _isOpen = false;
-            if (_searchInput != null && _searchInput.isFocused)
+            if (searchInput != null && searchInput.isFocused)
             {
-                _searchInput.DeactivateInputField();
+                searchInput.DeactivateInputField();
             }
-            if (_modalRoot != null) _modalRoot.SetActive(false);
+            if (modalRoot != null) modalRoot.SetActive(false);
 
             if (PopUpManager.Instance != null)
             {
@@ -222,7 +229,11 @@ namespace TheLastEmpire
         public void CloseImmediate()
         {
             _isOpen = false;
-            if (_modalRoot != null) _modalRoot.SetActive(false);
+            if (searchInput != null && searchInput.isFocused)
+            {
+                searchInput.DeactivateInputField();
+            }
+            if (modalRoot != null) modalRoot.SetActive(false);
             if (PopUpManager.Instance != null)
             {
                 PopUpManager.Instance.Remove(this);
@@ -235,327 +246,139 @@ namespace TheLastEmpire
         }
 
         // =========================================================================
-        //  UI Construction (Comic-Bold Gameplay HUD Button + Searchable Modal)
+        //  Reference Auto-Bind (Respects Inspector Overrides First)
         // =========================================================================
 
-        private void ResolveFont()
+        private void AutoBindReferences()
         {
-            if (_font != null) return;
-            TMP_Text existing = FindFirstObjectByType<TMP_Text>(FindObjectsInactive.Include);
-            if (existing != null && existing.font != null)
+            if (hudToggleButton == null)
             {
-                _font = existing.font;
+                Transform t = FindChildRecursive(transform, "GuideBook_HudButton");
+                if (t != null) hudToggleButton = t.GetComponent<Button>();
             }
-            if (_font == null)
+            if (modalRoot == null)
             {
-                _font = TMP_Settings.defaultFontAsset;
+                Transform t = FindChildRecursive(transform, "GuideBook_Modal");
+                if (t != null) modalRoot = t.gameObject;
             }
-        }
-
-        private void EnsureBuilt()
-        {
-            if (_isBuilt && _canvas != null) return;
-            ResolveFont();
-
-            GameObject canvasObj = new GameObject("GuideBook_Canvas");
-            canvasObj.transform.SetParent(transform, false);
-            _canvas = canvasObj.AddComponent<Canvas>();
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = 115; // Above Gameplay HUD (100), below PopUp critical dialogs
-
-            CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-
-            canvasObj.AddComponent<GraphicRaycaster>();
-
-            BuildHudToggleButton(canvasObj.transform);
-            BuildModalPanel(canvasObj.transform);
-
-            _isBuilt = true;
-            _modalRoot.SetActive(false);
-        }
-
-        private void BuildHudToggleButton(Transform parent)
-        {
-            // Compact comic-styled [G] GUIDE button neatly positioned left of the bottom-right HUD bar
-            GameObject outer = new GameObject("GuideBook_HudButton");
-            outer.transform.SetParent(parent, false);
-            RectTransform rt = outer.AddComponent<RectTransform>();
-            rt.anchorMin = new Vector2(1f, 0f);
-            rt.anchorMax = new Vector2(1f, 0f);
-            rt.pivot = new Vector2(1f, 0f);
-            rt.anchoredPosition = new Vector2(-345f, 22f);
-            rt.sizeDelta = new Vector2(118f, 52f);
-
-            Image borderImg = outer.AddComponent<Image>();
-            borderImg.color = ColBorderGold;
-
-            Button btn = outer.AddComponent<Button>();
-            btn.targetGraphic = borderImg;
-            btn.onClick.AddListener(Toggle);
-
-            // Inner plum fill
-            GameObject inner = new GameObject("Fill");
-            inner.transform.SetParent(outer.transform, false);
-            RectTransform irt = inner.AddComponent<RectTransform>();
-            irt.anchorMin = Vector2.zero;
-            irt.anchorMax = Vector2.one;
-            irt.offsetMin = new Vector2(3f, 3f);
-            irt.offsetMax = new Vector2(-3f, -3f);
-            Image fillImg = inner.AddComponent<Image>();
-            fillImg.color = ColHeaderBg;
-            fillImg.raycastTarget = false;
-
-            // Keycap badge [G]
-            GameObject keyObj = new GameObject("KeyBadge");
-            keyObj.transform.SetParent(inner.transform, false);
-            RectTransform krt = keyObj.AddComponent<RectTransform>();
-            krt.anchorMin = new Vector2(0f, 0.5f);
-            krt.anchorMax = new Vector2(0f, 0.5f);
-            krt.pivot = new Vector2(0f, 0.5f);
-            krt.anchoredPosition = new Vector2(8f, 0f);
-            krt.sizeDelta = new Vector2(28f, 28f);
-            Image keyImg = keyObj.AddComponent<Image>();
-            keyImg.color = ColBorderGold;
-            keyImg.raycastTarget = false;
-
-            TMP_Text keyTxt = CreateText(keyObj.transform, "G", 17f, ColTextDark, TextAlignmentOptions.Center, FontStyles.Bold);
-            StretchFull(keyTxt.rectTransform, 0f, 0f);
-
-            // Label "GUIDE"
-            TMP_Text lbl = CreateText(inner.transform, "GUIDE", 18f, ColTextLight, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-            RectTransform lrt = lbl.rectTransform;
-            lrt.anchorMin = new Vector2(0f, 0f);
-            lrt.anchorMax = new Vector2(1f, 1f);
-            lrt.offsetMin = new Vector2(42f, 0f);
-            lrt.offsetMax = new Vector2(-6f, 0f);
-
-            _hudButtonObj = outer;
-        }
-
-        private void BuildModalPanel(Transform parent)
-        {
-            _modalRoot = new GameObject("GuideBook_Modal");
-            _modalRoot.transform.SetParent(parent, false);
-            RectTransform rootRt = _modalRoot.AddComponent<RectTransform>();
-            StretchFull(rootRt, 0f, 0f);
-
-            // Clickable dim backdrop to close
-            Image backdrop = _modalRoot.AddComponent<Image>();
-            backdrop.color = ColBackdrop;
-            Button bgCloseBtn = _modalRoot.AddComponent<Button>();
-            bgCloseBtn.transition = Selectable.Transition.None;
-            bgCloseBtn.onClick.AddListener(Close);
-
-            // Outer Gold Comic Frame
-            GameObject frame = new GameObject("Frame");
-            frame.transform.SetParent(_modalRoot.transform, false);
-            RectTransform frt = frame.AddComponent<RectTransform>();
-            frt.anchorMin = new Vector2(0.5f, 0.5f);
-            frt.anchorMax = new Vector2(0.5f, 0.5f);
-            frt.pivot = new Vector2(0.5f, 0.5f);
-            frt.sizeDelta = new Vector2(1280f, 780f);
-            Image frameImg = frame.AddComponent<Image>();
-            frameImg.color = ColBorderGold;
-
-            // Inner Main Panel
-            GameObject panel = new GameObject("Panel");
-            panel.transform.SetParent(frame.transform, false);
-            RectTransform prt = panel.AddComponent<RectTransform>();
-            StretchFull(prt, 5f, 5f);
-            Image panelImg = panel.AddComponent<Image>();
-            panelImg.color = ColPanelBg;
-
-            // --- Header Bar ---
-            GameObject header = new GameObject("Header");
-            header.transform.SetParent(panel.transform, false);
-            RectTransform hrt = header.AddComponent<RectTransform>();
-            hrt.anchorMin = new Vector2(0f, 1f);
-            hrt.anchorMax = new Vector2(1f, 1f);
-            hrt.pivot = new Vector2(0.5f, 1f);
-            hrt.anchoredPosition = Vector2.zero;
-            hrt.sizeDelta = new Vector2(0f, 76f);
-            Image headerImg = header.AddComponent<Image>();
-            headerImg.color = ColHeaderBg;
-
-            TMP_Text titleTxt = CreateText(header.transform, "SURVIVAL GUIDEBOOK", 32f, ColBorderGold, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-            titleTxt.rectTransform.anchorMin = new Vector2(0f, 0f);
-            titleTxt.rectTransform.anchorMax = new Vector2(0.45f, 1f);
-            titleTxt.rectTransform.offsetMin = new Vector2(28f, 0f);
-            titleTxt.rectTransform.offsetMax = Vector2.zero;
-
-            // Search Input Box
-            BuildSearchInput(header.transform);
-
-            // Close Button [X]
-            GameObject closeObj = new GameObject("CloseButton");
-            closeObj.transform.SetParent(header.transform, false);
-            RectTransform crt = closeObj.AddComponent<RectTransform>();
-            crt.anchorMin = new Vector2(1f, 0.5f);
-            crt.anchorMax = new Vector2(1f, 0.5f);
-            crt.pivot = new Vector2(1f, 0.5f);
-            crt.anchoredPosition = new Vector2(-18f, 0f);
-            crt.sizeDelta = new Vector2(46f, 46f);
-            Image closeImg = closeObj.AddComponent<Image>();
-            closeImg.color = new Color(0.76f, 0.20f, 0.22f, 1f);
-            Button closeBtn = closeObj.AddComponent<Button>();
-            closeBtn.targetGraphic = closeImg;
-            closeBtn.onClick.AddListener(Close);
-            TMP_Text closeTxt = CreateText(closeObj.transform, "X", 24f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
-            StretchFull(closeTxt.rectTransform, 0f, 0f);
-
-            // --- Tab Bar ---
-            GameObject tabBar = new GameObject("TabBar");
-            tabBar.transform.SetParent(panel.transform, false);
-            RectTransform trt = tabBar.AddComponent<RectTransform>();
-            trt.anchorMin = new Vector2(0f, 1f);
-            trt.anchorMax = new Vector2(1f, 1f);
-            trt.pivot = new Vector2(0.5f, 1f);
-            trt.anchoredPosition = new Vector2(0f, -84f);
-            trt.sizeDelta = new Vector2(-40f, 48f);
-
-            HorizontalLayoutGroup hlg = tabBar.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 10f;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = true;
-            hlg.childForceExpandHeight = true;
-
-            for (int i = 0; i < TabLabels.Length; i++)
+            if (backdropCloseButton == null && modalRoot != null)
             {
-                int idx = i;
-                GameObject tObj = new GameObject($"Tab_{TabLabels[i]}");
-                tObj.transform.SetParent(tabBar.transform, false);
-                Image tBg = tObj.AddComponent<Image>();
-                tBg.color = ColTabIdle;
-                Button tBtn = tObj.AddComponent<Button>();
-                tBtn.targetGraphic = tBg;
-                tBtn.onClick.AddListener(() => SelectTab((GuideTab)idx));
-
-                TMP_Text tTxt = CreateText(tObj.transform, TabLabels[i], 18f, ColTextLight, TextAlignmentOptions.Center, FontStyles.Bold);
-                StretchFull(tTxt.rectTransform, 4f, 4f);
-
-                _tabButtons[i] = tBtn;
-                _tabBgImages[i] = tBg;
-                _tabTexts[i] = tTxt;
+                Transform t = FindChildRecursive(modalRoot.transform, "Backdrop");
+                if (t != null) backdropCloseButton = t.GetComponent<Button>();
+            }
+            if (closeButton == null && modalRoot != null)
+            {
+                Transform t = FindChildRecursive(modalRoot.transform, "CloseButton");
+                if (t != null) closeButton = t.GetComponent<Button>();
+            }
+            if (searchInput == null && modalRoot != null)
+            {
+                Transform t = FindChildRecursive(modalRoot.transform, "SearchInput");
+                if (t != null) searchInput = t.GetComponent<TMP_InputField>();
+            }
+            if (resultCountText == null && modalRoot != null)
+            {
+                Transform t = FindChildRecursive(modalRoot.transform, "ResultCount");
+                if (t != null) resultCountText = t.GetComponent<TMP_Text>();
+            }
+            if (scrollRect == null && modalRoot != null)
+            {
+                Transform t = FindChildRecursive(modalRoot.transform, "ScrollArea");
+                if (t != null) scrollRect = t.GetComponent<ScrollRect>();
+            }
+            if (contentRect == null)
+            {
+                if (scrollRect != null && scrollRect.content != null)
+                {
+                    contentRect = scrollRect.content;
+                }
+                else if (modalRoot != null)
+                {
+                    Transform t = FindChildRecursive(modalRoot.transform, "Content");
+                    if (t != null) contentRect = t as RectTransform;
+                }
+            }
+            if (cardTemplate == null && contentRect != null)
+            {
+                Transform t = contentRect.Find("CardTemplate");
+                if (t != null) cardTemplate = t.gameObject;
             }
 
-            // --- Result Count / Tip Subheader ---
-            GameObject subObj = new GameObject("SubHeader");
-            subObj.transform.SetParent(panel.transform, false);
-            RectTransform subRt = subObj.AddComponent<RectTransform>();
-            subRt.anchorMin = new Vector2(0f, 1f);
-            subRt.anchorMax = new Vector2(1f, 1f);
-            subRt.pivot = new Vector2(0.5f, 1f);
-            subRt.anchoredPosition = new Vector2(0f, -138f);
-            subRt.sizeDelta = new Vector2(-48f, 28f);
-
-            _resultCountText = CreateText(subObj.transform, "", 16f, ColTextMuted, TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-            StretchFull(_resultCountText.rectTransform, 0f, 0f);
-
-            // --- Scroll View ---
-            GameObject scrollObj = new GameObject("ScrollView");
-            scrollObj.transform.SetParent(panel.transform, false);
-            RectTransform srt = scrollObj.AddComponent<RectTransform>();
-            srt.anchorMin = Vector2.zero;
-            srt.anchorMax = Vector2.one;
-            srt.offsetMin = new Vector2(20f, 44f);
-            srt.offsetMax = new Vector2(-20f, -170f);
-
-            Image scrollBg = scrollObj.AddComponent<Image>();
-            scrollBg.color = new Color(0.08f, 0.06f, 0.12f, 0.85f);
-
-            _scrollRect = scrollObj.AddComponent<ScrollRect>();
-            _scrollRect.horizontal = false;
-            _scrollRect.vertical = true;
-            _scrollRect.scrollSensitivity = 36f;
-            _scrollRect.movementType = ScrollRect.MovementType.Clamped;
-
-            GameObject viewport = new GameObject("Viewport");
-            viewport.transform.SetParent(scrollObj.transform, false);
-            RectTransform vrt = viewport.AddComponent<RectTransform>();
-            StretchFull(vrt, 6f, 6f);
-            Image vpImg = viewport.AddComponent<Image>();
-            vpImg.color = Color.white;
-            Mask mask = viewport.AddComponent<Mask>();
-            mask.showMaskGraphic = false;
-
-            GameObject content = new GameObject("Content");
-            content.transform.SetParent(viewport.transform, false);
-            _contentRect = content.AddComponent<RectTransform>();
-            _contentRect.anchorMin = new Vector2(0f, 1f);
-            _contentRect.anchorMax = new Vector2(1f, 1f);
-            _contentRect.pivot = new Vector2(0.5f, 1f);
-            _contentRect.anchoredPosition = Vector2.zero;
-            _contentRect.sizeDelta = new Vector2(0f, 0f);
-
-            VerticalLayoutGroup vlg = content.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 10f;
-            vlg.padding = new RectOffset(10, 10, 10, 14);
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-
-            ContentSizeFitter csf = content.AddComponent<ContentSizeFitter>();
-            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            _scrollRect.viewport = vrt;
-            _scrollRect.content = _contentRect;
-
-            // --- Footer Bar ---
-            TMP_Text footer = CreateText(panel.transform, "Press [G] or [ESC] to close  |  Search works across all tabs  |  Co-op Safe (No Pause)", 15f, ColTextMuted, TextAlignmentOptions.Center, FontStyles.Normal);
-            footer.rectTransform.anchorMin = new Vector2(0f, 0f);
-            footer.rectTransform.anchorMax = new Vector2(1f, 0f);
-            footer.rectTransform.pivot = new Vector2(0.5f, 0f);
-            footer.rectTransform.anchoredPosition = new Vector2(0f, 8f);
-            footer.rectTransform.sizeDelta = new Vector2(0f, 28f);
-
-            UpdateTabVisuals();
+            if (tabButtons == null || tabButtons.Length != 6)
+            {
+                tabButtons = new Button[6];
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                if (tabButtons[i] == null && modalRoot != null)
+                {
+                    Transform t = FindChildRecursive(modalRoot.transform, TabObjectNames[i]);
+                    if (t != null) tabButtons[i] = t.GetComponent<Button>();
+                }
+                if (tabButtons[i] != null)
+                {
+                    _tabBgImages[i] = tabButtons[i].GetComponent<Image>();
+                    _tabTexts[i] = tabButtons[i].GetComponentInChildren<TMP_Text>(true);
+                }
+            }
         }
 
-        private void BuildSearchInput(Transform header)
+        private void WireListeners()
         {
-            GameObject searchBgObj = new GameObject("SearchInput");
-            searchBgObj.transform.SetParent(header, false);
-            RectTransform rt = searchBgObj.AddComponent<RectTransform>();
-            rt.anchorMin = new Vector2(1f, 0.5f);
-            rt.anchorMax = new Vector2(1f, 0.5f);
-            rt.pivot = new Vector2(1f, 0.5f);
-            rt.anchoredPosition = new Vector2(-80f, 0f);
-            rt.sizeDelta = new Vector2(380f, 44f);
+            if (_listenersWired) return;
+            _listenersWired = true;
 
-            Image bg = searchBgObj.AddComponent<Image>();
-            bg.color = new Color(0.08f, 0.06f, 0.13f, 1f);
-
-            GameObject textArea = new GameObject("TextArea");
-            textArea.transform.SetParent(searchBgObj.transform, false);
-            RectTransform tart = textArea.AddComponent<RectTransform>();
-            StretchFull(tart, 14f, 6f);
-            textArea.AddComponent<RectMask2D>();
-
-            TMP_Text placeholder = CreateText(textArea.transform, "Search item, container, boss...", 17f, new Color(0.58f, 0.55f, 0.65f, 0.9f), TextAlignmentOptions.MidlineLeft, FontStyles.Italic);
-            StretchFull(placeholder.rectTransform, 0f, 0f);
-
-            TMP_Text inputText = CreateText(textArea.transform, "", 18f, ColTextLight, TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-            StretchFull(inputText.rectTransform, 0f, 0f);
-
-            _searchInput = searchBgObj.AddComponent<TMP_InputField>();
-            _searchInput.textViewport = tart;
-            _searchInput.textComponent = inputText;
-            _searchInput.placeholder = placeholder;
-            _searchInput.characterLimit = 40;
-            _searchInput.onValueChanged.AddListener(OnSearchChanged);
+            if (hudToggleButton != null)
+            {
+                hudToggleButton.onClick.RemoveListener(Toggle);
+                hudToggleButton.onClick.AddListener(Toggle);
+            }
+            if (backdropCloseButton != null)
+            {
+                backdropCloseButton.onClick.RemoveListener(Close);
+                backdropCloseButton.onClick.AddListener(Close);
+            }
+            if (closeButton != null)
+            {
+                closeButton.onClick.RemoveListener(Close);
+                closeButton.onClick.AddListener(Close);
+            }
+            if (searchInput != null)
+            {
+                searchInput.onValueChanged.RemoveListener(OnSearchChanged);
+                searchInput.onValueChanged.AddListener(OnSearchChanged);
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                if (tabButtons[i] == null) continue;
+                GuideTab tab = (GuideTab)i;
+                tabButtons[i].onClick.AddListener(() => SelectTab(tab));
+            }
         }
+
+        private static Transform FindChildRecursive(Transform root, string childName)
+        {
+            if (root == null) return null;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform c = root.GetChild(i);
+                if (c.name == childName) return c;
+                Transform found = FindChildRecursive(c, childName);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        // =========================================================================
+        //  Tabs, Search & Card Instantiation (From Editable CardTemplate)
+        // =========================================================================
 
         private void SelectTab(GuideTab tab)
         {
             _currentTab = tab;
-            if (_searchInput != null && !string.IsNullOrEmpty(_searchInput.text))
+            if (searchInput != null && !string.IsNullOrEmpty(searchInput.text))
             {
-                _searchInput.SetTextWithoutNotify("");
+                searchInput.SetTextWithoutNotify("");
                 _searchQuery = "";
             }
             UpdateTabVisuals();
@@ -570,22 +393,29 @@ namespace TheLastEmpire
 
         private void UpdateTabVisuals()
         {
-            for (int i = 0; i < _tabBgImages.Length; i++)
+            if (!applyTabSelectionColors) return;
+            for (int i = 0; i < 6; i++)
             {
                 bool active = (int)_currentTab == i;
-                if (_tabBgImages[i] != null) _tabBgImages[i].color = active ? ColTabActive : ColTabIdle;
-                if (_tabTexts[i] != null) _tabTexts[i].color = active ? ColTextDark : ColTextLight;
+                if (_tabBgImages[i] != null) _tabBgImages[i].color = active ? tabActiveColor : tabIdleColor;
+                if (_tabTexts[i] != null) _tabTexts[i].color = active ? tabActiveTextColor : tabIdleTextColor;
             }
         }
 
         private void RebuildList()
         {
-            if (_contentRect == null) return;
+            if (contentRect == null) return;
+
             for (int i = 0; i < _spawnedCards.Count; i++)
             {
                 if (_spawnedCards[i] != null) Destroy(_spawnedCards[i]);
             }
             _spawnedCards.Clear();
+
+            if (cardTemplate != null && cardTemplate.activeSelf)
+            {
+                cardTemplate.SetActive(false);
+            }
 
             bool isSearching = !string.IsNullOrEmpty(_searchQuery);
             string qLower = _searchQuery.ToLowerInvariant();
@@ -606,48 +436,25 @@ namespace TheLastEmpire
                     if (e.tab != _currentTab) continue;
                 }
 
-                CreateEntryCard(e);
+                SpawnEntryCard(e);
                 shownCount++;
             }
 
-            if (_resultCountText != null)
+            if (resultCountText != null)
             {
-                _resultCountText.text = isSearching
-                    ? $"Search results for \"{_searchQuery}\": {shownCount} entries found across all tabs"
-                    : $"{TabLabels[(int)_currentTab]}  -  Showing {shownCount} entries";
+                resultCountText.text = isSearching
+                    ? $"Search \"{_searchQuery}\": {shownCount} found"
+                    : $"{TabLabels[(int)_currentTab]} - {shownCount} entries";
             }
 
-            if (_scrollRect != null)
+            if (scrollRect != null)
             {
-                _scrollRect.verticalNormalizedPosition = 1f;
+                scrollRect.verticalNormalizedPosition = 1f;
             }
         }
 
-        private void CreateEntryCard(GuideEntry entry)
+        private void SpawnEntryCard(GuideEntry entry)
         {
-            GameObject card = new GameObject($"Card_{entry.title}");
-            card.transform.SetParent(_contentRect, false);
-            Image bg = card.AddComponent<Image>();
-            bg.color = ColCardBg;
-
-            LayoutElement le = card.AddComponent<LayoutElement>();
-            le.minHeight = 84f;
-            le.preferredHeight = 88f;
-
-            // Left color accent bar
-            GameObject accentObj = new GameObject("Accent");
-            accentObj.transform.SetParent(card.transform, false);
-            RectTransform art = accentObj.AddComponent<RectTransform>();
-            art.anchorMin = new Vector2(0f, 0f);
-            art.anchorMax = new Vector2(0f, 1f);
-            art.pivot = new Vector2(0f, 0.5f);
-            art.anchoredPosition = Vector2.zero;
-            art.sizeDelta = new Vector2(6f, 0f);
-            Image accentImg = accentObj.AddComponent<Image>();
-            accentImg.color = entry.accent;
-            accentImg.raycastTarget = false;
-
-            // Icon slot (loads real Sprite from ItemDatabase when available!)
             Sprite iconSprite = null;
             if (!string.IsNullOrEmpty(entry.iconItemName) && ItemDatabase.Instance != null)
             {
@@ -655,72 +462,96 @@ namespace TheLastEmpire
                 if (itemData != null) iconSprite = itemData.icon;
             }
 
-            float textLeftX = 22f;
-            if (iconSprite != null)
+            if (cardTemplate != null)
             {
-                GameObject iconBg = new GameObject("IconFrame");
-                iconBg.transform.SetParent(card.transform, false);
-                RectTransform ibrt = iconBg.AddComponent<RectTransform>();
-                ibrt.anchorMin = new Vector2(0f, 0.5f);
-                ibrt.anchorMax = new Vector2(0f, 0.5f);
-                ibrt.pivot = new Vector2(0f, 0.5f);
-                ibrt.anchoredPosition = new Vector2(18f, 0f);
-                ibrt.sizeDelta = new Vector2(62f, 62f);
-                Image ibImg = iconBg.AddComponent<Image>();
-                ibImg.color = new Color(0.10f, 0.07f, 0.15f, 1f);
-                ibImg.raycastTarget = false;
+                GameObject card = Instantiate(cardTemplate, contentRect, false);
+                card.name = $"Card_{entry.title}";
+                card.SetActive(true);
 
-                GameObject iconObj = new GameObject("Icon");
-                iconObj.transform.SetParent(iconBg.transform, false);
-                RectTransform icrt = iconObj.AddComponent<RectTransform>();
-                StretchFull(icrt, 5f, 5f);
-                Image icImg = iconObj.AddComponent<Image>();
-                icImg.sprite = iconSprite;
-                icImg.preserveAspect = true;
-                icImg.raycastTarget = false;
+                // Accent bar
+                Transform accentTr = FindChildRecursive(card.transform, "AccentBar");
+                if (accentTr != null && tintCardAccentBar)
+                {
+                    Image accentImg = accentTr.GetComponent<Image>();
+                    if (accentImg != null) accentImg.color = entry.accent;
+                }
 
-                textLeftX = 94f;
+                // Icon box
+                Transform iconBoxTr = FindChildRecursive(card.transform, "IconBox");
+                Transform iconTr = FindChildRecursive(card.transform, "Icon");
+                if (iconBoxTr != null)
+                {
+                    bool hasIcon = iconSprite != null;
+                    iconBoxTr.gameObject.SetActive(hasIcon);
+                    if (hasIcon && iconTr != null)
+                    {
+                        Image icImg = iconTr.GetComponent<Image>();
+                        if (icImg != null)
+                        {
+                            icImg.sprite = iconSprite;
+                            icImg.preserveAspect = true;
+                        }
+                    }
+                }
+
+                // Title
+                Transform titleTr = FindChildRecursive(card.transform, "Title");
+                if (titleTr != null)
+                {
+                    TMP_Text titleTxt = titleTr.GetComponent<TMP_Text>();
+                    if (titleTxt != null) titleTxt.text = entry.title;
+                }
+
+                // Tag badge
+                Transform tagTextTr = FindChildRecursive(card.transform, "TagText");
+                if (tagTextTr != null)
+                {
+                    TMP_Text tagTxt = tagTextTr.GetComponent<TMP_Text>();
+                    if (tagTxt != null) tagTxt.text = entry.tag;
+                }
+                Transform tagBadgeTr = FindChildRecursive(card.transform, "TagBadge");
+                if (tagBadgeTr != null && tintCardAccentBar)
+                {
+                    Image tagImg = tagBadgeTr.GetComponent<Image>();
+                    if (tagImg != null)
+                    {
+                        tagImg.color = new Color(entry.accent.r, entry.accent.g, entry.accent.b, 0.22f);
+                    }
+                }
+
+                // Detail
+                Transform detailTr = FindChildRecursive(card.transform, "Detail");
+                if (detailTr != null)
+                {
+                    TMP_Text detailTxt = detailTr.GetComponent<TMP_Text>();
+                    if (detailTxt != null) detailTxt.text = entry.detail;
+                }
+
+                _spawnedCards.Add(card);
+                return;
             }
 
-            // Title + Tag row
-            TMP_Text titleTxt = CreateText(card.transform, $"{entry.title}   <color=#F2C94C><size=15>[{entry.tag}]</size></color>", 20f, ColTextLight, TextAlignmentOptions.TopLeft, FontStyles.Bold);
-            titleTxt.rectTransform.anchorMin = new Vector2(0f, 0.52f);
-            titleTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
-            titleTxt.rectTransform.offsetMin = new Vector2(textLeftX, 0f);
-            titleTxt.rectTransform.offsetMax = new Vector2(-18f, -10f);
+            // Fallback if CardTemplate was removed from the scene
+            GameObject fallback = new GameObject($"Card_{entry.title}");
+            fallback.transform.SetParent(contentRect, false);
+            Image bg = fallback.AddComponent<Image>();
+            bg.color = new Color(0.16f, 0.12f, 0.23f, 0.96f);
+            LayoutElement le = fallback.AddComponent<LayoutElement>();
+            le.minHeight = 84f;
+            le.preferredHeight = 92f;
 
-            // Detail text
-            TMP_Text detailTxt = CreateText(card.transform, entry.detail, 16f, ColTextMuted, TextAlignmentOptions.TopLeft, FontStyles.Normal);
-            detailTxt.textWrappingMode = TextWrappingModes.Normal;
-            detailTxt.rectTransform.anchorMin = new Vector2(0f, 0f);
-            detailTxt.rectTransform.anchorMax = new Vector2(1f, 0.58f);
-            detailTxt.rectTransform.offsetMin = new Vector2(textLeftX, 8f);
-            detailTxt.rectTransform.offsetMax = new Vector2(-18f, 0f);
-
-            _spawnedCards.Add(card);
-        }
-
-        private TMP_Text CreateText(Transform parent, string text, float fontSize, Color color, TextAlignmentOptions align, FontStyles style)
-        {
-            GameObject go = new GameObject("Text");
-            go.transform.SetParent(parent, false);
-            TMP_Text tmp = go.AddComponent<TextMeshProUGUI>();
-            if (_font != null) tmp.font = _font;
-            tmp.text = text;
-            tmp.fontSize = fontSize;
-            tmp.color = color;
-            tmp.alignment = align;
-            tmp.fontStyle = style;
-            tmp.raycastTarget = false;
-            return tmp;
-        }
-
-        private static void StretchFull(RectTransform rt, float padX, float padY)
-        {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(padX, padY);
-            rt.offsetMax = new Vector2(-padX, -padY);
+            GameObject txtObj = new GameObject("Text");
+            txtObj.transform.SetParent(fallback.transform, false);
+            RectTransform trt = txtObj.AddComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(16f, 8f);
+            trt.offsetMax = new Vector2(-16f, -8f);
+            TMP_Text tmp = txtObj.AddComponent<TextMeshProUGUI>();
+            tmp.fontSize = 16f;
+            tmp.textWrappingMode = TextWrappingModes.Normal;
+            tmp.text = $"<b>{entry.title}</b>  [{entry.tag}]\n{entry.detail}";
+            _spawnedCards.Add(fallback);
         }
 
         // =========================================================================
