@@ -46,12 +46,19 @@ namespace TheLastEmpire
         private AudioClip _craftCompleteClip;
         private AudioClip _lonelyWindClip;
 
+        private AudioClip[] _meleeSlashClips;
+        private AudioClip _meleeSlashHitClip;
+        private AudioClip[] _meleeBluntSwingClips;
+        private AudioClip _meleeBluntHitClip;
+
         private AudioSource _windSource;
         private AudioSource[] _sfxVoices;
         private int _nextVoiceIndex = 0;
 
         private int _lastFootstepIndex = -1;
         private int _lastStairStepIndex = -1;
+        private int _lastSlashIndex = -1;
+        private int _lastBluntSwingIndex = -1;
         private float _lastFlamethrowerSfxTime = -10f;
         private float _currentWindVolume = 0f;
         private float _currentWindPitch = 1f;
@@ -137,6 +144,20 @@ namespace TheLastEmpire
             _doorCloseClip = Resources.Load<AudioClip>("Audio/SFX_Door_Close");
             _craftCompleteClip = Resources.Load<AudioClip>("Audio/SFX_Craft_Complete");
             _lonelyWindClip = Resources.Load<AudioClip>("Audio/AMB_LonelyWind_Loop");
+
+            _meleeSlashClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_Melee_Slash_01"),
+                Resources.Load<AudioClip>("Audio/SFX_Melee_Slash_02")
+            };
+            _meleeSlashHitClip = Resources.Load<AudioClip>("Audio/SFX_Melee_SlashHit");
+
+            _meleeBluntSwingClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_Melee_BluntSwing_01"),
+                Resources.Load<AudioClip>("Audio/SFX_Melee_BluntSwing_02")
+            };
+            _meleeBluntHitClip = Resources.Load<AudioClip>("Audio/SFX_Melee_BluntHit");
         }
 
         private void BuildAudioSources()
@@ -227,13 +248,14 @@ namespace TheLastEmpire
 
             if (clip == null) return;
 
-            float baseVol = isSprinting ? 0.34f : 0.24f;
-            if (onStairs) baseVol *= 1.15f;
+            // Softer balanced military combat boot volume (with heavy stair tread punch when onStairs)
+            float baseVol = isSprinting ? 0.21f : 0.145f;
+            if (onStairs) baseVol = isSprinting ? 0.42f : 0.34f;
             if (!isLocalPlayer) baseVol *= 0.65f;
 
             float pitch = isSprinting
-                ? Random.Range(1.02f, 1.12f)
-                : Random.Range(0.92f, 1.05f);
+                ? Random.Range(1.01f, 1.09f)
+                : Random.Range(0.92f, 1.04f);
 
             PlaySpatialSfx(clip, worldPos, baseVol, pitch, isLocalPlayer, maxDist: 14f);
         }
@@ -243,7 +265,7 @@ namespace TheLastEmpire
             AudioClip clip = goingUp ? _stairClimbUpClip : _stairClimbDownClip;
             if (clip == null) return;
             float pitch = Random.Range(0.96f, 1.04f);
-            PlayLocalSfx(clip, 0.58f, pitch);
+            PlayLocalSfx(clip, 0.78f, pitch);
         }
 
         public void PlayGunshot(string weaponName, Vector3 worldPos, bool isLocalPlayer)
@@ -328,19 +350,95 @@ namespace TheLastEmpire
         public void PlayDoorOpen(Vector3 worldPos, bool isLocalPlayer = true)
         {
             if (_doorOpenClip == null) return;
-            PlaySpatialSfx(_doorOpenClip, worldPos, 0.62f, Random.Range(0.95f, 1.05f), isLocalPlayer, maxDist: 16f);
+            PlaySpatialSfx(_doorOpenClip, worldPos, 0.74f, Random.Range(0.96f, 1.04f), isLocalPlayer, maxDist: 16f);
         }
 
         public void PlayDoorClose(Vector3 worldPos, bool isLocalPlayer = true)
         {
             if (_doorCloseClip == null) return;
-            PlaySpatialSfx(_doorCloseClip, worldPos, 0.58f, Random.Range(0.94f, 1.06f), isLocalPlayer, maxDist: 16f);
+            PlaySpatialSfx(_doorCloseClip, worldPos, 0.60f, Random.Range(0.94f, 1.06f), isLocalPlayer, maxDist: 16f);
         }
 
         public void PlayCraftComplete()
         {
             if (_craftCompleteClip == null) return;
             PlayLocalSfx(_craftCompleteClip, 0.72f, Random.Range(0.96f, 1.04f));
+        }
+
+        public static bool IsBladedWeaponName(string weaponName)
+        {
+            if (string.IsNullOrEmpty(weaponName)) return false;
+            string w = weaponName.ToLowerInvariant();
+            return w.Contains("knife") || w.Contains("katana") || w.Contains("machete") ||
+                   w.Contains("axe") || w.Contains("spear") || w.Contains("blade") ||
+                   w.Contains("sword") || w.Contains("chainsaw") || w.Contains("dagger");
+        }
+
+        public void PlayMeleeSwing(string weaponName, bool isBladed, Vector3 worldPos, bool isLocalPlayer)
+        {
+            AudioClip clip = isBladed
+                ? PickRandomClip(_meleeSlashClips, ref _lastSlashIndex)
+                : PickRandomClip(_meleeBluntSwingClips, ref _lastBluntSwingIndex);
+            if (clip == null) return;
+
+            string w = string.IsNullOrEmpty(weaponName) ? "" : weaponName.ToLowerInvariant();
+            float pitchMin = 0.94f;
+            float pitchMax = 1.06f;
+            float baseVol = isBladed ? 0.52f : 0.56f;
+
+            if (w.Contains("hammer") || w.Contains("sledge"))
+            {
+                pitchMin = 0.80f;
+                pitchMax = 0.89f;
+                baseVol = 0.64f;
+            }
+            else if (w.Contains("axe"))
+            {
+                pitchMin = 0.84f;
+                pitchMax = 0.93f;
+                baseVol = 0.58f;
+            }
+            else if (w.Contains("knife") || w.Contains("dagger"))
+            {
+                pitchMin = 1.06f;
+                pitchMax = 1.16f;
+                baseVol = 0.48f;
+            }
+            else if (w.Contains("katana"))
+            {
+                pitchMin = 1.00f;
+                pitchMax = 1.09f;
+                baseVol = 0.54f;
+            }
+
+            if (!isLocalPlayer) baseVol *= 0.75f;
+            PlaySpatialSfx(clip, worldPos, baseVol, Random.Range(pitchMin, pitchMax), isLocalPlayer, maxDist: 16f);
+        }
+
+        public void PlayMeleeHit(string weaponName, bool isBladed, Vector3 worldPos, bool isLocalPlayer)
+        {
+            AudioClip clip = isBladed ? _meleeSlashHitClip : _meleeBluntHitClip;
+            if (clip == null) return;
+
+            string w = string.IsNullOrEmpty(weaponName) ? "" : weaponName.ToLowerInvariant();
+            float pitchMin = 0.93f;
+            float pitchMax = 1.07f;
+            float baseVol = isBladed ? 0.60f : 0.68f;
+
+            if (w.Contains("hammer") || w.Contains("sledge"))
+            {
+                pitchMin = 0.80f;
+                pitchMax = 0.88f;
+                baseVol = 0.76f;
+            }
+            else if (w.Contains("baton"))
+            {
+                pitchMin = 1.06f;
+                pitchMax = 1.16f;
+            }
+
+            if (!isLocalPlayer) baseVol *= 0.75f;
+            PlaySpatialSfx(clip, worldPos, baseVol, Random.Range(pitchMin, pitchMax), isLocalPlayer, maxDist: 18f);
         }
 
         // =========================================================================

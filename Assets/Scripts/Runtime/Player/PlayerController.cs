@@ -5523,6 +5523,7 @@ namespace TheLastEmpire
             SpawnMeleeVfxSynced(slashState, meleeVfxKey, _aimDirection, activeRadius, meleeVfxScaleMult, isSledgehammer, activeRate);
 
             NotifyNetworkMelee(attackPoint, _aimDirection, wName, _meleeComboStep, meleeDmgResult.FinalDamage, activeRadius);
+            GameAudioManager.Instance?.PlayMeleeSwing(wName, isBladedWeapon, attackPoint, !IsRemotePlayer);
 
             // 0. Melee Projectile Swat / Parry: swat away any incoming enemy projectiles caught in the swing arc!
             SwatEnemyProjectilesInRadius(attackPoint, Mathf.Max(activeRadius + 0.55f, 1.85f), gameObject);
@@ -5630,6 +5631,11 @@ namespace TheLastEmpire
                         }
                     }
                 }
+            }
+
+            if (targetsHit > 0)
+            {
+                GameAudioManager.Instance?.PlayMeleeHit(wName, isBladedWeapon, attackPoint, !IsRemotePlayer);
             }
         }
 

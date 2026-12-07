@@ -419,6 +419,11 @@ namespace TheLastEmpire.Network
                         slashState = "Slash" + step;
                         lockDur = 0.40f;
                     }
+                    GameAudioManager.Instance?.PlayMeleeSwing(
+                        payload.weaponName,
+                        GameAudioManager.IsBladedWeaponName(payload.weaponName),
+                        payload.attackOrigin,
+                        isLocalPlayer: false);
                     attacker.PlayMeleeSlashAnim(slashState, lockDur + 0.06f);
                     // Sync melee projectile swat/parry visually across Co-op teammates in the same stage
                     PlayerController.SwatEnemyProjectilesInRadius(payload.attackOrigin, Mathf.Max(payload.radius + 0.55f, 1.85f), attacker.gameObject, broadcastNetwork: false);
