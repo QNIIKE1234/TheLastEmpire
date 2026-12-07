@@ -1,5 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using TheLastEmpire.Network;
 
 namespace TheLastEmpire
@@ -45,6 +49,7 @@ namespace TheLastEmpire
         private AudioClip _doorCloseClip;
         private AudioClip _lootOpenClip;
         private AudioClip _craftCompleteClip;
+        private AudioClip _uiClickClip;
         private AudioClip _lonelyWindClip;
 
         private AudioClip[] _meleeSlashClips;
@@ -68,8 +73,12 @@ namespace TheLastEmpire
         private int _lastBluntSwingIndex = -1;
         private int _lastCycloneIndex = -1;
         private float _lastFlamethrowerSfxTime = -10f;
+        private float _lastUiClickTime = -10f;
         private float _currentWindVolume = 0f;
         private float _currentWindPitch = 1f;
+
+        private PointerEventData _uiPointerData;
+        private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>(12);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoInitialize()
@@ -152,6 +161,7 @@ namespace TheLastEmpire
             _doorCloseClip = Resources.Load<AudioClip>("Audio/SFX_Door_Close");
             _lootOpenClip = Resources.Load<AudioClip>("Audio/SFX_Loot_Open");
             _craftCompleteClip = Resources.Load<AudioClip>("Audio/SFX_Craft_Complete");
+            _uiClickClip = Resources.Load<AudioClip>("Audio/SFX_UI_Click");
             _lonelyWindClip = Resources.Load<AudioClip>("Audio/AMB_LonelyWind_Loop");
 
             _meleeSlashClips = new AudioClip[]
@@ -212,6 +222,68 @@ namespace TheLastEmpire
         private void Update()
         {
             UpdateLonelyWindMix();
+            UpdateGlobalUiButtonClickSfx();
+        }
+
+        private void UpdateGlobalUiButtonClickSfx()
+        {
+            if (_uiClickClip == null) return;
+
+            bool clicked = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+            Vector2 pointerPos = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+#if ENABLE_LEGACY_INPUT_MANAGER
+            if (!clicked && Input.GetMouseButtonDown(0))
+            {
+                clicked = true;
+                pointerPos = Input.mousePosition;
+            }
+#endif
+            if (!clicked) return;
+
+            EventSystem es = EventSystem.current;
+            if (es == null) return;
+
+            if (_uiPointerData == null || _uiPointerData.currentInputModule != es.currentInputModule)
+            {
+                _uiPointerData = new PointerEventData(es);
+            }
+            _uiPointerData.position = pointerPos;
+            _uiRaycastResults.Clear();
+            es.RaycastAll(_uiPointerData, _uiRaycastResults);
+
+            for (int i = 0; i < _uiRaycastResults.Count; i++)
+            {
+                GameObject go = _uiRaycastResults[i].gameObject;
+                if (go == null) continue;
+
+                // Stop at the first interactive UI control hit under the cursor
+                Button btn = go.GetComponentInParent<Button>();
+                if (btn != null && btn.IsInteractable())
+                {
+                    if (btn.gameObject.name.IndexOf("Backdrop", System.StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        PlayUiClick();
+                    }
+                    return;
+                }
+
+                Toggle toggle = go.GetComponentInParent<Toggle>();
+                if (toggle != null && toggle.IsInteractable())
+                {
+                    PlayUiClick();
+                    return;
+                }
+
+                TMPro.TMP_Dropdown dd = go.GetComponentInParent<TMPro.TMP_Dropdown>();
+                if (dd != null && dd.IsInteractable())
+                {
+                    PlayUiClick();
+                    return;
+                }
+
+                // If we hit a blocking UI panel/image first, stop inspecting behind it
+                break;
+            }
         }
 
         private void UpdateLonelyWindMix()
@@ -389,6 +461,22 @@ namespace TheLastEmpire
         {
             if (_craftCompleteClip == null) return;
             PlayLocalSfx(_craftCompleteClip, 0.72f, Random.Range(0.96f, 1.04f));
+        }
+
+        public void PlayUiClick()
+        {
+            if (_uiClickClip == null) return;
+            if (Time.unscaledTime - _lastUiClickTime < 0.045f) return;
+            _lastUiClickTime = Time.unscaledTime;
+
+            float vol = 0.45f * GetMasterVolume() * GetUiVolume();
+            if (vol <= 0.002f) return;
+
+            AudioSource voice = AcquireVoice();
+            if (voice == null) return;
+            voice.panStereo = 0f;
+            voice.pitch = Random.Range(0.96f, 1.05f);
+            voice.PlayOneShot(_uiClickClip, Mathf.Clamp01(vol));
         }
 
         public static bool IsBladedWeaponName(string weaponName)
@@ -596,6 +684,12 @@ namespace TheLastEmpire
         {
             if (SettingManager.Instance != null) return SettingManager.Instance.BgmVolume;
             return PlayerPrefs.GetFloat(SettingManager.PrefBgmVolume, SettingManager.DefaultBgmVolume);
+        }
+
+        private static float GetUiVolume()
+        {
+            if (SettingManager.Instance != null) return SettingManager.Instance.UiVolume;
+            return PlayerPrefs.GetFloat(SettingManager.PrefUiVolume, SettingManager.DefaultUiVolume);
         }
     }
 }
