@@ -716,18 +716,31 @@ namespace TheLastEmpire
             }
             if (craftingDatabase == null) return;
 
-            List<CraftingRecipe> matched = craftingDatabase.SearchRecipes(_currentSearchQuery, _currentCategory);
-            if (_currentCategory == CraftingCategory.Artifact && !CraftingDatabase.UnlockLegendaryArtifactCraft)
-            {
-                // โหมดปกติ: แสดงเฉพาะ Artifact ที่ใส่ได้จริงกับอาวุธที่ผู้เล่นมีอยู่ในกระเป๋าตอนนี้ (ตรงกับหน้าแต่งอาวุธ [U] 100%)
-                // แต่ถ้าเปิด Cheat "Unlock Legend Artifact Craft" จะโชว์และค้นหา Artifact ได้ทุกชิ้นแม้ยังไม่มีอาวุธชิ้นนั้นในกระเป๋า
-                HashSet<string> ownedWeapons = CollectOwnedWeaponNames();
-                if (ownedWeapons.Count == 0) return;
+            bool hasSearchQuery = !string.IsNullOrWhiteSpace(_currentSearchQuery);
+            CraftingCategory? filterCat = hasSearchQuery ? (CraftingCategory?)null : _currentCategory;
+            List<CraftingRecipe> matched = craftingDatabase.SearchRecipes(_currentSearchQuery, filterCat);
 
-                for (int i = 0; i < matched.Count; i++)
+            bool atBench = IsAtWorkbench;
+            bool needOwnedWeaponFilter = !CraftingDatabase.UnlockLegendaryArtifactCraft;
+            HashSet<string> ownedWeapons = null;
+
+            for (int i = 0; i < matched.Count; i++)
+            {
+                CraftingRecipe rec = matched[i];
+                if (rec == null) continue;
+
+                // While searching globally across tabs, still hide Building/Defense if player is not at a Workbench
+                if (!atBench && (rec.category == CraftingCategory.Building || rec.category == CraftingCategory.Defense))
                 {
-                    CraftingRecipe rec = matched[i];
-                    if (rec == null) continue;
+                    continue;
+                }
+
+                // Filter Artifact recipes to weapons the player currently owns (unless Cheat is active)
+                if (rec.category == CraftingCategory.Artifact && needOwnedWeaponFilter)
+                {
+                    if (ownedWeapons == null) ownedWeapons = CollectOwnedWeaponNames();
+                    if (ownedWeapons.Count == 0) continue;
+
                     string artName = rec.ResolvedResultName;
                     bool usable = false;
                     foreach (string wep in ownedWeapons)
@@ -738,16 +751,10 @@ namespace TheLastEmpire
                             break;
                         }
                     }
-
-                    if (usable)
-                    {
-                        _filteredRecipes.Add(rec);
-                    }
+                    if (!usable) continue;
                 }
-            }
-            else
-            {
-                _filteredRecipes.AddRange(matched);
+
+                _filteredRecipes.Add(rec);
             }
         }
 

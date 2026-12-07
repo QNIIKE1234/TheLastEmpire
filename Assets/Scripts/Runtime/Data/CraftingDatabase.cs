@@ -625,6 +625,17 @@ namespace TheLastEmpire
         public List<CraftingRecipe> GetRecipesByCategory(CraftingCategory category)
         {
             List<CraftingRecipe> result = new List<CraftingRecipe>();
+
+            // Pin Night Combat Gear (Flashlight, Night Vision Goggles, Thermal Bio-Visor, Signal Flare, UV Flashbang)
+            // right at the top of Page 1 in Tools & Consumables so players always spot them immediately!
+            if (category == CraftingCategory.Tools || category == CraftingCategory.Consumables)
+            {
+                foreach (var nr in GetRuntimeNightCombatRecipes())
+                {
+                    if (nr != null && nr.category == category) result.Add(nr);
+                }
+            }
+
             if (recipes != null)
             {
                 foreach (CraftingRecipe recipe in recipes)
@@ -639,14 +650,6 @@ namespace TheLastEmpire
             if (category == CraftingCategory.Utility)
             {
                 result.AddRange(GetRuntimeFurnitureRecipes());
-            }
-
-            if (category == CraftingCategory.Tools || category == CraftingCategory.Consumables)
-            {
-                foreach (var nr in GetRuntimeNightCombatRecipes())
-                {
-                    if (nr != null && nr.category == category) result.Add(nr);
-                }
             }
 
             if (category == CraftingCategory.Artifact)
@@ -684,14 +687,14 @@ namespace TheLastEmpire
                 }
             }
 
+            if (!categoryFilter.HasValue || categoryFilter.Value == CraftingCategory.Tools || categoryFilter.Value == CraftingCategory.Consumables)
+            {
+                AppendMatching(GetRuntimeNightCombatRecipes());
+            }
             AppendMatching(recipes);
             if (!categoryFilter.HasValue || categoryFilter.Value == CraftingCategory.Utility)
             {
                 AppendMatching(GetRuntimeFurnitureRecipes());
-            }
-            if (!categoryFilter.HasValue || categoryFilter.Value == CraftingCategory.Tools || categoryFilter.Value == CraftingCategory.Consumables)
-            {
-                AppendMatching(GetRuntimeNightCombatRecipes());
             }
             if (!categoryFilter.HasValue || categoryFilter.Value == CraftingCategory.Artifact)
             {
