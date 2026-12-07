@@ -914,6 +914,14 @@ namespace TheLastEmpire.Network
                 {
                     GameAudioManager.Instance?.PlayBossCharge(lastBlastPos, telegraphType == TelegraphRobotBladeDash ? 1.25f : 1.0f);
                 }
+                else if (telegraphType == TelegraphZombieSpit || telegraphType == TelegraphZombieSpitAim)
+                {
+                    GameAudioManager.Instance?.PlayEnemyAttack(EnemyAudioFaction.Zombie, lastBlastPos, isBoss: false, isSmallFast: false);
+                }
+                else if (telegraphType == TelegraphAlienSpit || telegraphType == TelegraphAlienSpitAim)
+                {
+                    GameAudioManager.Instance?.PlayEnemyAttack(EnemyAudioFaction.Alien, lastBlastPos, isBoss: false, isSmallFast: false);
+                }
             }
         }
     }

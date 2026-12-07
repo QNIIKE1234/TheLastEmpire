@@ -132,6 +132,7 @@ namespace TheLastEmpire
                         DamageNumberManager.Instance.SpawnDamageNumber(clientDmgPos, damageAmount, isCrit);
                     }
                     SpawnStylizedHitEffect(hitPoint, isCrit, isDeath: false);
+                    GameAudioManager.Instance?.PlayDamageHitThud(clientDmgPos, isLocalPlayerVictim: false);
                     return;
                 }
             }
@@ -196,6 +197,11 @@ namespace TheLastEmpire
             TheLastEmpire.Network.NetworkLootManager.BroadcastFloatingDamageNumber(dmgNumberPos, damageAmount, isCrit, ulong.MaxValue, (byte)bloodStyle, IsDead);
 
             SpawnStylizedHitEffect(hitPoint, isCrit, isDeath: IsDead);
+            bool isLocalPlayerVictim = pc != null && !pc.IsRemotePlayer;
+            if (pc != null || GetComponent<BaseEnemyAI>() != null)
+            {
+                GameAudioManager.Instance?.PlayDamageHitThud(dmgNumberPos, isLocalPlayerVictim);
+            }
 
             // Grant brief temporary immunity to prevent rapid multi-hits
             TriggerInvulnerability(defaultInvulnerabilityDuration);
@@ -240,6 +246,10 @@ namespace TheLastEmpire
             TheLastEmpire.Network.NetworkLootManager.BroadcastFloatingDamageNumber(dmgNumberPos, damageAmount, isCrit, sourceClientId, (byte)bloodStyle, IsDead);
 
             SpawnStylizedHitEffect(hitPoint, isCrit, isDeath: IsDead);
+            if (GetComponent<BaseEnemyAI>() != null)
+            {
+                GameAudioManager.Instance?.PlayDamageHitThud(dmgNumberPos, isLocalPlayerVictim: false);
+            }
 
             if (IsDead)
             {

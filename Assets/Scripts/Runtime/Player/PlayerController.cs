@@ -5633,9 +5633,10 @@ namespace TheLastEmpire
                 }
             }
 
-            if (targetsHit > 0)
+            if (targetsHit > 0 && isBladedWeapon)
             {
-                GameAudioManager.Instance?.PlayMeleeHit(wName, isBladedWeapon, attackPoint, !IsRemotePlayer);
+                // Blunt impact "ตุ๊บ!" is played cleanly by Health.TakeDamage; add crisp steel slice on top for bladed weapons
+                GameAudioManager.Instance?.PlayMeleeHit(wName, true, attackPoint, !IsRemotePlayer);
             }
         }
 

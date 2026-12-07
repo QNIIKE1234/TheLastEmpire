@@ -16,6 +16,13 @@ namespace TheLastEmpire
     ///   Door Open/Close (buildings + placed DoorBuildings), and Metal Toolbox Craft Complete.
     /// - Fully respects SettingManager (Master, BGM/Ambient, SFX) and Co-op spatial isolation.
     /// </summary>
+    public enum EnemyAudioFaction
+    {
+        Zombie = 0,
+        Robot = 1,
+        Alien = 2
+    }
+
     public class GameAudioManager : MonoBehaviour
     {
         public static GameAudioManager Instance
@@ -63,6 +70,14 @@ namespace TheLastEmpire
         private AudioClip _bossStompClip;
         private AudioClip _bossExplodeClip;
 
+        private AudioClip _enemyHitClip;
+        private AudioClip[] _zombieIdleClips;
+        private AudioClip[] _zombieAttackClips;
+        private AudioClip[] _robotIdleClips;
+        private AudioClip[] _robotAttackClips;
+        private AudioClip[] _alienIdleClips;
+        private AudioClip[] _alienAttackClips;
+
         private AudioSource _windSource;
         private AudioSource[] _sfxVoices;
         private int _nextVoiceIndex = 0;
@@ -72,8 +87,18 @@ namespace TheLastEmpire
         private int _lastSlashIndex = -1;
         private int _lastBluntSwingIndex = -1;
         private int _lastCycloneIndex = -1;
+        private int _lastZombieIdleIdx = -1;
+        private int _lastZombieAtkIdx = -1;
+        private int _lastRobotIdleIdx = -1;
+        private int _lastRobotAtkIdx = -1;
+        private int _lastAlienIdleIdx = -1;
+        private int _lastAlienAtkIdx = -1;
+
         private float _lastFlamethrowerSfxTime = -10f;
         private float _lastUiClickTime = -10f;
+        private float _lastEnemyHitSfxTime = -10f;
+        private float _lastEnemyIdleVocalTime = -10f;
+        private float _lastEnemyAttackSfxTime = -10f;
         private float _currentWindVolume = 0f;
         private float _currentWindPitch = 1f;
 
@@ -188,6 +213,38 @@ namespace TheLastEmpire
             _bossChargeClip = Resources.Load<AudioClip>("Audio/SFX_Boss_Charge");
             _bossStompClip = Resources.Load<AudioClip>("Audio/SFX_Boss_Stomp");
             _bossExplodeClip = Resources.Load<AudioClip>("Audio/SFX_Boss_Explode");
+
+            _enemyHitClip = Resources.Load<AudioClip>("Audio/SFX_Enemy_Hit");
+            _zombieIdleClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_Zombie_Idle_01"),
+                Resources.Load<AudioClip>("Audio/SFX_Zombie_Idle_02")
+            };
+            _zombieAttackClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_Zombie_Attack_01"),
+                Resources.Load<AudioClip>("Audio/SFX_Zombie_Attack_02")
+            };
+            _robotIdleClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_Robot_Idle_01"),
+                Resources.Load<AudioClip>("Audio/SFX_Robot_Idle_02")
+            };
+            _robotAttackClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_Robot_Attack_01"),
+                Resources.Load<AudioClip>("Audio/SFX_Robot_Attack_02")
+            };
+            _alienIdleClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_Alien_Idle_01"),
+                Resources.Load<AudioClip>("Audio/SFX_Alien_Idle_02")
+            };
+            _alienAttackClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_Alien_Attack_01"),
+                Resources.Load<AudioClip>("Audio/SFX_Alien_Attack_02")
+            };
         }
 
         private void BuildAudioSources()
@@ -595,6 +652,93 @@ namespace TheLastEmpire
             if (_bossExplodeClip == null) return;
             float vol = Mathf.Clamp01(0.88f * volumeScale);
             PlaySpatialSfx(_bossExplodeClip, worldPos, vol, Random.Range(0.93f, 1.06f), isLocalPlayer: false, maxDist: 38f);
+        }
+
+        public void PlayDamageHitThud(Vector3 worldPos, bool isLocalPlayerVictim = false)
+        {
+            if (_enemyHitClip == null) return;
+            if (Time.unscaledTime - _lastEnemyHitSfxTime < 0.055f) return;
+            _lastEnemyHitSfxTime = Time.unscaledTime;
+
+            float baseVol = isLocalPlayerVictim ? 0.62f : 0.56f;
+            float pitch = isLocalPlayerVictim ? Random.Range(0.86f, 0.96f) : Random.Range(0.94f, 1.08f);
+            PlaySpatialSfx(_enemyHitClip, worldPos, baseVol, pitch, isLocalPlayerVictim, maxDist: 22f);
+        }
+
+        public void PlayEnemyIdle(EnemyAudioFaction faction, Vector3 worldPos, bool isBoss, bool isSmallFast)
+        {
+            // Global anti-spam cooldown so swarms sound eerie and alive without overlapping chaos
+            if (Time.unscaledTime - _lastEnemyIdleVocalTime < 1.35f) return;
+
+            AudioClip clip;
+            float baseVol;
+            switch (faction)
+            {
+                case EnemyAudioFaction.Robot:
+                    clip = PickRandomClip(_robotIdleClips, ref _lastRobotIdleIdx);
+                    baseVol = 0.28f;
+                    break;
+                case EnemyAudioFaction.Alien:
+                    clip = PickRandomClip(_alienIdleClips, ref _lastAlienIdleIdx);
+                    baseVol = 0.34f;
+                    break;
+                default:
+                    clip = PickRandomClip(_zombieIdleClips, ref _lastZombieIdleIdx);
+                    baseVol = 0.34f;
+                    break;
+            }
+            if (clip == null) return;
+
+            // Quick distance pre-check before consuming global cooldown slot
+            Vector3 delta = worldPos - GetLocalListenerWorldPos();
+            delta.y = 0f;
+            if (delta.sqrMagnitude >= 16f * 16f) return;
+
+            _lastEnemyIdleVocalTime = Time.unscaledTime;
+
+            float pitch = isBoss
+                ? Random.Range(0.74f, 0.84f)
+                : (isSmallFast ? Random.Range(1.18f, 1.32f) : Random.Range(0.92f, 1.08f));
+            if (isBoss) baseVol *= 1.25f;
+
+            PlaySpatialSfx(clip, worldPos, baseVol, pitch, isLocalPlayer: false, maxDist: 16f);
+        }
+
+        public void PlayEnemyAttack(EnemyAudioFaction faction, Vector3 worldPos, bool isBoss, bool isSmallFast)
+        {
+            if (Time.unscaledTime - _lastEnemyAttackSfxTime < 0.11f) return;
+
+            AudioClip clip;
+            float baseVol;
+            switch (faction)
+            {
+                case EnemyAudioFaction.Robot:
+                    clip = PickRandomClip(_robotAttackClips, ref _lastRobotAtkIdx);
+                    baseVol = 0.48f;
+                    break;
+                case EnemyAudioFaction.Alien:
+                    clip = PickRandomClip(_alienAttackClips, ref _lastAlienAtkIdx);
+                    baseVol = 0.46f;
+                    break;
+                default:
+                    clip = PickRandomClip(_zombieAttackClips, ref _lastZombieAtkIdx);
+                    baseVol = 0.50f;
+                    break;
+            }
+            if (clip == null) return;
+
+            Vector3 delta = worldPos - GetLocalListenerWorldPos();
+            delta.y = 0f;
+            if (delta.sqrMagnitude >= 22f * 22f) return;
+
+            _lastEnemyAttackSfxTime = Time.unscaledTime;
+
+            float pitch = isBoss
+                ? Random.Range(0.76f, 0.86f)
+                : (isSmallFast ? Random.Range(1.15f, 1.28f) : Random.Range(0.93f, 1.08f));
+            if (isBoss) baseVol *= 1.22f;
+
+            PlaySpatialSfx(clip, worldPos, baseVol, pitch, isLocalPlayer: false, maxDist: 22f);
         }
 
         // =========================================================================

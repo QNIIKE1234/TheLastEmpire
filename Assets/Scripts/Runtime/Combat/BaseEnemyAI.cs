@@ -453,6 +453,11 @@ namespace TheLastEmpire
 
         public void PlayActionAnimation(string stateName, float lockDuration = 0.75f, float crossFade = 0.06f)
         {
+            if (ShouldPlayAttackVocalForState(stateName))
+            {
+                GameAudioManager.Instance?.PlayEnemyAttack(ResolveAudioFaction(), transform.position, IsAudioBossUnit, IsSmallFastAudioVariant());
+            }
+
             if (enemyAnimator == null) enemyAnimator = GetComponentInChildren<Animator>();
             if (enemyAnimator == null || !enemyAnimator.isActiveAndEnabled || enemyAnimator.runtimeAnimatorController == null) return;
 
@@ -493,6 +498,8 @@ namespace TheLastEmpire
 
         public void TriggerAttackAnimation()
         {
+            GameAudioManager.Instance?.PlayEnemyAttack(ResolveAudioFaction(), transform.position, IsAudioBossUnit, IsSmallFastAudioVariant());
+
             if (enemyAnimator == null) enemyAnimator = GetComponentInChildren<Animator>();
             if (enemyAnimator == null || !enemyAnimator.isActiveAndEnabled || enemyAnimator.runtimeAnimatorController == null) return;
 
@@ -509,9 +516,58 @@ namespace TheLastEmpire
         }
 
         private bool _hasSearchedAnimator = false;
+        private float _idleVocalTimer = -1f;
+
+        protected EnemyAudioFaction ResolveAudioFaction()
+        {
+            if (this is RobotAI) return EnemyAudioFaction.Robot;
+            if (this is AlienAI) return EnemyAudioFaction.Alien;
+            return EnemyAudioFaction.Zombie;
+        }
+
+        protected virtual bool IsAudioBossUnit =>
+            (health != null && health.MaxHealth >= 800f) ||
+            (!string.IsNullOrEmpty(enemyName) &&
+             (enemyName.IndexOf("Boss", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+              enemyName.IndexOf("Leader", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+              enemyName.IndexOf("Brute", System.StringComparison.OrdinalIgnoreCase) >= 0));
+
+        private bool IsSmallFastAudioVariant()
+        {
+            return !IsAudioBossUnit && moveSpeed >= 4.2f;
+        }
+
+        private static bool ShouldPlayAttackVocalForState(string stateName)
+        {
+            if (string.IsNullOrEmpty(stateName)) return false;
+            return stateName == "Attack" || stateName == "Slash1" || stateName == "Slash2" ||
+                   stateName == "Throw" || stateName == "Hook" || stateName == "Spit" ||
+                   stateName == "RageRoar";
+        }
+
+        private void UpdateEnemyIdleVocalAudio()
+        {
+            if (!GameAudioManager.HasInstance) return;
+            if (health != null && health.IsDead) return;
+            if (isStaggered || _attackAnimCooldown > 0f) return;
+
+            if (_idleVocalTimer < 0f)
+            {
+                _idleVocalTimer = Random.Range(2.2f, 8.5f);
+            }
+
+            _idleVocalTimer -= Time.fixedDeltaTime;
+            if (_idleVocalTimer <= 0f)
+            {
+                _idleVocalTimer = Random.Range(4.8f, 11.5f);
+                GameAudioManager.Instance.PlayEnemyIdle(ResolveAudioFaction(), transform.position, IsAudioBossUnit, IsSmallFastAudioVariant());
+            }
+        }
 
         protected virtual void UpdateEnemyAnimator()
         {
+            UpdateEnemyIdleVocalAudio();
+
             if (enemyAnimator == null && !_hasSearchedAnimator)
             {
                 _hasSearchedAnimator = true;

@@ -1149,7 +1149,6 @@ namespace TheLastEmpire
 
             StylizedMeleeSlashVfx.SpawnWhirlwindPulse(_player.transform, radius, _visualRotationAngle, Mathf.Max(0.22f, _hitTimer * 1.15f));
 
-            bool hitAnyEnemy = false;
             Collider[] hits = Physics.OverlapSphere(center, radius);
             foreach (var h in hits)
             {
@@ -1158,7 +1157,6 @@ namespace TheLastEmpire
                     Health enemyHealth = h.GetComponent<Health>();
                     if (enemyHealth != null && !enemyHealth.IsDead)
                     {
-                        hitAnyEnemy = true;
                         DamageResult dmgRes = DamageCalculator.CalculateMeleeDamage(damage, _player.gameObject, "Baseball Bat");
                         enemyHealth.TakeDamage(dmgRes.FinalDamage, h.transform.position, dmgRes.IsCritical);
 
@@ -1177,11 +1175,6 @@ namespace TheLastEmpire
                         ai.ApplyMeleeKnockback(pushDir.normalized, knockback, 0.4f);
                     }
                 }
-            }
-
-            if (hitAnyEnemy)
-            {
-                GameAudioManager.Instance?.PlayMeleeHit("Baseball Bat", false, center, !_player.IsRemotePlayer);
             }
         }
 
