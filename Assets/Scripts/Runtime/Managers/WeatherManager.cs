@@ -56,10 +56,10 @@ namespace TheLastEmpire
         [Header("Visual & Audio Tuning")]
         [SerializeField] private float fadeInSpeed = 0.45f;
         [SerializeField] private float fadeOutSpeed = 0.35f;
-        [SerializeField] private float outdoorRainVolume = 0.18f;
-        [SerializeField] private float outdoorStormVolume = 0.25f;
-        [SerializeField] private float outdoorWindVolume = 0.18f;
-        [SerializeField] private float indoorAudioVolume = 0f;
+        [SerializeField] private float outdoorRainVolume = 0.58f;
+        [SerializeField] private float outdoorStormVolume = 0.76f;
+        [SerializeField] private float outdoorWindVolume = 0.44f;
+        [SerializeField] private float indoorAudioVolume = 0.14f;
 
         [Header("Gameplay Effects (Outdoors Only)")]
         [Tooltip("Sanity/Hunger/Thirst drain multiplier while exposed to Rain, Thunderstorm, or Blizzard outdoors")]
@@ -246,6 +246,8 @@ namespace TheLastEmpire
         private AudioClip _rainLoopClip;
         private AudioClip _windLoopClip;
         private AudioClip _thunderClip;
+        private AudioClip _thunderClipAlt;
+        private bool _useAltThunderNext = false;
 
         // Overlays & HUD (Overcast gloom veil, Blizzard frost vignette, Compact weather pill)
         private Texture2D _whiteTex;
@@ -756,7 +758,7 @@ namespace TheLastEmpire
                 {
                     _ambientFlashTimer = Random.Range(5.5f, 10.5f);
                     _lightningFlashAlpha = Mathf.Max(_lightningFlashAlpha, 0.55f);
-                    PlayThunderSound(0.28f, 0.85f);
+                    PlayThunderSound(0.72f, Random.Range(0.84f, 0.96f));
                 }
             }
 
@@ -985,7 +987,7 @@ namespace TheLastEmpire
             // 2. LIGHTNING IMPACT: 3D Jagged Bolt + Sky Flash + Screen Shake + Thunder Crack!
             _lightningFlashAlpha = 1.0f;
             CameraFollow.TriggerShake(0.32f, 0.36f);
-            PlayThunderSound(0.65f, Random.Range(0.92f, 1.12f));
+            PlayThunderSound(1.0f, Random.Range(0.95f, 1.07f));
 
             StartCoroutine(LightningBoltVfxRoutine(strikePos));
 
@@ -1413,9 +1415,18 @@ namespace TheLastEmpire
 
         private void UpdateWeatherAudio(bool sheltered)
         {
+            float master = SettingManager.Instance != null
+                ? SettingManager.Instance.MasterVolume
+                : PlayerPrefs.GetFloat(SettingManager.PrefMasterVolume, SettingManager.DefaultMasterVolume);
+            float ambScale = SettingManager.Instance != null
+                ? SettingManager.Instance.BgmVolume
+                : PlayerPrefs.GetFloat(SettingManager.PrefBgmVolume, SettingManager.DefaultBgmVolume);
+
+            float rainActivity = Mathf.Clamp01(RainIntensity + StormIntensity);
             float rainVol = sheltered
-                ? indoorAudioVolume
-                : (RainIntensity * outdoorRainVolume + StormIntensity * outdoorStormVolume);
+                ? (rainActivity * indoorAudioVolume)
+                : Mathf.Clamp01(RainIntensity * outdoorRainVolume + StormIntensity * outdoorStormVolume);
+            rainVol *= master * ambScale;
 
             if (rainVol > 0.002f)
             {
@@ -1425,11 +1436,13 @@ namespace TheLastEmpire
                     _rainAudioSource.loop = true;
                     _rainAudioSource.playOnAwake = false;
                     _rainAudioSource.spatialBlend = 0f;
-                    _rainLoopClip = CreateProceduralRainClip();
+                    _rainAudioSource.priority = 180;
+                    _rainLoopClip = Resources.Load<AudioClip>("Audio/AMB_Rain_Loop");
+                    if (_rainLoopClip == null) _rainLoopClip = CreateProceduralRainClip();
                     _rainAudioSource.clip = _rainLoopClip;
                 }
                 _rainAudioSource.volume = rainVol;
-                _rainAudioSource.pitch = Mathf.Lerp(1.0f, 1.12f, StormIntensity);
+                _rainAudioSource.pitch = sheltered ? 0.88f : Mathf.Lerp(0.98f, 1.08f, StormIntensity);
                 if (!_rainAudioSource.isPlaying) _rainAudioSource.Play();
             }
             else if (_rainAudioSource != null && _rainAudioSource.isPlaying)
@@ -1438,9 +1451,11 @@ namespace TheLastEmpire
                 _rainAudioSource.Stop();
             }
 
+            float windActivity = Mathf.Clamp01(SnowParticleIntensity * 0.5f + BlizzardIntensity + StormIntensity * 0.5f);
             float windVol = sheltered
-                ? indoorAudioVolume
-                : (SnowParticleIntensity * (outdoorWindVolume * 0.40f) + BlizzardIntensity * outdoorWindVolume + StormIntensity * (outdoorWindVolume * 0.45f));
+                ? (windActivity * indoorAudioVolume * 0.7f)
+                : Mathf.Clamp01(SnowParticleIntensity * (outdoorWindVolume * 0.45f) + BlizzardIntensity * outdoorWindVolume + StormIntensity * (outdoorWindVolume * 0.45f));
+            windVol *= master * ambScale;
 
             if (windVol > 0.002f)
             {
@@ -1450,11 +1465,13 @@ namespace TheLastEmpire
                     _windAudioSource.loop = true;
                     _windAudioSource.playOnAwake = false;
                     _windAudioSource.spatialBlend = 0f;
-                    _windLoopClip = CreateProceduralWindClip();
+                    _windAudioSource.priority = 185;
+                    _windLoopClip = Resources.Load<AudioClip>("Audio/AMB_StormWind_Loop");
+                    if (_windLoopClip == null) _windLoopClip = CreateProceduralWindClip();
                     _windAudioSource.clip = _windLoopClip;
                 }
                 _windAudioSource.volume = windVol;
-                _windAudioSource.pitch = Mathf.Lerp(0.82f, 1.25f, BlizzardIntensity);
+                _windAudioSource.pitch = sheltered ? 0.82f : Mathf.Lerp(0.88f, 1.18f, BlizzardIntensity);
                 if (!_windAudioSource.isPlaying) _windAudioSource.Play();
             }
             else if (_windAudioSource != null && _windAudioSource.isPlaying)
@@ -1466,17 +1483,37 @@ namespace TheLastEmpire
 
         private void PlayThunderSound(float volume, float pitch)
         {
-            if (IsPlayerSheltered || !IsGameplaySceneActive()) return;
+            if (!IsGameplaySceneActive()) return;
             if (_thunderAudioSource == null)
             {
                 _thunderAudioSource = gameObject.AddComponent<AudioSource>();
                 _thunderAudioSource.loop = false;
                 _thunderAudioSource.playOnAwake = false;
                 _thunderAudioSource.spatialBlend = 0f;
-                _thunderClip = CreateProceduralThunderClip();
+                _thunderAudioSource.priority = 64;
+                _thunderClip = Resources.Load<AudioClip>("Audio/SFX_Thunder_Crack_01");
+                _thunderClipAlt = Resources.Load<AudioClip>("Audio/SFX_Thunder_Crack_02");
+                if (_thunderClip == null) _thunderClip = CreateProceduralThunderClip();
             }
-            _thunderAudioSource.pitch = pitch;
-            _thunderAudioSource.PlayOneShot(_thunderClip, Mathf.Clamp01(volume));
+
+            AudioClip clip = (_useAltThunderNext && _thunderClipAlt != null) ? _thunderClipAlt : _thunderClip;
+            _useAltThunderNext = !_useAltThunderNext;
+            if (clip == null) return;
+
+            float master = SettingManager.Instance != null
+                ? SettingManager.Instance.MasterVolume
+                : PlayerPrefs.GetFloat(SettingManager.PrefMasterVolume, SettingManager.DefaultMasterVolume);
+            float sfx = SettingManager.Instance != null
+                ? SettingManager.Instance.SfxVolume
+                : PlayerPrefs.GetFloat(SettingManager.PrefSfxVolume, SettingManager.DefaultSfxVolume);
+
+            // Allow muffled distant thunder rumble indoors (38%), full booming crack outdoors (100%)
+            float shelterMult = IsPlayerSheltered ? 0.38f : 1.0f;
+            float finalVol = Mathf.Clamp01(volume * shelterMult * master * sfx);
+            if (finalVol <= 0.002f) return;
+
+            _thunderAudioSource.pitch = IsPlayerSheltered ? (pitch * 0.85f) : pitch;
+            _thunderAudioSource.PlayOneShot(clip, finalVol);
         }
 
         private void MuteAllAudio()
