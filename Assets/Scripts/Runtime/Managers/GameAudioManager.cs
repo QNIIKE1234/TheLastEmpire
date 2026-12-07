@@ -50,6 +50,8 @@ namespace TheLastEmpire
         private AudioClip _meleeSlashHitClip;
         private AudioClip[] _meleeBluntSwingClips;
         private AudioClip _meleeBluntHitClip;
+        private AudioClip[] _cycloneSpinClips;
+        private AudioClip _bulletDeflectClip;
 
         private AudioSource _windSource;
         private AudioSource[] _sfxVoices;
@@ -59,6 +61,7 @@ namespace TheLastEmpire
         private int _lastStairStepIndex = -1;
         private int _lastSlashIndex = -1;
         private int _lastBluntSwingIndex = -1;
+        private int _lastCycloneIndex = -1;
         private float _lastFlamethrowerSfxTime = -10f;
         private float _currentWindVolume = 0f;
         private float _currentWindPitch = 1f;
@@ -158,6 +161,13 @@ namespace TheLastEmpire
                 Resources.Load<AudioClip>("Audio/SFX_Melee_BluntSwing_02")
             };
             _meleeBluntHitClip = Resources.Load<AudioClip>("Audio/SFX_Melee_BluntHit");
+
+            _cycloneSpinClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_Skill_CycloneSpin_01"),
+                Resources.Load<AudioClip>("Audio/SFX_Skill_CycloneSpin_02")
+            };
+            _bulletDeflectClip = Resources.Load<AudioClip>("Audio/SFX_Skill_BulletDeflect");
         }
 
         private void BuildAudioSources()
@@ -439,6 +449,25 @@ namespace TheLastEmpire
 
             if (!isLocalPlayer) baseVol *= 0.75f;
             PlaySpatialSfx(clip, worldPos, baseVol, Random.Range(pitchMin, pitchMax), isLocalPlayer, maxDist: 18f);
+        }
+
+        public void PlayCycloneSpinPulse(Vector3 worldPos, bool isLocalPlayer, int pulseIndex = 0)
+        {
+            AudioClip clip = PickRandomClip(_cycloneSpinClips, ref _lastCycloneIndex);
+            if (clip == null) return;
+
+            // Energetic rising pitch progression across spin pulses
+            float basePitch = 0.94f + Mathf.Clamp(pulseIndex, 0, 5) * 0.035f;
+            float pitch = basePitch + Random.Range(-0.03f, 0.03f);
+            float baseVol = isLocalPlayer ? 0.64f : 0.48f;
+            PlaySpatialSfx(clip, worldPos, baseVol, pitch, isLocalPlayer, maxDist: 18f);
+        }
+
+        public void PlayBulletDeflect(Vector3 worldPos, bool isLocalPlayer = true)
+        {
+            if (_bulletDeflectClip == null) return;
+            float baseVol = isLocalPlayer ? 0.62f : 0.45f;
+            PlaySpatialSfx(_bulletDeflectClip, worldPos, baseVol, Random.Range(0.92f, 1.12f), isLocalPlayer, maxDist: 18f);
         }
 
         // =========================================================================

@@ -537,6 +537,7 @@ namespace TheLastEmpire
                 {
                     _remoteCyclonePulseTimer = pulseInterval;
                     StylizedMeleeSlashVfx.SpawnWhirlwindPulse(transform, cycloneRadius, _remoteCycloneYaw, Mathf.Max(0.22f, pulseInterval * 1.15f));
+                    GameAudioManager.Instance?.PlayCycloneSpinPulse(transform.position, isLocalPlayer: false);
                 }
             }
             else

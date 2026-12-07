@@ -1065,6 +1065,7 @@ namespace TheLastEmpire
         private float _spinTimer = 0f;
         private float _cooldownTimer = 0f;
         private float _hitTimer = 0f;
+        private int _spinPulseCount = 0;
         private LineRenderer _whirlwindRing;
         private SpriteRenderer _whirlwindHitboxSprite;
         private float _visualRotationAngle = 0f;
@@ -1086,6 +1087,7 @@ namespace TheLastEmpire
             _spinTimer = (_player.ActiveCharacterData != null) ? _player.ActiveCharacterData.cycloneDuration : 1.2f;
             _cooldownTimer = CooldownDuration;
             _hitTimer = 0f;
+            _spinPulseCount = 0;
 
             CreateWhirlwindVisual();
             PlaySpinAnimation();
@@ -1136,7 +1138,10 @@ namespace TheLastEmpire
             Vector3 center = _player.transform.position;
 
             StylizedMeleeSlashVfx.SpawnWhirlwindPulse(_player.transform, radius, _visualRotationAngle, Mathf.Max(0.22f, _hitTimer * 1.15f));
+            GameAudioManager.Instance?.PlayCycloneSpinPulse(center, !_player.IsRemotePlayer, _spinPulseCount);
+            _spinPulseCount++;
 
+            bool hitAnyEnemy = false;
             Collider[] hits = Physics.OverlapSphere(center, radius);
             foreach (var h in hits)
             {
@@ -1145,6 +1150,7 @@ namespace TheLastEmpire
                     Health enemyHealth = h.GetComponent<Health>();
                     if (enemyHealth != null && !enemyHealth.IsDead)
                     {
+                        hitAnyEnemy = true;
                         DamageResult dmgRes = DamageCalculator.CalculateMeleeDamage(damage, _player.gameObject, "Baseball Bat");
                         enemyHealth.TakeDamage(dmgRes.FinalDamage, h.transform.position, dmgRes.IsCritical);
 
@@ -1163,6 +1169,11 @@ namespace TheLastEmpire
                         ai.ApplyMeleeKnockback(pushDir.normalized, knockback, 0.4f);
                     }
                 }
+            }
+
+            if (hitAnyEnemy)
+            {
+                GameAudioManager.Instance?.PlayMeleeHit("Baseball Bat", false, center, !_player.IsRemotePlayer);
             }
         }
 
@@ -1183,6 +1194,7 @@ namespace TheLastEmpire
                         Vector3 away = (proj.transform.position - center).normalized;
                         if (away.sqrMagnitude < 0.01f) away = -proj.transform.forward;
                         proj.Deflect(away, _player.gameObject);
+                        GameAudioManager.Instance?.PlayBulletDeflect(proj.transform.position, !_player.IsRemotePlayer);
 
                         if (ObjectPoolManager.Instance != null)
                         {
