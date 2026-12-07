@@ -574,6 +574,7 @@ namespace TheLastEmpire
             _isOpen = true;
             _justOpenedFrame = Time.frameCount;
 
+            GameAudioManager.Instance?.PlayLootOpen();
             HidePrompt();
 
             if (_panelObject != null)

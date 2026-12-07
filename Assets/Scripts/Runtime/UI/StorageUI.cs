@@ -343,6 +343,8 @@ namespace TheLastEmpire
             _isOpen = true;
             _justOpenedFrame = Time.frameCount;
 
+            GameAudioManager.Instance?.PlayLootOpen();
+
             if (LootUI.HasInstance)
             {
                 LootUI.Instance.HidePrompt();

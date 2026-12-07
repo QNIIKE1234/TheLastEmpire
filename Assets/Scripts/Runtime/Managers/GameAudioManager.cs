@@ -43,6 +43,7 @@ namespace TheLastEmpire
 
         private AudioClip _doorOpenClip;
         private AudioClip _doorCloseClip;
+        private AudioClip _lootOpenClip;
         private AudioClip _craftCompleteClip;
         private AudioClip _lonelyWindClip;
 
@@ -149,6 +150,7 @@ namespace TheLastEmpire
 
             _doorOpenClip = Resources.Load<AudioClip>("Audio/SFX_Door_Open");
             _doorCloseClip = Resources.Load<AudioClip>("Audio/SFX_Door_Close");
+            _lootOpenClip = Resources.Load<AudioClip>("Audio/SFX_Loot_Open");
             _craftCompleteClip = Resources.Load<AudioClip>("Audio/SFX_Craft_Complete");
             _lonelyWindClip = Resources.Load<AudioClip>("Audio/AMB_LonelyWind_Loop");
 
@@ -375,6 +377,12 @@ namespace TheLastEmpire
         {
             if (_doorCloseClip == null) return;
             PlaySpatialSfx(_doorCloseClip, worldPos, 0.60f, Random.Range(0.94f, 1.06f), isLocalPlayer, maxDist: 16f);
+        }
+
+        public void PlayLootOpen()
+        {
+            if (_lootOpenClip == null) return;
+            PlayLocalSfx(_lootOpenClip, 0.72f, Random.Range(0.95f, 1.05f));
         }
 
         public void PlayCraftComplete()
