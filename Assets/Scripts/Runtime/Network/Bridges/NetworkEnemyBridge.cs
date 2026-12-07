@@ -891,21 +891,28 @@ namespace TheLastEmpire.Network
                 if (spawned[i] != null) Destroy(spawned[i]);
             }
 
-            // Replicate the matching 2D Stylized Explosion VFX on Co-op Clients right as the telegraph completes
+            // Replicate the matching 2D Stylized Explosion VFX + Boss SFX on Co-op Clients right as the telegraph completes
             if (elapsed >= duration * 0.85f)
             {
                 float blastRadius = Mathf.Max(1.8f, sizeParam);
                 if (telegraphType == TelegraphZombieBoomer)
                 {
                     StylizedGunVfx.SpawnExplosion(lastBlastPos, blastRadius, ExplosionVfxStyle.AcidBile);
+                    GameAudioManager.Instance?.PlayBossExplode(lastBlastPos, 1.0f);
                 }
                 else if (telegraphType == TelegraphRobotKamikaze)
                 {
                     StylizedGunVfx.SpawnExplosion(lastBlastPos, blastRadius, ExplosionVfxStyle.Electric);
+                    GameAudioManager.Instance?.PlayBossExplode(lastBlastPos, 1.0f);
                 }
                 else if (telegraphType == TelegraphBossStomp || telegraphType == TelegraphBossLeap)
                 {
                     StylizedGunVfx.SpawnExplosion(lastBlastPos, blastRadius, ExplosionVfxStyle.ShockSlam);
+                    GameAudioManager.Instance?.PlayBossStomp(lastBlastPos, 1.0f);
+                }
+                else if (telegraphType == TelegraphBossCharge || telegraphType == TelegraphRobotBladeDash)
+                {
+                    GameAudioManager.Instance?.PlayBossCharge(lastBlastPos, telegraphType == TelegraphRobotBladeDash ? 1.25f : 1.0f);
                 }
             }
         }

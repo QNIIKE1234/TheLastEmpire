@@ -53,6 +53,10 @@ namespace TheLastEmpire
         private AudioClip[] _cycloneSpinClips;
         private AudioClip _bulletDeflectClip;
 
+        private AudioClip _bossChargeClip;
+        private AudioClip _bossStompClip;
+        private AudioClip _bossExplodeClip;
+
         private AudioSource _windSource;
         private AudioSource[] _sfxVoices;
         private int _nextVoiceIndex = 0;
@@ -168,6 +172,10 @@ namespace TheLastEmpire
                 Resources.Load<AudioClip>("Audio/SFX_Skill_CycloneSpin_02")
             };
             _bulletDeflectClip = Resources.Load<AudioClip>("Audio/SFX_Skill_BulletDeflect");
+
+            _bossChargeClip = Resources.Load<AudioClip>("Audio/SFX_Boss_Charge");
+            _bossStompClip = Resources.Load<AudioClip>("Audio/SFX_Boss_Stomp");
+            _bossExplodeClip = Resources.Load<AudioClip>("Audio/SFX_Boss_Explode");
         }
 
         private void BuildAudioSources()
@@ -468,6 +476,27 @@ namespace TheLastEmpire
             if (_bulletDeflectClip == null) return;
             float baseVol = isLocalPlayer ? 0.62f : 0.45f;
             PlaySpatialSfx(_bulletDeflectClip, worldPos, baseVol, Random.Range(0.92f, 1.12f), isLocalPlayer, maxDist: 18f);
+        }
+
+        public void PlayBossCharge(Vector3 worldPos, float pitchMul = 1.0f)
+        {
+            if (_bossChargeClip == null) return;
+            float pitch = Mathf.Clamp(pitchMul, 0.7f, 1.4f) * Random.Range(0.95f, 1.05f);
+            PlaySpatialSfx(_bossChargeClip, worldPos, 0.80f, pitch, isLocalPlayer: false, maxDist: 34f);
+        }
+
+        public void PlayBossStomp(Vector3 worldPos, float volumeScale = 1.0f)
+        {
+            if (_bossStompClip == null) return;
+            float vol = Mathf.Clamp01(0.86f * volumeScale);
+            PlaySpatialSfx(_bossStompClip, worldPos, vol, Random.Range(0.92f, 1.05f), isLocalPlayer: false, maxDist: 36f);
+        }
+
+        public void PlayBossExplode(Vector3 worldPos, float volumeScale = 1.0f)
+        {
+            if (_bossExplodeClip == null) return;
+            float vol = Mathf.Clamp01(0.88f * volumeScale);
+            PlaySpatialSfx(_bossExplodeClip, worldPos, vol, Random.Range(0.93f, 1.06f), isLocalPlayer: false, maxDist: 38f);
         }
 
         // =========================================================================

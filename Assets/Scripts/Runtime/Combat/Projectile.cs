@@ -1050,6 +1050,7 @@ namespace TheLastEmpire
             // Play 2D Stylized Black-Ink & Gold Explosion Shockwave + Starburst VFX
             float multiplier = explosionVfxScaleMultiplier > 0f ? explosionVfxScaleMultiplier : 1.0f;
             StylizedGunVfx.SpawnExplosion(transform.position, activeRadius * multiplier);
+            GameAudioManager.Instance?.PlayBossExplode(transform.position, 0.90f);
 
             // Remote Co-op visual replay explosion: VFX only, skip AOE damage (damage is sent authoritatively via EnemyDamageRequest)
             if (_isVisualOnly) return;

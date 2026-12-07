@@ -355,6 +355,7 @@ namespace TheLastEmpire
 
             // Dash forward
             PlayActionAnimation("Attack", bladeDashDuration + 0.25f, 0.05f);
+            GameAudioManager.Instance?.PlayBossCharge(transform.position, 1.25f);
             if (playerTransform != null)
             {
                 Vector3 dashDir = (playerTransform.position - transform.position);
@@ -556,6 +557,7 @@ namespace TheLastEmpire
 
             // Explode (2D Stylized Electric Explosion — zero ParticleSystem)
             StylizedGunVfx.SpawnExplosion(transform.position, kamikazeExplosionRadius, ExplosionVfxStyle.Electric);
+            GameAudioManager.Instance?.PlayBossExplode(transform.position, 1.0f);
 
             Collider[] hits = Physics.OverlapSphere(transform.position, kamikazeExplosionRadius);
             foreach (var hit in hits)

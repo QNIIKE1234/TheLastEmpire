@@ -475,6 +475,7 @@ namespace TheLastEmpire
                     HideBossChargeTelegraphVisual();
                     _isCharging = true;
                     _chargeActiveTimer = chargeDuration;
+                    GameAudioManager.Instance?.PlayBossCharge(transform.position, IsRageMode ? 1.08f : 1.0f);
                 }
                 return;
             }
@@ -712,6 +713,7 @@ namespace TheLastEmpire
 
             // Landing VFX + Camera Shake + AOE Impact (2D Stylized ShockSlam — zero ParticleSystem)
             StylizedGunVfx.SpawnExplosion(transform.position, bossLeapLandRadius, ExplosionVfxStyle.ShockSlam);
+            GameAudioManager.Instance?.PlayBossStomp(transform.position, 1.05f);
             CameraFollow.TriggerShake(IsRageMode ? 0.35f : 0.22f, 0.45f);
 
             Collider[] targets = Physics.OverlapSphere(transform.position, bossLeapLandRadius);
@@ -779,6 +781,7 @@ namespace TheLastEmpire
 
             // 💥 เสกเอฟเฟกต์ระเบิดกรด 2D Stylized (zero ParticleSystem)
             StylizedGunVfx.SpawnExplosion(transform.position, explosionRadius * Mathf.Max(0.5f, explosionVfxScaleMultiplier), ExplosionVfxStyle.AcidBile);
+            GameAudioManager.Instance?.PlayBossExplode(transform.position, 1.0f);
 
             // Perform circular overlap check for damage targets
             Collider[] targets = Physics.OverlapSphere(transform.position, explosionRadius);
@@ -923,6 +926,7 @@ namespace TheLastEmpire
 
             // 1. Spawn ground slam 2D Stylized Shockwave VFX (zero ParticleSystem)
             StylizedGunVfx.SpawnExplosion(transform.position, stompRadius, ExplosionVfxStyle.ShockSlam);
+            GameAudioManager.Instance?.PlayBossStomp(transform.position, IsRageMode ? 1.12f : 1.0f);
 
             // 2. Camera Shake (stronger in Rage Mode)
             CameraFollow.TriggerShake(IsRageMode ? 0.45f : 0.3f, IsRageMode ? 0.6f : 0.45f);
@@ -1034,6 +1038,7 @@ namespace TheLastEmpire
 
             // Spawn rage shockwave / burst effect (2D Stylized ShockSlam — zero ParticleSystem)
             StylizedGunVfx.SpawnExplosion(transform.position, 3.2f, ExplosionVfxStyle.ShockSlam);
+            GameAudioManager.Instance?.PlayBossStomp(transform.position, 0.88f);
 
             // Update UI healthbar name to display [RAGE]
             if (nameText != null)
