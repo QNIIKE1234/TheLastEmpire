@@ -158,6 +158,14 @@ namespace TheLastEmpire
             isOpen = open;
             _autoCloseTimer = 0f;
             UpdateDoorState(isOpen, false);
+            if (isOpen)
+            {
+                GameAudioManager.Instance?.PlayDoorOpen(transform.position, isLocalPlayer: false);
+            }
+            else
+            {
+                GameAudioManager.Instance?.PlayDoorClose(transform.position, isLocalPlayer: false);
+            }
 
             if (DamageNumberManager.Instance != null)
             {

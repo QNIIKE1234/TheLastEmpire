@@ -508,6 +508,7 @@ namespace TheLastEmpire
         {
             _isTransitioning = true;
             LootUI.Instance?.HidePrompt();
+            GameAudioManager.Instance?.PlayDoorOpen(returnExteriorPos, isLocalPlayer: true);
 
             yield return FadeRoutine(0f, 1f, 0.14f);
 
@@ -622,6 +623,7 @@ namespace TheLastEmpire
         {
             _isTransitioning = true;
             LootUI.Instance?.HidePrompt();
+            GameAudioManager.Instance?.PlayStairClimb(goingUp: targetFloorIndex > _currentFloorIndex);
 
             if (_clearedInteriorKeys.Contains(_currentInteriorKey))
             {
@@ -674,6 +676,7 @@ namespace TheLastEmpire
         {
             _isTransitioning = true;
             LootUI.Instance?.HidePrompt();
+            GameAudioManager.Instance?.PlayDoorOpen(_returnExteriorPos, isLocalPlayer: true);
 
             if (_clearedInteriorKeys.Contains(_currentInteriorKey))
             {

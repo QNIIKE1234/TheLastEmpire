@@ -1130,6 +1130,7 @@ namespace TheLastEmpire
                 Debug.Log($"[CraftController] Crafted '{actualAwardedName}' x{resultAmount}!");
             }
             OnRecipeCrafted?.Invoke(recipe);
+            GameAudioManager.Instance?.PlayCraftComplete();
 
             // 4. รีเฟรชสถานะปุ่มและจำนวนของทันที
             RefreshActiveThumbnailsState();

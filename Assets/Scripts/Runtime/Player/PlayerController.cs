@@ -1653,6 +1653,64 @@ namespace TheLastEmpire
                 _animator.SetLayerWeight(1, showUpperLayer ? 1f : 0f);
             }
             _animator.SetBool("IsDashing", _isDashing || isSatchelRolling);
+
+            UpdateFootstepAudio(moveMagnitude, isSatchelRolling);
+        }
+
+        private float _footstepTimer = 0f;
+        private Renderer _cachedFootstepRenderer;
+        private bool _cachedFootstepRendererSearched = false;
+
+        private void UpdateFootstepAudio(float moveMagnitude, bool isSatchelRolling)
+        {
+            if (!GameAudioManager.HasInstance) return;
+
+            bool isMovingOnFoot = moveMagnitude > 0.15f &&
+                                  !_isSitting &&
+                                  !_isSleeping &&
+                                  !IsDowned &&
+                                  !_isDashing &&
+                                  !_isVaulting &&
+                                  !isSatchelRolling;
+
+            if (!isMovingOnFoot)
+            {
+                _footstepTimer = Mathf.Min(_footstepTimer, 0.08f);
+                return;
+            }
+
+            if (IsRemotePlayer)
+            {
+                // Skip footsteps for hidden remote teammates in different stages/interiors (zero-GC cached)
+                if (!gameObject.activeInHierarchy) return;
+                if (!_cachedFootstepRendererSearched)
+                {
+                    _cachedFootstepRenderer = GetComponentInChildren<Renderer>();
+                    _cachedFootstepRendererSearched = true;
+                }
+                if (_cachedFootstepRenderer != null && !_cachedFootstepRenderer.enabled) return;
+            }
+
+            _footstepTimer -= Time.deltaTime;
+            if (_footstepTimer <= 0f)
+            {
+                float stepInterval = _isSprinting ? 0.25f : 0.39f;
+                _footstepTimer = stepInterval;
+                bool onStairs = IsStandingOnStairs();
+                GameAudioManager.Instance.PlayFootstep(transform.position, _isSprinting, !IsRemotePlayer, onStairs);
+            }
+        }
+
+        private bool IsStandingOnStairs()
+        {
+            if (Physics.Raycast(transform.position + Vector3.up * 0.35f, Vector3.down, out RaycastHit hit, 1.1f))
+            {
+                if (hit.collider != null && hit.collider.name.IndexOf("stair", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static readonly int AnimHashIsShiftActive = Animator.StringToHash("IsShiftActive");
@@ -2578,6 +2636,12 @@ namespace TheLastEmpire
             if (!IsRemotePlayer && !isEchoBurst)
             {
                 TutorialManager.NotifyEvent("PlayerFiredWeapon");
+            }
+
+            // Play gunshot SFX (per weapon class, local or remote-bot)
+            if (activeWeapon != null)
+            {
+                GameAudioManager.Instance?.PlayGunshot(activeWeapon.weaponName, transform.position, !IsRemotePlayer);
             }
 
             // หักกระสุนทั้งนัดหลักและนัด Echo Burst (Double-Tap) ตามจำนวนที่ยิงจริง พร้อมรองรับโอกาส ammoSaveChance ต่อนัด

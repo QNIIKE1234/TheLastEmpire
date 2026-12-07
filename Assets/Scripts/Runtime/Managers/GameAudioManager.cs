@@ -1,0 +1,435 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using TheLastEmpire.Network;
+
+namespace TheLastEmpire
+{
+    /// <summary>
+    /// GameAudioManager - Core Post-Apocalyptic Audio Engine for The Last Empire.
+    /// - Lonely desolate wasteland wind ambient ONLY (zero BGM / musical tracks).
+    /// - Pooled zero-GC SFX voice ring with smooth top-down distance attenuation & stereo panning.
+    /// - Supports Footsteps (concrete + stairs), Stair Climb Up/Down, per-weapon Gunshots,
+    ///   Door Open/Close (buildings + placed DoorBuildings), and Metal Toolbox Craft Complete.
+    /// - Fully respects SettingManager (Master, BGM/Ambient, SFX) and Co-op spatial isolation.
+    /// </summary>
+    public class GameAudioManager : MonoBehaviour
+    {
+        public static GameAudioManager Instance
+        {
+            get
+            {
+                if (_instance == null) EnsureExists();
+                return _instance;
+            }
+        }
+        private static GameAudioManager _instance;
+        public static bool HasInstance => _instance != null;
+
+        private const int VoicePoolSize = 10;
+
+        // Cached AudioClips loaded once from Assets/Resources/Audio/
+        private AudioClip[] _footstepClips;
+        private AudioClip[] _stairStepClips;
+        private AudioClip _stairClimbUpClip;
+        private AudioClip _stairClimbDownClip;
+
+        private AudioClip _gunPistolClip;
+        private AudioClip _gunRifleClip;
+        private AudioClip _gunShotgunClip;
+        private AudioClip _gunSniperClip;
+        private AudioClip _gunCrossbowClip;
+        private AudioClip _gunRocketClip;
+        private AudioClip _gunFlamethrowerClip;
+
+        private AudioClip _doorOpenClip;
+        private AudioClip _doorCloseClip;
+        private AudioClip _craftCompleteClip;
+        private AudioClip _lonelyWindClip;
+
+        private AudioSource _windSource;
+        private AudioSource[] _sfxVoices;
+        private int _nextVoiceIndex = 0;
+
+        private int _lastFootstepIndex = -1;
+        private int _lastStairStepIndex = -1;
+        private float _lastFlamethrowerSfxTime = -10f;
+        private float _currentWindVolume = 0f;
+        private float _currentWindPitch = 1f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void AutoInitialize()
+        {
+            EnsureExists();
+        }
+
+        public static GameAudioManager EnsureExists()
+        {
+            if (_instance != null) return _instance;
+
+            GameAudioManager existing = FindFirstObjectByType<GameAudioManager>(FindObjectsInactive.Include);
+            if (existing != null)
+            {
+                _instance = existing;
+                return _instance;
+            }
+
+            GameObject go = new GameObject("[GameAudioManager]");
+            DontDestroyOnLoad(go);
+            _instance = go.AddComponent<GameAudioManager>();
+            return _instance;
+        }
+
+        private void Awake()
+        {
+            if (_instance == null)
+            {
+                _instance = this;
+                DontDestroyOnLoad(gameObject);
+            }
+            else if (_instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            LoadAllClips();
+            BuildAudioSources();
+            StartLonelyWindAmbient();
+        }
+
+        private void OnDestroy()
+        {
+            if (_instance == this)
+            {
+                _instance = null;
+            }
+        }
+
+        private void LoadAllClips()
+        {
+            _footstepClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_Footstep_01"),
+                Resources.Load<AudioClip>("Audio/SFX_Footstep_02"),
+                Resources.Load<AudioClip>("Audio/SFX_Footstep_03"),
+                Resources.Load<AudioClip>("Audio/SFX_Footstep_04")
+            };
+
+            _stairStepClips = new AudioClip[]
+            {
+                Resources.Load<AudioClip>("Audio/SFX_StairStep_01"),
+                Resources.Load<AudioClip>("Audio/SFX_StairStep_02"),
+                Resources.Load<AudioClip>("Audio/SFX_StairStep_03")
+            };
+
+            _stairClimbUpClip = Resources.Load<AudioClip>("Audio/SFX_StairClimb_Up");
+            _stairClimbDownClip = Resources.Load<AudioClip>("Audio/SFX_StairClimb_Down");
+
+            _gunPistolClip = Resources.Load<AudioClip>("Audio/SFX_Gunshot_Pistol");
+            _gunRifleClip = Resources.Load<AudioClip>("Audio/SFX_Gunshot_Rifle");
+            _gunShotgunClip = Resources.Load<AudioClip>("Audio/SFX_Gunshot_Shotgun");
+            _gunSniperClip = Resources.Load<AudioClip>("Audio/SFX_Gunshot_Sniper");
+            _gunCrossbowClip = Resources.Load<AudioClip>("Audio/SFX_Gunshot_Crossbow");
+            _gunRocketClip = Resources.Load<AudioClip>("Audio/SFX_Gunshot_Rocket");
+            _gunFlamethrowerClip = Resources.Load<AudioClip>("Audio/SFX_Gunshot_Flamethrower");
+
+            _doorOpenClip = Resources.Load<AudioClip>("Audio/SFX_Door_Open");
+            _doorCloseClip = Resources.Load<AudioClip>("Audio/SFX_Door_Close");
+            _craftCompleteClip = Resources.Load<AudioClip>("Audio/SFX_Craft_Complete");
+            _lonelyWindClip = Resources.Load<AudioClip>("Audio/AMB_LonelyWind_Loop");
+        }
+
+        private void BuildAudioSources()
+        {
+            _windSource = gameObject.AddComponent<AudioSource>();
+            _windSource.loop = true;
+            _windSource.playOnAwake = false;
+            _windSource.spatialBlend = 0f;
+            _windSource.priority = 200;
+            _windSource.volume = 0f;
+
+            _sfxVoices = new AudioSource[VoicePoolSize];
+            for (int i = 0; i < VoicePoolSize; i++)
+            {
+                AudioSource src = gameObject.AddComponent<AudioSource>();
+                src.loop = false;
+                src.playOnAwake = false;
+                src.spatialBlend = 0f;
+                src.priority = 128;
+                _sfxVoices[i] = src;
+            }
+        }
+
+        private void StartLonelyWindAmbient()
+        {
+            if (_windSource == null || _lonelyWindClip == null) return;
+            _windSource.clip = _lonelyWindClip;
+            _windSource.volume = 0f;
+            _windSource.Play();
+        }
+
+        private void Update()
+        {
+            UpdateLonelyWindMix();
+        }
+
+        private void UpdateLonelyWindMix()
+        {
+            if (_windSource == null || _lonelyWindClip == null) return;
+
+            if (!_windSource.isPlaying)
+            {
+                _windSource.Play();
+            }
+
+            string sceneName = SceneManager.GetActiveScene().name;
+            bool isGameplay = !string.IsNullOrEmpty(sceneName) &&
+                              sceneName.IndexOf("Gameplay", System.StringComparison.OrdinalIgnoreCase) >= 0;
+
+            float baseWind = isGameplay ? 0.34f : 0.16f;
+            float targetPitch = 1.0f;
+
+            // Gently muffle desolate outdoor wind when inside a building
+            if (isGameplay && BuildingInteriorManager.IsInsideInterior)
+            {
+                baseWind *= 0.28f;
+                targetPitch = 0.88f;
+            }
+            else if (isGameplay && WeatherManager.Instance != null)
+            {
+                // Duck smoothly under heavy storm/blizzard weather audio so layers never clash
+                float stormDuck = 1f - Mathf.Clamp01(WeatherManager.Instance.BlizzardIntensity * 0.65f +
+                                                     WeatherManager.Instance.RainIntensity * 0.35f);
+                baseWind *= Mathf.Lerp(0.35f, 1.0f, stormDuck);
+            }
+
+            float master = GetMasterVolume();
+            float ambientScale = GetAmbientVolume();
+            float targetVol = baseWind * master * ambientScale;
+
+            float dt = Time.unscaledDeltaTime;
+            _currentWindVolume = Mathf.Lerp(_currentWindVolume, targetVol, Mathf.Clamp01(dt * 3.0f));
+            _currentWindPitch = Mathf.Lerp(_currentWindPitch, targetPitch, Mathf.Clamp01(dt * 2.5f));
+
+            _windSource.volume = _currentWindVolume;
+            _windSource.pitch = _currentWindPitch;
+        }
+
+        // =========================================================================
+        //  Public SFX API
+        // =========================================================================
+
+        public void PlayFootstep(Vector3 worldPos, bool isSprinting, bool isLocalPlayer, bool onStairs = false)
+        {
+            AudioClip clip = onStairs
+                ? PickRandomClip(_stairStepClips, ref _lastStairStepIndex)
+                : PickRandomClip(_footstepClips, ref _lastFootstepIndex);
+
+            if (clip == null) return;
+
+            float baseVol = isSprinting ? 0.34f : 0.24f;
+            if (onStairs) baseVol *= 1.15f;
+            if (!isLocalPlayer) baseVol *= 0.65f;
+
+            float pitch = isSprinting
+                ? Random.Range(1.02f, 1.12f)
+                : Random.Range(0.92f, 1.05f);
+
+            PlaySpatialSfx(clip, worldPos, baseVol, pitch, isLocalPlayer, maxDist: 14f);
+        }
+
+        public void PlayStairClimb(bool goingUp)
+        {
+            AudioClip clip = goingUp ? _stairClimbUpClip : _stairClimbDownClip;
+            if (clip == null) return;
+            float pitch = Random.Range(0.96f, 1.04f);
+            PlayLocalSfx(clip, 0.58f, pitch);
+        }
+
+        public void PlayGunshot(string weaponName, Vector3 worldPos, bool isLocalPlayer)
+        {
+            string w = string.IsNullOrEmpty(weaponName) ? "" : weaponName.ToLowerInvariant();
+            AudioClip clip;
+            float baseVol;
+            float pitchMin = 0.95f;
+            float pitchMax = 1.05f;
+
+            if (w.Contains("flamethrower") || w.Contains("flame"))
+            {
+                // Rate-limit flamethrower bursts so continuous spray sounds smooth, not choppy
+                if (Time.unscaledTime - _lastFlamethrowerSfxTime < 0.20f) return;
+                _lastFlamethrowerSfxTime = Time.unscaledTime;
+                clip = _gunFlamethrowerClip;
+                baseVol = 0.56f;
+                pitchMin = 0.92f;
+                pitchMax = 1.08f;
+            }
+            else if (w.Contains("crossbow") || w.Contains("bow"))
+            {
+                clip = _gunCrossbowClip;
+                baseVol = 0.48f;
+                pitchMin = 0.96f;
+                pitchMax = 1.06f;
+            }
+            else if (w.Contains("rocket") || w.Contains("launcher") || w.Contains("rpg"))
+            {
+                clip = _gunRocketClip;
+                baseVol = 0.78f;
+                pitchMin = 0.94f;
+                pitchMax = 1.04f;
+            }
+            else if (w.Contains("sniper"))
+            {
+                clip = _gunSniperClip;
+                baseVol = 0.76f;
+                pitchMin = 0.95f;
+                pitchMax = 1.03f;
+            }
+            else if (w.Contains("shotgun"))
+            {
+                clip = _gunShotgunClip;
+                baseVol = 0.74f;
+                pitchMin = 0.93f;
+                pitchMax = 1.04f;
+            }
+            else if (w.Contains("rifle") || w.Contains("ak") || w.Contains("assault") || w.Contains("m4") || w.Contains("carbine"))
+            {
+                clip = _gunRifleClip;
+                baseVol = 0.62f;
+                pitchMin = 0.95f;
+                pitchMax = 1.06f;
+            }
+            else if (w.Contains("smg") || w.Contains("uzi") || w.Contains("mp5"))
+            {
+                clip = _gunPistolClip;
+                baseVol = 0.54f;
+                pitchMin = 1.06f;
+                pitchMax = 1.18f;
+            }
+            else if (w.Contains("revolver"))
+            {
+                clip = _gunPistolClip;
+                baseVol = 0.66f;
+                pitchMin = 0.84f;
+                pitchMax = 0.92f;
+            }
+            else
+            {
+                clip = _gunPistolClip;
+                baseVol = 0.58f;
+            }
+
+            if (clip == null) return;
+            if (!isLocalPlayer) baseVol *= 0.80f;
+
+            PlaySpatialSfx(clip, worldPos, baseVol, Random.Range(pitchMin, pitchMax), isLocalPlayer, maxDist: 28f);
+        }
+
+        public void PlayDoorOpen(Vector3 worldPos, bool isLocalPlayer = true)
+        {
+            if (_doorOpenClip == null) return;
+            PlaySpatialSfx(_doorOpenClip, worldPos, 0.62f, Random.Range(0.95f, 1.05f), isLocalPlayer, maxDist: 16f);
+        }
+
+        public void PlayDoorClose(Vector3 worldPos, bool isLocalPlayer = true)
+        {
+            if (_doorCloseClip == null) return;
+            PlaySpatialSfx(_doorCloseClip, worldPos, 0.58f, Random.Range(0.94f, 1.06f), isLocalPlayer, maxDist: 16f);
+        }
+
+        public void PlayCraftComplete()
+        {
+            if (_craftCompleteClip == null) return;
+            PlayLocalSfx(_craftCompleteClip, 0.72f, Random.Range(0.96f, 1.04f));
+        }
+
+        // =========================================================================
+        //  Internal Voice Pool & Volume Helpers
+        // =========================================================================
+
+        private void PlayLocalSfx(AudioClip clip, float baseVolume, float pitch)
+        {
+            float vol = baseVolume * GetMasterVolume() * GetSfxVolume();
+            if (vol <= 0.002f) return;
+
+            AudioSource voice = AcquireVoice();
+            if (voice == null) return;
+            voice.panStereo = 0f;
+            voice.pitch = pitch;
+            voice.PlayOneShot(clip, Mathf.Clamp01(vol));
+        }
+
+        private void PlaySpatialSfx(AudioClip clip, Vector3 worldPos, float baseVolume, float pitch, bool isLocalPlayer, float maxDist)
+        {
+            float distGain = 1f;
+            float pan = 0f;
+
+            if (!isLocalPlayer)
+            {
+                Vector3 listenerPos = GetLocalListenerWorldPos();
+                Vector3 delta = worldPos - listenerPos;
+                delta.y = 0f;
+                float dist = delta.magnitude;
+                if (dist >= maxDist) return;
+
+                float t = 1f - (dist / Mathf.Max(0.1f, maxDist));
+                distGain = t * t; // Smooth natural quadratic rolloff
+                pan = Mathf.Clamp(delta.x / 10f, -0.75f, 0.75f);
+            }
+
+            float vol = baseVolume * distGain * GetMasterVolume() * GetSfxVolume();
+            if (vol <= 0.002f) return;
+
+            AudioSource voice = AcquireVoice();
+            if (voice == null) return;
+            voice.panStereo = pan;
+            voice.pitch = pitch;
+            voice.PlayOneShot(clip, Mathf.Clamp01(vol));
+        }
+
+        private AudioSource AcquireVoice()
+        {
+            if (_sfxVoices == null || _sfxVoices.Length == 0) return null;
+            AudioSource voice = _sfxVoices[_nextVoiceIndex];
+            _nextVoiceIndex = (_nextVoiceIndex + 1) % _sfxVoices.Length;
+            return voice;
+        }
+
+        private static Vector3 GetLocalListenerWorldPos()
+        {
+            PlayerController local = PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
+            if (local != null) return local.transform.position;
+            Camera cam = Camera.main;
+            return cam != null ? cam.transform.position : Vector3.zero;
+        }
+
+        private static AudioClip PickRandomClip(AudioClip[] clips, ref int lastIdx)
+        {
+            if (clips == null || clips.Length == 0) return null;
+            if (clips.Length == 1) return clips[0];
+
+            int idx = Random.Range(0, clips.Length);
+            if (idx == lastIdx) idx = (idx + 1) % clips.Length;
+            lastIdx = idx;
+            return clips[idx];
+        }
+
+        private static float GetMasterVolume()
+        {
+            if (SettingManager.Instance != null) return SettingManager.Instance.MasterVolume;
+            return PlayerPrefs.GetFloat(SettingManager.PrefMasterVolume, SettingManager.DefaultMasterVolume);
+        }
+
+        private static float GetSfxVolume()
+        {
+            if (SettingManager.Instance != null) return SettingManager.Instance.SfxVolume;
+            return PlayerPrefs.GetFloat(SettingManager.PrefSfxVolume, SettingManager.DefaultSfxVolume);
+        }
+
+        private static float GetAmbientVolume()
+        {
+            if (SettingManager.Instance != null) return SettingManager.Instance.BgmVolume;
+            return PlayerPrefs.GetFloat(SettingManager.PrefBgmVolume, SettingManager.DefaultBgmVolume);
+        }
+    }
+}

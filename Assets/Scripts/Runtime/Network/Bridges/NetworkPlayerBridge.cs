@@ -182,6 +182,9 @@ namespace TheLastEmpire.Network
             {
                 shooter.PlayRemoteShootAnimation();
             }
+
+            // Co-op remote teammate gunshot SFX (distance-attenuated in same stage/interior)
+            GameAudioManager.Instance?.PlayGunshot(payload.weaponName, payload.spawnPosition, isLocalPlayer: false);
             int pellets = Mathf.Max(1, payload.pelletCount);
             float spread = Mathf.Max(0f, payload.spreadAngle);
             string visualId = string.IsNullOrEmpty(payload.visualId) ? "Bullet" : payload.visualId;
