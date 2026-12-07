@@ -461,13 +461,15 @@ namespace TheLastEmpire
 
         public void PlayCycloneSpinPulse(Vector3 worldPos, bool isLocalPlayer, int pulseIndex = 0)
         {
-            AudioClip clip = PickRandomClip(_cycloneSpinClips, ref _lastCycloneIndex);
+            // Play the exact baseball-bat swing sound rapidly back-to-back during Cyclone Swing
+            AudioClip clip = PickRandomClip(_meleeBluntSwingClips, ref _lastBluntSwingIndex);
+            if (clip == null) clip = PickRandomClip(_cycloneSpinClips, ref _lastCycloneIndex);
             if (clip == null) return;
 
-            // Energetic rising pitch progression across spin pulses
-            float basePitch = 0.94f + Mathf.Clamp(pulseIndex, 0, 5) * 0.035f;
-            float pitch = basePitch + Random.Range(-0.03f, 0.03f);
-            float baseVol = isLocalPlayer ? 0.64f : 0.48f;
+            // Subtle alternating lively pitch so rapid swings sound continuous & natural
+            float alt = (pulseIndex % 2 == 0) ? 0.98f : 1.07f;
+            float pitch = alt + Random.Range(-0.025f, 0.025f);
+            float baseVol = isLocalPlayer ? 0.56f : 0.42f;
             PlaySpatialSfx(clip, worldPos, baseVol, pitch, isLocalPlayer, maxDist: 18f);
         }
 

@@ -35,6 +35,8 @@ namespace TheLastEmpire
         private Material _remoteFlashlightConeMat;
         private SpriteRenderer _remoteCycloneRing;
         private float _remoteCyclonePulseTimer = 0f;
+        private float _remoteCycloneSfxTimer = 0f;
+        private int _remoteCycloneSfxIndex = 0;
         private float _remoteCycloneYaw = 0f;
 
         public const byte AbilityVisualGrapple = 1;
@@ -533,16 +535,24 @@ namespace TheLastEmpire
 
                 _remoteCycloneYaw += Time.deltaTime * 720f;
                 _remoteCyclonePulseTimer -= Time.deltaTime;
+                _remoteCycloneSfxTimer -= Time.deltaTime;
+                if (_remoteCycloneSfxTimer <= 0f)
+                {
+                    _remoteCycloneSfxTimer = 0.16f;
+                    GameAudioManager.Instance?.PlayCycloneSpinPulse(transform.position, isLocalPlayer: false, _remoteCycloneSfxIndex);
+                    _remoteCycloneSfxIndex++;
+                }
                 if (_remoteCyclonePulseTimer <= 0f)
                 {
                     _remoteCyclonePulseTimer = pulseInterval;
                     StylizedMeleeSlashVfx.SpawnWhirlwindPulse(transform, cycloneRadius, _remoteCycloneYaw, Mathf.Max(0.22f, pulseInterval * 1.15f));
-                    GameAudioManager.Instance?.PlayCycloneSpinPulse(transform.position, isLocalPlayer: false);
                 }
             }
             else
             {
                 _remoteCyclonePulseTimer = 0f;
+                _remoteCycloneSfxTimer = 0f;
+                _remoteCycloneSfxIndex = 0;
                 if (_remoteCycloneRing != null && _remoteCycloneRing.gameObject.activeSelf)
                 {
                     _remoteCycloneRing.gameObject.SetActive(false);

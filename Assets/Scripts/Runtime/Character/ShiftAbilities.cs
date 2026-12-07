@@ -1065,6 +1065,7 @@ namespace TheLastEmpire
         private float _spinTimer = 0f;
         private float _cooldownTimer = 0f;
         private float _hitTimer = 0f;
+        private float _swingSfxTimer = 0f;
         private int _spinPulseCount = 0;
         private LineRenderer _whirlwindRing;
         private SpriteRenderer _whirlwindHitboxSprite;
@@ -1087,6 +1088,7 @@ namespace TheLastEmpire
             _spinTimer = (_player.ActiveCharacterData != null) ? _player.ActiveCharacterData.cycloneDuration : 1.2f;
             _cooldownTimer = CooldownDuration;
             _hitTimer = 0f;
+            _swingSfxTimer = 0f;
             _spinPulseCount = 0;
 
             CreateWhirlwindVisual();
@@ -1108,6 +1110,7 @@ namespace TheLastEmpire
             {
                 _spinTimer -= Time.deltaTime;
                 _hitTimer -= Time.deltaTime;
+                _swingSfxTimer -= Time.deltaTime;
 
                 float radius = (_player.ActiveCharacterData != null) ? _player.ActiveCharacterData.cycloneRadius : 2.4f;
                 float dpsHit = (_player.ActiveCharacterData != null) ? _player.ActiveCharacterData.cycloneDamagePerHit : 22f;
@@ -1116,6 +1119,13 @@ namespace TheLastEmpire
 
                 _visualRotationAngle += Time.deltaTime * 720f;
                 UpdateWhirlwindVisual(radius);
+
+                if (_swingSfxTimer <= 0f)
+                {
+                    _swingSfxTimer = 0.16f;
+                    GameAudioManager.Instance?.PlayCycloneSpinPulse(_player.transform.position, !_player.IsRemotePlayer, _spinPulseCount);
+                    _spinPulseCount++;
+                }
 
                 if (_hitTimer <= 0f)
                 {
@@ -1138,8 +1148,6 @@ namespace TheLastEmpire
             Vector3 center = _player.transform.position;
 
             StylizedMeleeSlashVfx.SpawnWhirlwindPulse(_player.transform, radius, _visualRotationAngle, Mathf.Max(0.22f, _hitTimer * 1.15f));
-            GameAudioManager.Instance?.PlayCycloneSpinPulse(center, !_player.IsRemotePlayer, _spinPulseCount);
-            _spinPulseCount++;
 
             bool hitAnyEnemy = false;
             Collider[] hits = Physics.OverlapSphere(center, radius);
