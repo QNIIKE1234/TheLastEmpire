@@ -82,9 +82,12 @@ Shader "Custom/WeatheredWorldLit"
                 half _DamageStrength;
             CBUFFER_END
 
+            // Fast trig-free ALU hash (zero sin() overhead, no GPU precision banding)
             float WeatherHash(float2 p)
             {
-                return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+                float3 p3 = frac(float3(p.xyx) * 0.1031);
+                p3 += dot(p3, p3.yzx + 33.33);
+                return frac((p3.x + p3.y) * p3.z);
             }
 
             float WeatherNoise(float2 p)
@@ -99,11 +102,10 @@ Shader "Custom/WeatheredWorldLit"
                 return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
             }
 
+            // Single-tap pseudo-3D noise (cuts per-pixel ALU in half vs dual-plane 3D noise)
             float WeatherNoise3D(float3 p)
             {
-                float nXY = WeatherNoise(p.xy + float2(p.z * 0.73, p.z * 1.19));
-                float nXZ = WeatherNoise(p.xz + float2(p.y * 0.91, -p.y * 0.67));
-                return nXY * 0.5 + nXZ * 0.5;
+                return WeatherNoise(p.xz + float2(p.y * 0.83, -p.y * 0.61));
             }
 
             Varyings vert(Attributes input)
@@ -137,63 +139,55 @@ Shader "Custom/WeatheredWorldLit"
                 half lum = dot(albedo, half3(0.299, 0.587, 0.114));
                 albedo = lerp(albedo, half3(lum, lum, lum), saturate(_DesaturateAmount));
 
-                // 2. Procedural World-Space Aging (unique per world coordinate — identical prefabs never look cloned!)
+                // 2. Procedural World-Space Aging (optimized: 4 fast ALU noise taps reused across all layers!)
                 half wStr = saturate(_WeatheringStrength);
                 if (wStr > 0.001)
                 {
-                    float macroN = WeatherNoise3D(posWS * 0.42 + float3(3.1, 1.7, 7.4));
-                    float medN   = WeatherNoise3D(posWS * 1.45 + float3(11.2, 5.8, 2.3));
-                    float fineN  = WeatherNoise3D(posWS * 4.20 + float3(19.7, 3.3, 14.1));
-                    float grunge = macroN * 0.55 + medN * 0.30 + fineN * 0.15;
+                    half macroN = (half)WeatherNoise3D(posWS * 0.42 + float3(3.1, 1.7, 7.4));
+                    half medN   = (half)WeatherNoise3D(posWS * 1.45 + float3(11.2, 5.8, 2.3));
+                    half fineN  = (half)WeatherNoise3D(posWS * 3.80 + float3(19.7, 3.3, 14.1));
+                    half grunge = macroN * 0.55h + medN * 0.30h + fineN * 0.15h;
 
                     // 2a. Subtle tonal age blotching & micro-wear across entire surface
-                    albedo *= lerp(0.84, 1.06, grunge);
+                    albedo *= lerp(0.84h, 1.06h, grunge);
 
                     // 2b. Ground-up mud, soot & creeping moss stain along building bases / vehicle wheels
                     float dirtH = max(0.15, _GroundDirtHeight);
-                    float heightFactor = 1.0 - smoothstep(0.0, dirtH, posWS.y + (medN - 0.5) * 0.38);
-                    half3 groundGrimeCol = lerp(half3(0.19, 0.17, 0.14), half3(0.22, 0.27, 0.15), smoothstep(0.50, 0.82, macroN));
+                    half heightFactor = (half)(1.0 - smoothstep(0.0, dirtH, posWS.y + (medN - 0.5) * 0.38));
+                    half3 groundGrimeCol = lerp(half3(0.19, 0.17, 0.14), half3(0.22, 0.27, 0.15), smoothstep(0.50h, 0.82h, macroN));
                     albedo = lerp(albedo, groundGrimeCol, heightFactor * _GroundDirtStrength * wStr);
 
                     // 2c. Vertical rain-water grime streaks on walls & side panels
-                    float wallMask = 1.0 - smoothstep(0.35, 0.72, abs(normalWS.y));
-                    float streakCoord = (posWS.x + posWS.z) * 2.6;
-                    float streakNoise = WeatherNoise(float2(streakCoord, posWS.y * 0.28 + 4.5));
-                    float streakMask = smoothstep(0.56, 0.86, streakNoise) * wallMask * (0.45 + 0.55 * medN);
-                    albedo *= (1.0 - streakMask * _StreakStrength * 0.42 * wStr);
+                    half wallMask = (half)(1.0 - smoothstep(0.35, 0.72, abs(normalWS.y)));
+                    half streakNoise = (half)WeatherNoise(float2((posWS.x + posWS.z) * 2.6, posWS.y * 0.28 + 4.5));
+                    half streakMask = smoothstep(0.56h, 0.86h, streakNoise) * wallMask * (0.45h + 0.55h * medN);
+                    albedo *= (1.0h - streakMask * _StreakStrength * 0.42h * wStr);
 
                     // 2d. Top-facing roof / hood weathered dust & dry moss-lichen accumulation
-                    float topMask = smoothstep(0.52, 0.88, normalWS.y);
-                    float dustPatch = smoothstep(0.42, 0.78, macroN * 0.65 + fineN * 0.35);
-                    half3 topDustCol = lerp(half3(0.44, 0.41, 0.35), half3(0.31, 0.36, 0.22), smoothstep(0.62, 0.85, medN));
+                    half topMask = (half)smoothstep(0.52, 0.88, normalWS.y);
+                    half dustPatch = smoothstep(0.42h, 0.78h, macroN * 0.65h + fineN * 0.35h);
+                    half3 topDustCol = lerp(half3(0.44, 0.41, 0.35), half3(0.31, 0.36, 0.22), smoothstep(0.62h, 0.85h, medN));
                     albedo = lerp(albedo, topDustCol, topMask * dustPatch * _TopDustStrength * wStr);
 
-                    // 2e. Organic rust & chipped paint patches
-                    float rustNoise = WeatherNoise3D(posWS * 1.15 + float3(27.3, 9.1, 41.6)) * 0.64 + fineN * 0.36;
-                    float rustMask = smoothstep(0.56, 0.80, rustNoise);
+                    // 2e. Organic rust patches (reusing inverted macro + med + fine — zero extra noise taps!)
+                    half rustNoise = (1.0h - macroN) * 0.48h + medN * 0.32h + fineN * 0.20h;
+                    half rustMask = smoothstep(0.56h, 0.80h, rustNoise);
                     half3 rustCol = lerp(half3(0.32, 0.14, 0.07), half3(0.54, 0.25, 0.10), fineN);
                     albedo = lerp(albedo, rustCol, saturate(rustMask * _RustStrength * wStr));
 
-                    // 2f. Chipped primer, dark scorch/soot blotches & fine battle scratches (especially strong on vehicles)
+                    // 2f. Chipped primer, dark scorch/soot blotches & fine battle scratches (reused noise, ultra-cheap)
                     half dmgStr = saturate(_DamageStrength) * wStr;
-                    if (dmgStr > 0.001)
+                    if (dmgStr > 0.001h)
                     {
-                        // Soot & oil scorch patches
-                        float scorchN = WeatherNoise3D(posWS * 0.85 + float3(53.2, 17.9, 8.4)) * 0.65 + medN * 0.35;
-                        float scorchMask = smoothstep(0.60, 0.86, scorchN);
-                        albedo = lerp(albedo, albedo * half3(0.34, 0.31, 0.29), scorchMask * dmgStr * 0.72);
+                        half scorchMask = smoothstep(0.62h, 0.86h, macroN * 0.55h + (1.0h - medN) * 0.45h);
+                        albedo = lerp(albedo, albedo * half3(0.34, 0.31, 0.29), scorchMask * dmgStr * 0.72h);
 
-                        // Chipped paint exposing dull primer / rusted steel near upper creases & hoods
-                        float chipN = WeatherNoise3D(posWS * 3.10 + float3(71.4, 29.1, 13.7));
-                        float chipEdge = smoothstep(0.66, 0.82, chipN) * smoothstep(0.35, 0.75, macroN);
-                        half3 chipCol = lerp(half3(0.28, 0.26, 0.24), half3(0.42, 0.21, 0.11), fineN);
-                        albedo = lerp(albedo, chipCol, chipEdge * dmgStr * 0.65);
+                        half chipEdge = smoothstep(0.66h, 0.84h, fineN) * smoothstep(0.35h, 0.75h, macroN);
+                        half3 chipCol = lerp(half3(0.28, 0.26, 0.24), half3(0.42, 0.21, 0.11), medN);
+                        albedo = lerp(albedo, chipCol, chipEdge * dmgStr * 0.65h);
 
-                        // Fine diagonal surface scrape lines
-                        float scrapeCoord = (posWS.x * 1.9 - posWS.z * 1.7 + posWS.y * 2.4) * 3.8;
-                        float scrapeLine = WeatherNoise(float2(scrapeCoord, (posWS.x + posWS.z) * 0.9 + 12.3));
-                        float scrapeMask = smoothstep(0.84, 0.94, scrapeLine) * smoothstep(0.45, 0.78, medN);
-                        albedo = lerp(albedo, half3(0.48, 0.45, 0.42), scrapeMask * dmgStr * 0.55);
+                        half scrapeMask = smoothstep(0.80h, 0.93h, streakNoise * 0.6h + fineN * 0.4h) * smoothstep(0.45h, 0.78h, medN);
+                        albedo = lerp(albedo, half3(0.48, 0.45, 0.42), scrapeMask * dmgStr * 0.55h);
                     }
                 }
 

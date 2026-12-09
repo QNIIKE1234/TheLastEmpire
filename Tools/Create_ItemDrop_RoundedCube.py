@@ -319,7 +319,7 @@ def render_preview(verts, normals, uvs, quads):
 
 
 if __name__ == "__main__":
-    verts, normals, uvs, quads = build_rounded_cube_data(subdiv=10, p=3.8, half_size=0.5)
+    verts, normals, uvs, quads = build_rounded_cube_data(subdiv=6, p=3.8, half_size=0.5)
     write_obj(OBJ_PATH, verts, normals, uvs, quads)
     write_meta(META_PATH, ITEM_DROP_GUID)
     render_preview(verts, normals, uvs, quads)

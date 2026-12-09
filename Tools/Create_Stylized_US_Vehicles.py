@@ -104,7 +104,7 @@ class VehicleBuilder:
         min_dim = min(abs(sx), abs(sy), abs(sz))
         if min_dim >= 0.012:
             eff_bevel = min(max(bevel * 3.0, min_dim * 0.20), min_dim * 0.34, 0.20)
-            segs = 3 if min_dim >= 0.10 else (2 if min_dim >= 0.035 else 1)
+            segs = 2 if min_dim >= 0.16 else 1
             bmesh.ops.bevel(
                 src,
                 geom=list(src.edges),
@@ -135,7 +135,7 @@ class VehicleBuilder:
                 geom=list(src.edges),
                 offset=eff_bevel,
                 offset_type="OFFSET",
-                segments=3,
+                segments=2,
                 profile=0.5,
                 affect="EDGES",
                 clamp_overlap=True,
@@ -160,7 +160,7 @@ class VehicleBuilder:
                 geom=cap_edges,
                 offset=cap_bevel,
                 offset_type="OFFSET",
-                segments=3,
+                segments=2,
                 profile=0.5,
                 affect="EDGES",
                 clamp_overlap=True,
@@ -170,15 +170,15 @@ class VehicleBuilder:
 
     def wheel(self, x, y, radius=0.38, width=0.26):
         """Chunky stylized tire + silver alloy rim + hub bolt."""
-        self.cyl((x, y, radius), radius, width, RUBBER, segs=20, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((x, y, radius), radius, width, RUBBER, segs=16, rot=(0.0, math.pi * 0.5, 0.0))
         sgn = 1.0 if x >= 0 else -1.0
-        self.cyl((x + sgn * (width * 0.25), y, radius), radius * 0.56, width * 0.62, SILVER, segs=16, rot=(0.0, math.pi * 0.5, 0.0))
-        self.cyl((x + sgn * (width * 0.45), y, radius), radius * 0.20, width * 0.30, IRON_DARK, segs=12, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((x + sgn * (width * 0.25), y, radius), radius * 0.56, width * 0.62, SILVER, segs=14, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((x + sgn * (width * 0.45), y, radius), radius * 0.20, width * 0.30, IRON_DARK, segs=10, rot=(0.0, math.pi * 0.5, 0.0))
 
     def moto_wheel(self, y, radius=0.36, width=0.18):
-        self.cyl((0.0, y, radius), radius, width, RUBBER, segs=20, rot=(0.0, math.pi * 0.5, 0.0))
-        self.cyl((0.0, y, radius), radius * 0.58, width * 1.08, SILVER, segs=16, rot=(0.0, math.pi * 0.5, 0.0))
-        self.cyl((0.0, y, radius), radius * 0.20, width * 1.24, IRON_DARK, segs=12, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((0.0, y, radius), radius, width, RUBBER, segs=16, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((0.0, y, radius), radius * 0.58, width * 1.08, SILVER, segs=14, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((0.0, y, radius), radius * 0.20, width * 1.24, IRON_DARK, segs=10, rot=(0.0, math.pi * 0.5, 0.0))
 
     def lightbar(self, center_z, y, width=0.92):
         self.box((0.0, y, center_z - 0.04), (width + 0.08, 0.26, 0.08), IRON_DARK, bevel=0.015)

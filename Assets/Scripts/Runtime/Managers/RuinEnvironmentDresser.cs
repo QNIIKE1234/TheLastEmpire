@@ -41,6 +41,7 @@ namespace TheLastEmpire
             = new Dictionary<(Material, WeatheringProfile), Material>();
         private static readonly Dictionary<Material, Material> s_OriginalMatByWeathered
             = new Dictionary<Material, Material>();
+        private static readonly List<Renderer> s_TempRenderers = new List<Renderer>(64);
 
         private sealed class RuntimeMeshDisposer : MonoBehaviour
         {
@@ -967,10 +968,11 @@ namespace TheLastEmpire
 
         private static void ApplyWorldWeatheringToObjectTree(Transform root, WeatheringProfile profile)
         {
-            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
+            s_TempRenderers.Clear();
+            root.GetComponentsInChildren(true, s_TempRenderers);
+            for (int i = 0; i < s_TempRenderers.Count; i++)
             {
-                Renderer r = renderers[i];
+                Renderer r = s_TempRenderers[i];
                 if (r == null || r is ParticleSystemRenderer || r is SpriteRenderer || r is LineRenderer) continue;
                 if (r.name.IndexOf("DoorWarp", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
 
@@ -996,6 +998,7 @@ namespace TheLastEmpire
                     r.sharedMaterials = mats;
                 }
             }
+            s_TempRenderers.Clear();
         }
 
         private static bool ShouldWeatherMaterial(Material mat)
@@ -1521,10 +1524,11 @@ namespace TheLastEmpire
         private static void RestoreOriginalMaterialsOnContainer(Transform envContainer)
         {
             if (envContainer == null || s_OriginalMatByWeathered.Count == 0) return;
-            Renderer[] renderers = envContainer.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
+            s_TempRenderers.Clear();
+            envContainer.GetComponentsInChildren(true, s_TempRenderers);
+            for (int i = 0; i < s_TempRenderers.Count; i++)
             {
-                Renderer r = renderers[i];
+                Renderer r = s_TempRenderers[i];
                 if (r == null) continue;
                 Material[] mats = r.sharedMaterials;
                 if (mats == null || mats.Length == 0) continue;
@@ -1540,6 +1544,7 @@ namespace TheLastEmpire
                 }
                 if (changed) r.sharedMaterials = mats;
             }
+            s_TempRenderers.Clear();
         }
 
         private static Material GetOrCreateWeatheredMaterial(Material src, WeatheringProfile profile)

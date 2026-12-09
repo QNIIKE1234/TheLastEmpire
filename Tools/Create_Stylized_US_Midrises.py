@@ -110,7 +110,7 @@ class MidriseBuilder:
         min_dim = min(abs(sx), abs(sy), abs(sz))
         if min_dim >= 0.015:
             eff_bevel = min(max(bevel * 3.5, min_dim * 0.14), min_dim * 0.28, 0.24)
-            segs = 3 if min_dim >= 0.16 else (2 if min_dim >= 0.05 else 1)
+            segs = 2 if min_dim >= 0.22 else 1
             bmesh.ops.bevel(
                 src,
                 geom=list(src.edges),
@@ -139,7 +139,7 @@ class MidriseBuilder:
                 geom=list(src.edges),
                 offset=eff_bevel,
                 offset_type="OFFSET",
-                segments=3,
+                segments=2,
                 profile=0.5,
                 affect="EDGES",
                 clamp_overlap=True,
