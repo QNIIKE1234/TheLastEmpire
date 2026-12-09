@@ -31396,6 +31396,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8f4b2e71c9d34a62b51e83a90c4f7d21, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TheLastEmpire.Runtime::TheLastEmpire.GuideBookUI
+  hudToggleButton: {fileID: 0}
+  modalRoot: {fileID: 0}
+  backdropCloseButton: {fileID: 0}
+  closeButton: {fileID: 0}
+  searchInput: {fileID: 0}
+  resultCountText: {fileID: 0}
+  tabButtons:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  applyTabSelectionColors: 1
+  tabIdleColor: {r: 0.2, g: 0.14, b: 0.28, a: 1}
+  tabActiveColor: {r: 0.95, g: 0.76, b: 0.24, a: 1}
+  tabIdleTextColor: {r: 0.98, g: 0.95, b: 0.88, a: 1}
+  tabActiveTextColor: {r: 0.12, g: 0.08, b: 0.16, a: 1}
+  scrollRect: {fileID: 0}
+  contentRect: {fileID: 0}
+  cardTemplate: {fileID: 0}
+  tintCardAccentBar: 1
 --- !u!1 &713526376
 GameObject:
   m_ObjectHideFlags: 0
