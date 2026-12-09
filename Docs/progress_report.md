@@ -1,7 +1,32 @@
 # บันทึกความคืบหน้าการพัฒนาโครงการ (The Last Empire / Junk Cyclone Crisis)
 
-**วันที่บันทึกล่าสุด**: 9 ธันวาคม 2026  
-**สถานะ Git**: `main` (Synced ล่าสุด: ระบบ Interactive Tutorial + `NotificationHUD` + ด่าน Tutorial 3×3, แก้ซิงค์ Co-op ปัด/สะท้อนกระสุนครบทั้ง Melee / Shift `CycloneSwing` / `UnstoppableCharge` + ซิงค์กระสุนหุ่นยนต์ `RobotAI`, แก้บั๊กเพื่อนออกห้องแล้วเข้าใหม่เห็น NPC เริ่มต้น 2 ตัว, ซ่อนชื่อ/เลือดศัตรูนอกระยะมองเห็นตอนกลางคืน & ผ่าน Compile Check ทั้ง Win64/WebGL)  
+**วันที่บันทึกล่าสุด**: 10 ธันวาคม 2026  
+**สถานะ Git**: `main` (Synced ล่าสุด: อัปเกรดโมเดลบ้าน/ตึก/แลนด์มาร์ก/พร็อพ/รถ/เฟอร์นิเจอร์เป็นขอบมนเนียน + Weighted Normals, เปลี่ยน Item Drop เป็นลูกบาศก์มน Superellipsoid (`432 tris`), แก้ Material ชมพู `Building_StorageCrate.prefab`, แก้บั๊ก Shader `WeatheredWorldLit` + สุ่มรถมอม 30% / ปกติ 70% แบบ Deterministic ซิงค์ Co-op 100%, และ Optimize Shader ALU & Polygon รวมลด ~45–64%)  
+
+---
+
+## 38. ยกเครื่องโมเดลขอบมน (Bevel + Weighted Normals) + Item Drop ทรงลูกบาศก์มน + แก้ Shader `WeatheredWorldLit` & สุ่มรถมอม 30% ซิงค์ Co-op + Optimize GPU/Poly/GC
+- **สคริปต์ & แอสเซ็ตที่เกี่ยวข้อง**:
+  - โมเดลบ้าน ตึก แลนด์มาร์ก พร็อพ รถ & เฟอร์นิเจอร์ขอบมน (Export ทับที่เดิมคงชื่อ Mesh/Material ไม่หลุด Prefab):
+    - [`Create_Stylized_US_Houses.py`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Tools/Create_Stylized_US_Houses.py), [`Create_Stylized_US_Midrises.py`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Tools/Create_Stylized_US_Midrises.py), [`Create_Stylized_US_Landmarks.py`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Tools/Create_Stylized_US_Landmarks.py), [`Create_Stylized_US_Props.py`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Tools/Create_Stylized_US_Props.py), [`Create_Stylized_US_Vehicles.py`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Tools/Create_Stylized_US_Vehicles.py), [`Create_Apocalypse_Environment.py`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Tools/Create_Apocalypse_Environment.py), [`Create_LowPoly_Furniture_30.py`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Tools/Create_LowPoly_Furniture_30.py)
+  - Item Drop ทรงลูกบาศก์มนกลม & แก้กล่องเก็บของสีชมพู:
+    - [`Create_ItemDrop_RoundedCube.py`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Tools/Create_ItemDrop_RoundedCube.py) → [`ItemDrop_RoundedCube.obj`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/GeneratedModels/ItemDrop_RoundedCube.obj), [`ItemPrefabs.prefab`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Resources_Addressable/Prefabs/Item/ItemPrefabs.prefab), [`Building_StorageCrate.prefab`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Resources_Addressable/Prefabs/Building/Building_StorageCrate.prefab)
+  - Shader ความเก่า/สนิม/รอยถลอก & ระบบสุ่มรถมอม 30% ซิงค์ Co-op + Optimize:
+    - [`WeatheredWorldLit.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/WeatheredWorldLit.shader), [`RuinEnvironmentDresser.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Managers/RuinEnvironmentDresser.cs)
+  - สรุปรายละเอียดประจำวัน: [`work-summary-2026-12-10.md`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Docs/work-summary-2026-12-10.md)
+- **รายละเอียดการพัฒนา**:
+  1. **อัปเกรดขอบมนทุกชุดโมเดล (Bevel + Smooth Shading + Weighted Normals)**:
+     - ปรับ Generator บ้าน (14), ตึก (7), แลนด์มาร์ก (17), พร็อพ & อนุสาวรีย์ (15), ชุด Apocalypse (28), รถ & มอเตอร์ไซค์ (13), และเฟอร์นิเจอร์ (30) ให้ใช้ Bevel แบบสัดส่วนพร้อม `WEIGHTED_NORMAL` และคงชื่อ Mesh/Material เดิมครบทุกตัวเพื่อให้ Prefab ใน Unity อัปเดตอัตโนมัติ (ตรวจสอบแกน Y-up และ Material slot ครบทุกชุด พร้อมคืน `Assets/GeneratedBaseItems/` ที่สคริปต์เก่าเป็น Z-up กลับให้ตรงสมบูรณ์)
+     - เพิ่มดีเทลรถเก่าพังบนโมเดล 3D (กันชน/แร็คเอียงเล็กน้อย, ฝากระโปรงแง้ม, รอยร้าวกระจกหน้า, ไฟหน้าซ้ายแตก, กระจกมองข้างหาย 1 ข้าง) โดยไม่เพิ่ม Material slot ใหม่
+  2. **Item Drop ทรงลูกบาศก์มนกลม & แก้ `Building_StorageCrate.prefab` สีชมพู**:
+     - สร้าง [`ItemDrop_RoundedCube.obj`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/GeneratedModels/ItemDrop_RoundedCube.obj) ทรง Superellipsoid (`p = 3.8`, ขนาด `1×1×1`, Smooth Analytic Normals, UV 6 ด้านตั้งตรงไม่กลับด้าน) ผูกเข้า [`ItemPrefabs.prefab`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Resources_Addressable/Prefabs/Item/ItemPrefabs.prefab) ด้วย GUID คงที่ — ซิงค์ทั้ง Host & Client ผ่าน `NetworkLootManager`
+     - แก้ [`Building_StorageCrate.prefab`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Resources_Addressable/Prefabs/Building/Building_StorageCrate.prefab) ที่เดิมเป็น Cube เปล่า Material ว่าง (`{fileID: 0}`) ไปใช้ลังไม้ `11_Wooden_Storage_Crate.fbx` พร้อม Material ครบ 10 ช่อง
+  3. **แก้บั๊ก Shader `WeatheredWorldLit` + สุ่มรถมอม 30% / ปกติ 70% (Co-op Synced 100%)**:
+     - ลบอักษรไทย `ทร` ที่ติดอยู่บรรทัดแรกของ [`WeatheredWorldLit.shader`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Shaders/WeatheredWorldLit.shader) (ต้นเหตุที่ทำให้ระบบสนิม/โคลน/ฝุ่นไม่ทำงานทั้งเกม) และเพิ่มเลเยอร์ `_DamageStrength` (คราบเขม่า, สีถลอก, รอยขูดขีด)
+     - เพิ่ม `IsDeterministicWornVehicle(stageSeed, worldPos)` และ `WeatheringProfile.VehicleClean` ใน [`RuinEnvironmentDresser.cs`](file:///d:/Unity%20Game%20Project/Eruption/TheLastEmpire/TheLastEmpire/Assets/Scripts/Runtime/Managers/RuinEnvironmentDresser.cs) สุ่มรถมอม **30%** และรถสะอาดปกติ **70%** (รถปกติยังรับฝนเปียก/หิมะได้) โดยคำนวณจาก `stage.stageSeed` + พิกัดจอด (0 Network packets, ตรงกัน 100% ระหว่าง Host & Client และเรียก `RestoreOriginalMaterialsOnContainer` ก่อนทุกด่านเพื่อรองรับรถที่ถูก Pool ข้ามด่าน)
+  4. **Performance Optimization (GPU Shader + Polygon + GC)**:
+     - เปลี่ยน `WeatherHash` เป็น ALU ล้วนไร้ `sin()` + ลด Noise taps จาก **15 → 4 taps/pixel** (ลดโหลด Fragment Shader ~8 เท่า)
+     - ลด Polygon ของตึก/บ้าน/รถ/Item Drop ลง **44–64%** (`Stylized_Apoc_Building_01`: `20,376 → 8,936 tris`, `Suburban_B`: `12,344 → 5,048 tris`, `Police_SUV`: `9,352 → 5,208 tris`, `ItemDrop_RoundedCube`: `1,200 → 432 tris`) และใช้ `List<Renderer>` กลางลด GC Alloc ตอนเปลี่ยนด่าน
 
 ---
 
