@@ -160,6 +160,34 @@ namespace TheLastEmpire
                     rb.linearVelocity = new Vector3(_chargeDir.x * speed, 0f, _chargeDir.z * speed);
                 }
 
+                // Deflect incoming enemy projectiles during Unstoppable Charge (synced across Co-op)
+                if (!_player.IsRemotePlayer)
+                {
+                    Collider[] projHits = Physics.OverlapSphere(_player.transform.position, 1.9f, ~0, QueryTriggerInteraction.Collide);
+                    for (int i = 0; i < projHits.Length; i++)
+                    {
+                        Collider h = projHits[i];
+                        if (h == null) continue;
+                        Projectile proj = h.GetComponent<Projectile>() ?? h.GetComponentInParent<Projectile>();
+                        if (proj != null && proj.gameObject.activeInHierarchy && proj.IsEnemyShot)
+                        {
+                            Vector3 projPos = proj.transform.position;
+                            Vector3 incomingDir = proj.transform.forward;
+                            incomingDir.y = 0f;
+                            if (incomingDir.sqrMagnitude > 0.0001f) incomingDir.Normalize();
+                            else incomingDir = Vector3.forward;
+
+                            Vector3 away = projPos - _player.transform.position;
+                            away.y = 0f;
+                            if (away.sqrMagnitude < 0.01f) away = _chargeDir;
+                            away.Normalize();
+
+                            proj.Deflect(away, _player.gameObject);
+                            TheLastEmpire.Network.NetworkPlayerBridge.BroadcastLocalProjectileDeflect(projPos, incomingDir, away);
+                        }
+                    }
+                }
+
                 // Check collisions with enemies in frontal cone (hit each enemy cleanly once per charge)
                 Collider[] hits = Physics.OverlapSphere(_player.transform.position, 1.8f);
                 foreach (var h in hits)
@@ -1180,28 +1208,30 @@ namespace TheLastEmpire
 
         private void DeflectEnemyProjectiles(float radius)
         {
-            if (_player == null) return;
+            if (_player == null || _player.IsRemotePlayer) return;
             Vector3 center = _player.transform.position;
 
-            Collider[] hits = Physics.OverlapSphere(center, radius);
+            Collider[] hits = Physics.OverlapSphere(center, radius, ~0, QueryTriggerInteraction.Collide);
             foreach (var h in hits)
             {
                 if (h == null) continue;
                 Projectile proj = h.GetComponent<Projectile>() ?? h.GetComponentInParent<Projectile>();
-                if (proj != null && proj.gameObject.activeInHierarchy)
+                if (proj != null && proj.gameObject.activeInHierarchy && proj.IsEnemyShot)
                 {
-                    if (proj.Owner != _player.gameObject)
-                    {
-                        Vector3 away = (proj.transform.position - center).normalized;
-                        if (away.sqrMagnitude < 0.01f) away = -proj.transform.forward;
-                        proj.Deflect(away, _player.gameObject);
-                        GameAudioManager.Instance?.PlayBulletDeflect(proj.transform.position, !_player.IsRemotePlayer);
+                    Vector3 projPos = proj.transform.position;
+                    Vector3 incomingDir = proj.transform.forward;
+                    incomingDir.y = 0f;
+                    if (incomingDir.sqrMagnitude > 0.0001f) incomingDir.Normalize();
+                    else incomingDir = Vector3.forward;
 
-                        if (ObjectPoolManager.Instance != null)
-                        {
-                            ObjectPoolManager.Instance.SpawnFromPool("PistolFlash", proj.transform.position, Quaternion.identity);
-                        }
-                    }
+                    Vector3 away = projPos - center;
+                    away.y = 0f;
+                    if (away.sqrMagnitude < 0.01f) away = -incomingDir;
+                    away.Normalize();
+
+                    proj.Deflect(away, _player.gameObject);
+                    GameAudioManager.Instance?.PlayBulletDeflect(projPos, !_player.IsRemotePlayer);
+                    TheLastEmpire.Network.NetworkPlayerBridge.BroadcastLocalProjectileDeflect(projPos, incomingDir, away);
                 }
             }
         }

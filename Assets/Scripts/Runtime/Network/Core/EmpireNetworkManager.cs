@@ -2313,8 +2313,15 @@ namespace TheLastEmpire.Network
                         int pInteriorId = reader.ReadInt32();
                         Vector3 pPos = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
                         Vector3 pDir = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                        byte pMode = 0;
+                        Vector3 pDeflectDir = Vector3.zero;
+                        if (reader.BaseStream.Position + 13 <= reader.BaseStream.Length)
+                        {
+                            pMode = reader.ReadByte();
+                            pDeflectDir = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                        }
                         NetworkPlayerBridge.HandleIncomingProjectileParry(
-                            pSenderId, pStageX, pStageY, pInteriorId, pPos, pDir, _isHost);
+                            pSenderId, pStageX, pStageY, pInteriorId, pPos, pDir, pMode, pDeflectDir, _isHost);
                     }
                     break;
             }

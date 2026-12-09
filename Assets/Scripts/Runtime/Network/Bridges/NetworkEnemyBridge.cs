@@ -711,6 +711,7 @@ namespace TheLastEmpire.Network
         public const byte TelegraphAlienSpit = 8;
         public const byte TelegraphZombieSpitAim = 9;
         public const byte TelegraphAlienSpitAim = 10;
+        public const byte TelegraphRobotBullet = 11;
 
         public void BroadcastEnemyTelegraph(
             BaseEnemyAI enemy,
@@ -797,6 +798,20 @@ namespace TheLastEmpire.Network
                     : SpitProjectileStyle.AlienPlasma;
                 GameObject ownerObj = followTarget != null ? followTarget.gameObject : null;
                 SpitterProjectileVisual.CreateSpitProjectile(style, origin, dir, duration, ownerObj, Mathf.Max(0.75f, sizeParam));
+                return;
+            }
+
+            // Replicate Robot Gunner enemy bullets on Co-op Clients so teammates can see and parry them!
+            if (telegraphType == TelegraphRobotBullet)
+            {
+                GameObject ownerObj = followTarget != null ? followTarget.gameObject : null;
+                RobotAI robotPuppet = ownerObj != null ? ownerObj.GetComponent<RobotAI>() : null;
+                RobotAI.SpawnSyncedRobotBullet(
+                    origin,
+                    dir,
+                    Mathf.Max(5f, sizeParam),
+                    ownerObj,
+                    robotPuppet != null ? robotPuppet.EnemyBulletPrefab : null);
                 return;
             }
 

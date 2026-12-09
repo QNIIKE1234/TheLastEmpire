@@ -85,6 +85,7 @@ namespace TheLastEmpire
         [SerializeField] protected TMP_Text nameText;
         [SerializeField] protected TMP_Text healthText;
         [SerializeField] protected UnityEngine.UI.Slider healthSlider;
+        private bool _isOverheadUiVisible = true;
 
         // ------------------------------------------------------------------
         // Temporary stat overrides (used by stage events, e.g. Fleeing Survivor chasers / Blood Moon).
@@ -310,6 +311,7 @@ namespace TheLastEmpire
             ResetSmartNavigationState();
             transitionDelayTimer = 2.0f; // Lock actions for 2s on spawn/activation
             hasBeenAttacked = false;
+            UpdateOverheadUiNightVisibility(force: true);
         }
 
         protected virtual void OnDisable()
@@ -904,6 +906,42 @@ namespace TheLastEmpire
             ApplyMeleeKnockback(direction.normalized, force, staggerDuration);
         }
 
+        protected virtual void LateUpdate()
+        {
+            UpdateOverheadUiNightVisibility();
+        }
+
+        private void UpdateOverheadUiNightVisibility(bool force = false)
+        {
+            bool shouldShow = true;
+            if (NightDarknessController.Instance != null)
+            {
+                shouldShow = NightDarknessController.Instance.IsWorldPositionVisibleAtNight(transform.position);
+            }
+
+            if (!force && shouldShow == _isOverheadUiVisible) return;
+            _isOverheadUiVisible = shouldShow;
+
+            bool isDead = health != null && health.IsDead;
+
+            if (nameText != null && nameText.gameObject.activeSelf != shouldShow)
+            {
+                nameText.gameObject.SetActive(shouldShow);
+            }
+            if (healthText != null && healthText.gameObject.activeSelf != shouldShow)
+            {
+                healthText.gameObject.SetActive(shouldShow);
+            }
+            if (healthSlider != null)
+            {
+                bool showSlider = shouldShow && !isDead;
+                if (healthSlider.gameObject.activeSelf != showSlider)
+                {
+                    healthSlider.gameObject.SetActive(showSlider);
+                }
+            }
+        }
+
         protected void UpdateHealthUI()
         {
             if (health == null) return;
@@ -928,7 +966,7 @@ namespace TheLastEmpire
                 }
                 else
                 {
-                    healthSlider.gameObject.SetActive(true);
+                    healthSlider.gameObject.SetActive(_isOverheadUiVisible);
                     healthSlider.maxValue = health.MaxHealth;
                     healthSlider.value = health.CurrentHealth;
                 }

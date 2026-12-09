@@ -1,7 +1,36 @@
 # บันทึกความคืบหน้าการพัฒนาโครงการ (The Last Empire / Junk Cyclone Crisis)
 
-**วันที่บันทึกล่าสุด**: 29 พฤศจิกายน 2026  
-**สถานะ Git**: `main` (Synced ล่าสุด: แคมป์ผู้รอดชีวิต 3×3 `SurvivorCamp_Haven` เต็มรูปแบบ 25 NPCDataSO + ตัวนั่งกองไฟ + ตึก/บ้านเข้าได้ทุกโซน + ฉากขอบเมือง, สกิลคลิกขวา Sky Homing Missile ล็อกเป้าตามจำนวนกระสุน + หักกระสุนตามจำนวนยิงเบิ้ล/แยกแฉกจริง, NPC E-to-Hub ไม่หยุดเวลา + แก้บั๊กกล่องเหลืองใน Build, Category Badge Icon บน InventoryItemSlot, ปรับโมเดล Chibi ไร้จมูก/ผมบ็อบ/หน้าอกหญิง & Co-op Sync ครบทั้ง Win64/WebGL)  
+**วันที่บันทึกล่าสุด**: 9 ธันวาคม 2026  
+**สถานะ Git**: `main` (Synced ล่าสุด: ระบบ Interactive Tutorial + `NotificationHUD` + ด่าน Tutorial 3×3, แก้ซิงค์ Co-op ปัด/สะท้อนกระสุนครบทั้ง Melee / Shift `CycloneSwing` / `UnstoppableCharge` + ซิงค์กระสุนหุ่นยนต์ `RobotAI`, แก้บั๊กเพื่อนออกห้องแล้วเข้าใหม่เห็น NPC เริ่มต้น 2 ตัว, ซ่อนชื่อ/เลือดศัตรูนอกระยะมองเห็นตอนกลางคืน & ผ่าน Compile Check ทั้ง Win64/WebGL)  
+
+---
+
+## 37. ระบบ Interactive Tutorial + `NotificationHUD` + แก้ Co-op ซิงค์ปัด/สะท้อนกระสุน & กระสุนหุ่นยนต์ + แก้ NPC เริ่มต้นซ้อน 2 ตัวตอน Rejoin + ซ่อนชื่อ/เลือดศัตรูนอกระยะมองเห็นตอนกลางคืน
+- **สคริปต์ & แอสเซ็ตที่เกี่ยวข้อง**:
+  - ระบบซิงค์ Co-op ปัด/สะท้อนกระสุน & กระสุนหุ่นยนต์ (`RobotAI`):
+    - [`Projectile.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Combat/Projectile.cs), [`PlayerController.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Player/PlayerController.cs), [`ShiftAbilities.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Character/ShiftAbilities.cs)
+    - [`NetworkPlayerBridge.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Network/Bridges/NetworkPlayerBridge.cs), [`EmpireNetworkManager.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Network/Core/EmpireNetworkManager.cs), [`RobotAI.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Combat/RobotAI.cs), [`NetworkEnemyBridge.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Network/Bridges/NetworkEnemyBridge.cs)
+  - แก้บั๊ก Rejoin Co-op เห็น NPC เริ่มต้นซ้อน 2 ตัว:
+    - [`GameManager.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Managers/GameManager.cs)
+  - ซ่อนชื่อ/เลือดศัตรูนอกระยะมองเห็นตอนกลางคืน (คงโมเดลศัตรูไว้เหมือนเดิม):
+    - [`NightDarknessController.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Rendering/NightDarknessController.cs), [`BaseEnemyAI.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Combat/BaseEnemyAI.cs), [`EnemyHealthText.cs`](file:///d:/TLEGIT/TheLastEmpire/Assets/Scripts/Runtime/Combat/EnemyHealthText.cs)
+  - ระบบ Interactive Tutorial, `NotificationHUD`, `QuickSlot_HUD` & UI Fixes (3 ธ.ค. 2026):
+    - [`planned-tutorial-system.md`](file:///d:/TLEGIT/TheLastEmpire/Docs/planned-tutorial-system.md), `TutorialManager.cs`, `TutorialHUD.cs`, `NotificationHUD.cs`, `Assets/Resources/Tutorial/tutorial_steps.json`
+- **รายละเอียดการพัฒนา**:
+  1. **แก้ Co-op ซิงค์ปัด/สะท้อนกระสุนทุกช่องทาง & ซิงค์กระสุนหุ่นยนต์ (`RobotAI`)**:
+     - ขยาย Latency Corridor ใน `PlayerController.SwatEnemyProjectileFromNetwork` (`along -4.5m .. +14.0m`, รัศมี `11.5m`) รองรับทั้งขา Host→Client และ Client→Host และ **แสดงประกายไฟ + `"PARRY!"` ที่จุดปัดเสมอ** แม้กระสุนบนเครื่องเพื่อนจะชนตัวละคร Remote หรือกำแพงหายไปก่อนแพ็กเก็ตมาถึง (พร้อมระบบ Dedup `0.35s` กันเด้งซ้ำและเคลียร์ใน `GameManager.ResetAllGameplayStateForRetry()`)
+     - แก้ `Projectile.Deflect(...)` ให้รีเซ็ต `_isEnemyProjectile = false`, ใช้ `_activeSpeed`, รองรับ `isRemoteVisual: true` (ป้องกันดาเมจเบิ้ลกับ `EnemyDamageRequest` ใน Co-op) และแสดง VFX + `"PARRY!"`
+     - ขยายแพ็กเก็ต `NetPacketType.ProjectileParrySync` ให้ส่ง `parryMode` (`0 = MeleeDismiss`, `1 = DeflectBounce`) และ `deflectDir`, เชื่อมซิงค์การสะท้อนกระสุนของ Rebel (`CycloneSwing`) และเพิ่มการสะท้อนกระสุนพร้อมซิงค์ให้ Juggernaut (`UnstoppableCharge`) ด้วย `QueryTriggerInteraction.Collide`
+     - เพิ่ม `NetworkEnemyBridge.TelegraphRobotBullet = 11` และ `RobotAI.SpawnSyncedRobotBullet(...)` ซิงค์กระสุนชุด 5 นัดของหุ่นยนต์จาก Host ไปให้ Client เห็นและปัดได้ตรงกันทุกเครื่อง
+  2. **แก้บั๊ก Client ออกห้องแล้วเข้าใหม่ (Rejoin) เห็น NPC เริ่มต้นซ้อน 2 ตัว (`GameManager.cs`)**:
+     - เพิ่ม `_lastInitializedSceneHandle` ป้องกัน `GameManager.OnSceneLoaded` ล้าง `_activeNPCs` ทิ้งโดยไม่ทำลายตัวเก่าแล้วเสกซ้ำรอบ 2 หลังจาก `EmpireNetworkManager.OnSceneLoaded` → `NetworkStageSyncManager` เพิ่งสร้างด่านให้ซีนเดียวกันเสร็จ
+     - เพิ่ม `ClearActiveNPCsInScene(destroyLiveObjects: true)` กวาดทำลาย NPC ค้างในซีนก่อนเปลี่ยนด่าน และข้ามการรัน `OnSceneLoaded` ในซีนที่ไม่ใช่เกมเพลย์ (`MainMenu`)
+  3. **ซ่อนชื่อและเลือดศัตรูนอกระยะมองเห็นตอนกลางคืน (`NightDarknessController.cs` + `BaseEnemyAI.cs` + `EnemyHealthText.cs`)**:
+     - เพิ่ม `NightDarknessController.IsWorldPositionVisibleAtNight(Vector3 worldPos)` คำนวณตรงกับ `NightDarknessOverlay.shader` (รองรับกลางวัน/ในบ้าน, รัศมีไฟฉายรอบตัว, กรวย Tactical Flashlight, แสงกองไฟ `CampfireBuilding`, และไอเทมกลางคืนทั้งฉาก NVG / Signal Flare / Thermal Bio-Visor / UV Flashbang) พร้อมยึด `PlayerRegistry.LocalPlayer` เสมอใน Co-op
+     - ซ่อนเฉพาะ `nameText`, `healthText`, `healthSlider`, และ `EnemyHealthText` เมื่อศัตรูอยู่นอกระยะมองเห็นตอนกลางคืน โดยยังแสดงตัวโมเดลศัตรูตามปกติ (ทำงานครบทั้งบน Host และ Co-op Puppet ฝั่ง Client)
+  4. **ระบบ Interactive Tutorial, `NotificationHUD`, `QuickSlot_HUD` & UI Fixes (3 ธ.ค. 2026)**:
+     - เพิ่มระบบ Tutorial 4 เฟส 13 ขั้นตอนพร้อมด่าน Tutorial 3×3 JSON, แจ้งเตือนเข้าเกมครั้งแรกผ่าน `NotificationHUD`, อัปเดต `QuickSlot_HUD`, และแก้บั๊กเมาส์หาย / MainMenu Visuals
+     - ผ่านการตรวจสอบ Network (Host + Client Co-op) และ Compile Check ทั้ง **Win64 (`0 errors`)** และ **WebGL (`0 errors`)**
 
 ---
 

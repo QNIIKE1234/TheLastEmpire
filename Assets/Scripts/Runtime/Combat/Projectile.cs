@@ -263,18 +263,40 @@ namespace TheLastEmpire
         }
 #endif
 
-        public void Deflect(Vector3 newDirection, GameObject newOwner)
+        public void Deflect(Vector3 newDirection, GameObject newOwner, bool isRemoteVisual = false)
         {
             _owner = newOwner;
+            _isEnemyProjectile = false;
+            _isVisualOnly = isRemoteVisual;
             if (_hitTargets == null) _hitTargets = new System.Collections.Generic.List<IDamageable>();
             _hitTargets.Clear();
+
+            Vector3 dir = newDirection;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) dir = -transform.forward;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) dir = Vector3.forward;
+            dir.Normalize();
+
+            float moveSpeed = _activeSpeed > 0.01f ? _activeSpeed : speed;
             if (_rb != null)
             {
-                _rb.linearVelocity = newDirection.normalized * speed;
+                _rb.linearVelocity = dir * moveSpeed;
             }
-            if (newDirection.sqrMagnitude > 0.01f)
+            transform.forward = dir;
+            _startPoint = transform.position;
+            _lifeTimer = Mathf.Max(_lifeTimer, 2.0f);
+
+            SpawnParryVisualFeedback(transform.position, obstacleHitVfxPoolKey, "PARRY!");
+        }
+
+        public static void SpawnParryVisualFeedback(Vector3 worldPos, string vfxPoolKey = "PistolFlash", string label = "PARRY!")
+        {
+            StylizedGunVfx.SpawnImpact(worldPos, Vector3.up, isEnemyHit: false, scale: 1.0f);
+
+            if (DamageNumberManager.Instance != null && !string.IsNullOrEmpty(label))
             {
-                transform.forward = newDirection.normalized;
+                DamageNumberManager.Instance.SpawnDamageNumber(worldPos + Vector3.up * 0.6f, 0f, false, label);
             }
         }
 
@@ -843,13 +865,7 @@ namespace TheLastEmpire
             if (!gameObject.activeInHierarchy) return;
             if (!IsEnemyShot) return;
 
-            StylizedGunVfx.SpawnImpact(transform.position, Vector3.up, isEnemyHit: false, scale: 1.0f);
-
-            if (DamageNumberManager.Instance != null)
-            {
-                DamageNumberManager.Instance.SpawnDamageNumber(transform.position + Vector3.up * 0.6f, 0f, false, "PARRY!");
-            }
-
+            SpawnParryVisualFeedback(transform.position, obstacleHitVfxPoolKey, "PARRY!");
             DeactivateProjectile();
         }
 

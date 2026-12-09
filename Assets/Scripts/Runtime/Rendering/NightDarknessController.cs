@@ -19,10 +19,12 @@ namespace TheLastEmpire
         private static readonly int PropCampfireScreenPos = Shader.PropertyToID("_GlobalCampfireScreenPos");
         private static readonly int PropCampfireCount = Shader.PropertyToID("_GlobalCampfireCount");
         private static readonly int PropCampfirePositions = Shader.PropertyToID("_GlobalCampfirePositions");
+        private static readonly int PropFlashlightDir = Shader.PropertyToID("_GlobalFlashlightDir");
 
         private const int MaxSimultaneousCampfires = 12;
         private readonly Vector4[] _campfireShaderBuffer = new Vector4[MaxSimultaneousCampfires];
         private readonly float[] _campfireDistBuffer = new float[MaxSimultaneousCampfires];
+        private int _activeLightZoneCount = 0;
 
         [Header("Light / Flashlight Settings")]
         [SerializeField] private bool hasTorchLight = true;
@@ -41,6 +43,9 @@ namespace TheLastEmpire
         private GameObject _overlayCanvasObj;
         private Material _darknessMaterial;
         private float _currentVisionMultiplier = 1.0f;
+        private Vector2 _lastPlayerScreenPos = new Vector2(0.5f, 0.5f);
+        private float _lastScreenAspect = 16f / 9f;
+        private float _currentOuterRadius = 0.45f;
 
         public float VisionBonusMultiplier { get; set; } = 1.0f;
         public bool HasTorchLight => hasTorchLight;
@@ -289,6 +294,8 @@ namespace TheLastEmpire
             float currentInner = innerRadius * _currentVisionMultiplier;
             float currentOuter = outerRadius * _currentVisionMultiplier;
             float currentMaxDarkness = maxDarkness;
+            _currentOuterRadius = currentOuter;
+            _activeLightZoneCount = activeCampfireCount;
 
             Shader.SetGlobalFloat(PropCampfireCount, activeCampfireCount);
             Shader.SetGlobalVectorArray(PropCampfirePositions, _campfireShaderBuffer);
@@ -366,16 +373,21 @@ namespace TheLastEmpire
             if (_cachedPlayer == null || _cachedPlayer.IsRemotePlayer)
             {
                 _cachedPlayer = TheLastEmpire.Network.PlayerRegistry.LocalPlayer ?? PlayerController.Instance;
-                if (_cachedPlayer == null)
+                if (_cachedPlayer == null || _cachedPlayer.IsRemotePlayer)
                 {
+                    _cachedPlayer = null;
                     _playerSearchTimer -= Time.deltaTime;
                     if (_playerSearchTimer <= 0f)
                     {
                         _playerSearchTimer = 1.0f;
-                        PlayerController found = Object.FindFirstObjectByType<PlayerController>();
-                        if (found != null && !found.IsRemotePlayer)
+                        PlayerController[] players = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+                        for (int i = 0; i < players.Length; i++)
                         {
-                            _cachedPlayer = found;
+                            if (players[i] != null && !players[i].IsRemotePlayer)
+                            {
+                                _cachedPlayer = players[i];
+                                break;
+                            }
                         }
                     }
                 }
@@ -390,10 +402,13 @@ namespace TheLastEmpire
                 screenPos = new Vector2(vp.x, vp.y);
             }
 
+            _lastPlayerScreenPos = screenPos;
+
             // Push Viewport Position of player & Screen Aspect
             Shader.SetGlobalVector(PropPlayerScreenPos, new Vector4(screenPos.x, screenPos.y, 0f, 0f));
 
             float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
+            _lastScreenAspect = aspect;
             Shader.SetGlobalFloat(PropAspect, aspect);
 
             // Automatically turn on torch when entering night
@@ -403,6 +418,82 @@ namespace TheLastEmpire
             }
 
             Shader.SetGlobalFloat(PropHasTorchLight, hasTorchLight ? 1.0f : 0.0f);
+        }
+
+        /// <summary>
+        /// Returns true if a world position is currently inside the local player's night vision
+        /// (daytime, interior, personal light perimeter, campfire aura, tactical flashlight cone,
+        /// or full-stage Night Combat items like NVG, Signal Flare, Thermal Bio-Visor, UV Flashbang).
+        /// Used to hide overhead enemy names and HP bars outside vision at night while keeping models intact.
+        /// </summary>
+        public bool IsWorldPositionVisibleAtNight(Vector3 worldPos)
+        {
+            if (disableDarknessOverlay || InteriorOverrideActive) return true;
+
+            if (DayNightManager.Instance == null ||
+                (!DayNightManager.Instance.IsNight && DayNightManager.Instance.CurrentDarknessAlpha <= 0.15f))
+            {
+                return true;
+            }
+
+            // Full-stage Night Combat items reveal enemies everywhere on screen
+            NightCombatItemManager ncm = NightCombatItemManager.Instance;
+            if (ncm != null && (ncm.IsNvgActive || ncm.IsRedFlareActive || ncm.IsThermalVisorActive || ncm.FlashbangTimer > 0f))
+            {
+                return true;
+            }
+
+            Camera mainCam = Camera.main;
+            if (mainCam == null) return true;
+
+            Vector3 vp = mainCam.WorldToViewportPoint(worldPos + Vector3.up * 0.5f);
+            if (vp.z <= 0f) return false;
+
+            float aspect = _lastScreenAspect > 0.1f ? _lastScreenAspect : ((float)Screen.width / Mathf.Max(1, Screen.height));
+            Vector2 diff = new Vector2((vp.x - _lastPlayerScreenPos.x) * aspect, vp.y - _lastPlayerScreenPos.y);
+            float dist = diff.magnitude;
+
+            // 1. Personal torch / night vision perimeter around local player
+            if (hasTorchLight && dist <= _currentOuterRadius * 0.88f)
+            {
+                return true;
+            }
+
+            // 2. Tactical Flashlight directional beam cone + close halo
+            Vector4 fl = Shader.GetGlobalVector(PropFlashlightDir);
+            if (fl.w > 0.05f)
+            {
+                if (dist <= 0.22f) return true;
+                if (dist > 0.001f)
+                {
+                    Vector2 aimDir = new Vector2(fl.x, fl.y);
+                    if (aimDir.sqrMagnitude > 0.0001f)
+                    {
+                        aimDir.Normalize();
+                        float coneReach = Mathf.Max(0.35f, fl.z);
+                        float cosAng = Vector2.Dot(diff / dist, aimDir);
+                        if (cosAng >= 0.78f && dist <= coneReach * 0.92f)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            // 3. Campfire, Lantern Post, Sanity Beacon & Toggleable Lamp dynamic light zones (up to 12 simultaneous)
+            int zoneCount = Mathf.Min(_activeLightZoneCount, MaxSimultaneousCampfires);
+            for (int i = 0; i < zoneCount; i++)
+            {
+                Vector4 zone = _campfireShaderBuffer[i];
+                if (zone.w < 0.5f) continue;
+                Vector2 cDiff = new Vector2((vp.x - zone.x) * aspect, vp.y - zone.y);
+                if (cDiff.magnitude <= zone.z * 0.92f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

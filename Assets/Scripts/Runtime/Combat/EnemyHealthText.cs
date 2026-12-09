@@ -67,7 +67,16 @@ namespace TheLastEmpire
             // Anchor rotation upright so it does not spin upside-down as the enemy rotates to aim
             if (_textMesh != null)
             {
-                _textMesh.transform.rotation = Quaternion.identity;
+                bool visible = NightDarknessController.Instance == null ||
+                               NightDarknessController.Instance.IsWorldPositionVisibleAtNight(transform.position);
+                if (_textMesh.gameObject.activeSelf != visible)
+                {
+                    _textMesh.gameObject.SetActive(visible);
+                }
+                if (visible)
+                {
+                    _textMesh.transform.rotation = Quaternion.identity;
+                }
             }
         }
 

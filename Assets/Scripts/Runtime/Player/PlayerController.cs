@@ -5640,6 +5640,54 @@ namespace TheLastEmpire
             }
         }
 
+        private struct RecentRemoteParryEntry
+        {
+            public Vector3 Position;
+            public float UnscaledTime;
+        }
+
+        private static readonly System.Collections.Generic.List<RecentRemoteParryEntry> _recentRemoteParries
+            = new System.Collections.Generic.List<RecentRemoteParryEntry>(16);
+
+        public static void ClearParryFeedbackDedupCache()
+        {
+            _recentRemoteParries.Clear();
+        }
+
+        private static void RecordRemoteParryFeedback(Vector3 pos)
+        {
+            float now = Time.unscaledTime;
+            for (int i = _recentRemoteParries.Count - 1; i >= 0; i--)
+            {
+                if (now - _recentRemoteParries[i].UnscaledTime > 0.4f)
+                {
+                    _recentRemoteParries.RemoveAt(i);
+                }
+            }
+            _recentRemoteParries.Add(new RecentRemoteParryEntry { Position = pos, UnscaledTime = now });
+        }
+
+        private static bool HasRecentRemoteParryNear(Vector3 pos, float maxDistance = 2.75f, float maxAgeSeconds = 0.35f)
+        {
+            float now = Time.unscaledTime;
+            float maxDistSq = maxDistance * maxDistance;
+            for (int i = _recentRemoteParries.Count - 1; i >= 0; i--)
+            {
+                if (now - _recentRemoteParries[i].UnscaledTime > maxAgeSeconds)
+                {
+                    _recentRemoteParries.RemoveAt(i);
+                    continue;
+                }
+                Vector3 delta = _recentRemoteParries[i].Position - pos;
+                delta.y = 0f;
+                if (delta.sqrMagnitude <= maxDistSq)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public static void SwatEnemyProjectilesInRadius(Vector3 swingCenter, float parryRadius, GameObject parrier, bool broadcastNetwork = true)
         {
             Collider[] projCols = Physics.OverlapSphere(swingCenter, parryRadius, ~0, QueryTriggerInteraction.Collide);
@@ -5662,23 +5710,33 @@ namespace TheLastEmpire
                     {
                         TheLastEmpire.Network.NetworkPlayerBridge.BroadcastLocalProjectileParry(projPos, projDir);
                     }
+                    else
+                    {
+                        RecordRemoteParryFeedback(projPos);
+                    }
                 }
             }
         }
 
         /// <summary>
-        /// Latency-compensated remote Co-op parry match: finds and dismisses the corresponding incoming enemy projectile
-        /// along its forward flight corridor even if it traveled slightly further during network transit.
+        /// Latency-compensated remote Co-op parry/deflect match: finds and dismisses (or deflects) the corresponding
+        /// incoming enemy projectile along its flight corridor, and guarantees visual parry feedback even if the
+        /// projectile already hit a remote avatar or wall locally before the packet arrived.
         /// </summary>
-        public static void SwatEnemyProjectileFromNetwork(Vector3 parryPos, Vector3 projDir, GameObject parrier)
+        public static void SwatEnemyProjectileFromNetwork(
+            Vector3 parryPos,
+            Vector3 projDir,
+            GameObject parrier,
+            byte parryMode = 0,
+            Vector3 deflectDir = default)
         {
             Vector3 flatDir = new Vector3(projDir.x, 0f, projDir.z);
             if (flatDir.sqrMagnitude > 0.0001f) flatDir.Normalize();
             else flatDir = Vector3.forward;
 
-            // Search a corridor covering up to ~150ms of flight latency past parryPos
-            Vector3 corridorCenter = parryPos + flatDir * 2.5f;
-            Collider[] projCols = Physics.OverlapSphere(corridorCenter, 5.5f, ~0, QueryTriggerInteraction.Collide);
+            // Search a wide corridor covering both Host->Client (slightly behind) and Client->Host (2x RTT ahead) latency
+            Vector3 corridorCenter = parryPos + flatDir * 3.5f;
+            Collider[] projCols = Physics.OverlapSphere(corridorCenter, 11.5f, ~0, QueryTriggerInteraction.Collide);
 
             Projectile bestMatch = null;
             float bestScore = float.MaxValue;
@@ -5693,13 +5751,13 @@ namespace TheLastEmpire
                 Vector3 delta = p.transform.position - parryPos;
                 delta.y = 0f;
                 float along = Vector3.Dot(delta, flatDir);
-                if (along < -2.0f || along > 7.5f) continue;
+                if (along < -4.5f || along > 14.0f) continue;
 
                 Vector3 perp = delta - flatDir * along;
                 float lateralDist = perp.magnitude;
-                if (lateralDist > 2.4f) continue;
+                if (lateralDist > 3.2f) continue;
 
-                float score = lateralDist * 2.0f + Mathf.Abs(along) * 0.35f;
+                float score = lateralDist * 2.0f + Mathf.Abs(along) * 0.3f;
                 if (score < bestScore)
                 {
                     bestScore = score;
@@ -5709,7 +5767,26 @@ namespace TheLastEmpire
 
             if (bestMatch != null)
             {
-                bestMatch.DismissByMeleeParry(parrier);
+                Vector3 matchPos = bestMatch.transform.position;
+                if (parryMode == 1)
+                {
+                    Vector3 bounceDir = new Vector3(deflectDir.x, 0f, deflectDir.z);
+                    if (bounceDir.sqrMagnitude < 0.0001f) bounceDir = -flatDir;
+                    // Remote replay is strictly visual-only (the deflector's own machine owns damage / EnemyDamageRequest)
+                    bestMatch.Deflect(bounceDir.normalized, parrier, isRemoteVisual: true);
+                }
+                else
+                {
+                    bestMatch.DismissByMeleeParry(parrier);
+                }
+                RecordRemoteParryFeedback(matchPos);
+                RecordRemoteParryFeedback(parryPos);
+            }
+            else if (!HasRecentRemoteParryNear(parryPos))
+            {
+                // Projectile already impacted locally before packet arrived — still render spark + "PARRY!" for teammates
+                Projectile.SpawnParryVisualFeedback(parryPos, "PistolFlash", "PARRY!");
+                RecordRemoteParryFeedback(parryPos);
             }
         }
 

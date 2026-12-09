@@ -442,7 +442,14 @@ namespace TheLastEmpire.Network
             }
         }
 
-        public static void BroadcastLocalProjectileParry(Vector3 parryPos, Vector3 projectileDir)
+        public const byte ParryModeMeleeDismiss = 0;
+        public const byte ParryModeDeflectBounce = 1;
+
+        public static void BroadcastLocalProjectileParry(
+            Vector3 parryPos,
+            Vector3 projectileDir,
+            byte parryMode = ParryModeMeleeDismiss,
+            Vector3 deflectDir = default)
         {
             if (!EmpireNetworkManager.IsOnline || EmpireNetworkManager.Instance == null) return;
 
@@ -463,7 +470,16 @@ namespace TheLastEmpire.Network
                 w.Write(projectileDir.x);
                 w.Write(projectileDir.y);
                 w.Write(projectileDir.z);
+                w.Write(parryMode);
+                w.Write(deflectDir.x);
+                w.Write(deflectDir.y);
+                w.Write(deflectDir.z);
             });
+        }
+
+        public static void BroadcastLocalProjectileDeflect(Vector3 parryPos, Vector3 incomingDir, Vector3 deflectDir)
+        {
+            BroadcastLocalProjectileParry(parryPos, incomingDir, ParryModeDeflectBounce, deflectDir);
         }
 
         public static void HandleIncomingProjectileParry(
@@ -473,6 +489,8 @@ namespace TheLastEmpire.Network
             int interiorId,
             Vector3 parryPos,
             Vector3 projectileDir,
+            byte parryMode,
+            Vector3 deflectDir,
             bool isHost)
         {
             if (EmpireNetworkManager.Instance == null) return;
@@ -492,6 +510,10 @@ namespace TheLastEmpire.Network
                     w.Write(projectileDir.x);
                     w.Write(projectileDir.y);
                     w.Write(projectileDir.z);
+                    w.Write(parryMode);
+                    w.Write(deflectDir.x);
+                    w.Write(deflectDir.y);
+                    w.Write(deflectDir.z);
                 });
             }
 
@@ -503,7 +525,12 @@ namespace TheLastEmpire.Network
             if (stageX != myStageX || stageY != myStageY || interiorId != myInteriorId) return;
 
             PlayerController parrier = PlayerRegistry.GetPlayerByClientId(senderId);
-            PlayerController.SwatEnemyProjectileFromNetwork(parryPos, projectileDir, parrier != null ? parrier.gameObject : null);
+            PlayerController.SwatEnemyProjectileFromNetwork(
+                parryPos,
+                projectileDir,
+                parrier != null ? parrier.gameObject : null,
+                parryMode,
+                deflectDir);
         }
 
         // =====================================================

@@ -72,6 +72,11 @@ namespace TheLastEmpire
         {
             Time.timeScale = 1f;
             MainMenuManager.ShouldLoadSave = false;
+            PlayerController.ClearParryFeedbackDedupCache();
+            if (Instance != null)
+            {
+                Instance._lastInitializedSceneHandle = -1;
+            }
 
             // 1. ล้าง Artifact ที่ติดตั้งบนอาวุธทุกชิ้นทั้งหมด
             WeaponArtifactManager.ClearAll();
@@ -181,6 +186,43 @@ namespace TheLastEmpire
             }
         }
 
+        private int _lastInitializedSceneHandle = -1;
+
+        private static bool IsGameplaySceneName(string sceneName)
+        {
+            return string.Equals(sceneName, "Gameplay_3D", System.StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(sceneName, "Gameplay", System.StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void ClearActiveNPCsInScene(bool destroyLiveObjects)
+        {
+            if (destroyLiveObjects)
+            {
+                for (int i = 0; i < _activeNPCs.Count; i++)
+                {
+                    if (_activeNPCs[i] != null) Destroy(_activeNPCs[i]);
+                }
+                if (_activeNPC != null)
+                {
+                    Destroy(_activeNPC);
+                }
+
+                // Safety sweep: also destroy any orphaned stage NPCs in the active scene not tracked in _activeNPCs
+                UnityEngine.SceneManagement.Scene activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+                NPCController[] sceneNpcs = Object.FindObjectsByType<NPCController>(FindObjectsSortMode.None);
+                for (int i = 0; i < sceneNpcs.Length; i++)
+                {
+                    if (sceneNpcs[i] != null && sceneNpcs[i].gameObject.scene == activeScene)
+                    {
+                        Destroy(sceneNpcs[i].gameObject);
+                    }
+                }
+            }
+
+            _activeNPCs.Clear();
+            _activeNPC = null;
+        }
+
         private void OnEnable()
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
@@ -193,33 +235,50 @@ namespace TheLastEmpire
 
         private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
-            // Clear any active enemies and stale references from the previous scene
-            _currentStage = null;
-            _activeEnemies.Clear();
-            _usedSectorIndices.Clear();
-            _activeNPC = null;
-            _activeNPCs.Clear();
+            if (!IsGameplaySceneName(scene.name))
+            {
+                _currentStage = null;
+                _activeEnemies.Clear();
+                _usedSectorIndices.Clear();
+                ClearActiveNPCsInScene(destroyLiveObjects: false);
+                _lastInitializedSceneHandle = -1;
+                return;
+            }
 
-            // Trigger local stage content setup ONLY if WorldMapManager has initialized the current run's world
-            // (prevents spawning stale serialized gridData from disk before Host/Match WorldSeed is applied)
             if (WorldMapManager.Instance != null)
             {
                 WorldMapManager.Instance.OnStageChanged -= OnPlayerEnteredNewStage;
                 WorldMapManager.Instance.OnStageChanged += OnPlayerEnteredNewStage;
-
-                if (WorldMapManager.Instance.IsWorldInitialized &&
-                    WorldMapManager.Instance.MapGenerator != null &&
-                    WorldMapManager.Instance.MapGenerator.gridData != null &&
-                    WorldMapManager.Instance.MapGenerator.gridData.Length > 0)
-                {
-                    OnPlayerEnteredNewStage(WorldMapManager.Instance.CurrentPlayerX, WorldMapManager.Instance.CurrentPlayerY);
-                }
             }
 
             if (DayNightManager.Instance != null)
             {
                 DayNightManager.Instance.OnTimePhaseChanged -= OnTimePhaseChanged;
                 DayNightManager.Instance.OnTimePhaseChanged += OnTimePhaseChanged;
+            }
+
+            // If another DontDestroyOnLoad sceneLoaded listener (e.g. EmpireNetworkManager -> NetworkStageSyncManager
+            // on Co-op rejoin) already initialized this exact scene, do NOT wipe _activeNPCs or spawn a second copy!
+            if (_lastInitializedSceneHandle == scene.handle && _currentStage != null)
+            {
+                return;
+            }
+
+            // Clear any active enemies and stale references from the previous scene
+            _currentStage = null;
+            _activeEnemies.Clear();
+            _usedSectorIndices.Clear();
+            ClearActiveNPCsInScene(destroyLiveObjects: true);
+
+            // Trigger local stage content setup ONLY if WorldMapManager has initialized the current run's world
+            // (prevents spawning stale serialized gridData from disk before Host/Match WorldSeed is applied)
+            if (WorldMapManager.Instance != null &&
+                WorldMapManager.Instance.IsWorldInitialized &&
+                WorldMapManager.Instance.MapGenerator != null &&
+                WorldMapManager.Instance.MapGenerator.gridData != null &&
+                WorldMapManager.Instance.MapGenerator.gridData.Length > 0)
+            {
+                OnPlayerEnteredNewStage(WorldMapManager.Instance.CurrentPlayerX, WorldMapManager.Instance.CurrentPlayerY);
             }
         }
 
@@ -282,7 +341,8 @@ namespace TheLastEmpire
             // Safety net: if we are on the starting stage and no NPC is currently alive (e.g. startup race), spawn the starting Shop NPC.
             int startX = WorldMapManager.Instance.MapGenerator.spawnX;
             int startY = WorldMapManager.Instance.MapGenerator.spawnY;
-            if (curX == startX && curY == startY && _activeNPCs.Count == 0 && _activeNPC == null)
+            if (curX == startX && curY == startY && _activeNPCs.Count == 0 && _activeNPC == null &&
+                Object.FindObjectsByType<NPCController>(FindObjectsSortMode.None).Length == 0)
             {
                 SpawnNPCInstance(NPCType.Shop, new Vector3(0f, 2.0f, 3f));
             }
@@ -334,17 +394,10 @@ namespace TheLastEmpire
             // BEFORE saving/clearing, so nothing leaks into the new room (including shop rooms).
             RandomStageEventManager.Instance?.CleanupActiveEvent();
 
-            // Clear all active NPCs from the previous stage
-            for (int i = 0; i < _activeNPCs.Count; i++)
-            {
-                if (_activeNPCs[i] != null) Destroy(_activeNPCs[i]);
-            }
-            _activeNPCs.Clear();
-            if (_activeNPC != null)
-            {
-                Destroy(_activeNPC);
-                _activeNPC = null;
-            }
+            _lastInitializedSceneHandle = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+
+            // Clear all active NPCs from the previous stage (and any orphaned scene NPCs)
+            ClearActiveNPCsInScene(destroyLiveObjects: true);
 
             // 1. Save the remaining alive enemies and items from the PREVIOUS stage before clearing
             if (_currentStage != null)

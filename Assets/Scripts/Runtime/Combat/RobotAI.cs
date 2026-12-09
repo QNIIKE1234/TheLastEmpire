@@ -56,6 +56,7 @@ namespace TheLastEmpire
         private LineRenderer _laserLine;
 
         public bool IsDead => health != null && health.IsDead;
+        public Projectile EnemyBulletPrefab => enemyBulletPrefab;
 
         public override bool UseSmartObstacleAvoidance => true;
 
@@ -268,35 +269,16 @@ namespace TheLastEmpire
                 PlayActionAnimation("Attack", shotInterval + 0.25f, 0.04f);
 
                 Vector3 spawnPos = transform.position + dir * 0.6f + Vector3.up * 0.25f;
-                GameObject bullet;
+                Vector3 targetPoint = playerTransform != null ? playerTransform.position : transform.position + dir * 10f;
+                SpawnSyncedRobotBullet(spawnPos, dir, enemyProjectileSpeed, gameObject, enemyBulletPrefab, targetPoint);
 
-                if (enemyBulletPrefab != null)
-                {
-                    bullet = Instantiate(enemyBulletPrefab.gameObject, spawnPos, Quaternion.identity);
-                }
-                else
-                {
-                    bullet = new GameObject("RobotBullet");
-                    bullet.transform.position = spawnPos;
-                    bullet.transform.localScale = new Vector3(0.15f, 0.15f, 0.15f);
-
-                    SpriteRenderer sr = bullet.AddComponent<SpriteRenderer>();
-                    sr.sprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f));
-                    sr.color = Color.red;
-
-                    SphereCollider col = bullet.AddComponent<SphereCollider>();
-                    col.isTrigger = true;
-
-                    bullet.AddComponent<Projectile>();
-                }
-
-                Projectile proj = bullet.GetComponent<Projectile>();
-                if (proj != null)
-                {
-                    proj.SetSpeed(enemyProjectileSpeed);
-                    Vector3 targetPoint = playerTransform != null ? playerTransform.position : transform.position + dir * 10f;
-                    proj.Setup(dir, targetPoint, gameObject);
-                }
+                TheLastEmpire.Network.NetworkEnemyBridge.Instance?.BroadcastEnemyTelegraph(
+                    this,
+                    TheLastEmpire.Network.NetworkEnemyBridge.TelegraphRobotBullet,
+                    spawnPos,
+                    dir,
+                    enemyProjectileSpeed,
+                    1.0f);
 
                 if (shot < shotsToFire - 1)
                 {
@@ -311,6 +293,63 @@ namespace TheLastEmpire
 
             _isActionActive = false;
             currentState = AIState.Chase;
+        }
+
+        public static GameObject SpawnSyncedRobotBullet(
+            Vector3 spawnPos,
+            Vector3 dir,
+            float bulletSpeed,
+            GameObject owner,
+            Projectile bulletPrefab = null,
+            Vector3? explicitTargetPoint = null)
+        {
+            Vector3 flatDir = new Vector3(dir.x, 0f, dir.z);
+            if (flatDir.sqrMagnitude < 0.0001f) flatDir = Vector3.forward;
+            flatDir.Normalize();
+
+            GameObject bullet = null;
+            bool spawnedFromSharedPool = false;
+            if (bulletPrefab != null)
+            {
+                bullet = Instantiate(bulletPrefab.gameObject, spawnPos, Quaternion.LookRotation(flatDir));
+            }
+            else if (ObjectPoolManager.Instance != null)
+            {
+                bullet = ObjectPoolManager.Instance.SpawnFromPool("Bullet", spawnPos, Quaternion.LookRotation(flatDir));
+                spawnedFromSharedPool = bullet != null;
+            }
+
+            if (bullet == null)
+            {
+                bullet = new GameObject("RobotBullet");
+                bullet.transform.position = spawnPos;
+                bullet.transform.rotation = Quaternion.LookRotation(flatDir);
+                bullet.transform.localScale = new Vector3(0.15f, 0.15f, 0.15f);
+
+                SpriteRenderer sr = bullet.AddComponent<SpriteRenderer>();
+                sr.sprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f));
+                sr.color = Color.red;
+
+                SphereCollider col = bullet.AddComponent<SphereCollider>();
+                col.isTrigger = true;
+
+                bullet.AddComponent<Projectile>();
+            }
+
+            Projectile proj = bullet.GetComponent<Projectile>();
+            if (proj != null)
+            {
+                if (spawnedFromSharedPool)
+                {
+                    proj.SetStats(15f, 3.0f, false, "RobotBullet", 0f, "Bullet");
+                }
+                proj.SetSpeed(Mathf.Max(5f, bulletSpeed));
+                Vector3 targetPoint = explicitTargetPoint ?? (spawnPos + flatDir * 14f);
+                proj.Setup(flatDir, targetPoint, owner);
+                proj.SetEnemyProjectile(true);
+            }
+
+            return bullet;
         }
 
         private IEnumerator ExecuteBladeDash()
