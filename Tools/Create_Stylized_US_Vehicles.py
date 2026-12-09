@@ -188,8 +188,17 @@ class VehicleBuilder:
 
     def lights_front_back(self, half_w, front_y, back_y, z):
         for sx in (-1.0, 1.0):
-            self.box((sx * (half_w - 0.28), front_y, z), (0.34, 0.10, 0.18), HEADLIGHT, bevel=0.015)
+            # Left front headlight cracked/darkened on old wrecks for lived-in apocalypse vibe
+            f_mat = HEADLIGHT if sx > 0 else IRON_DARK
+            f_rot = (0.0, 0.0, 0.0) if sx > 0 else (0.04, -0.08, 0.05)
+            self.box((sx * (half_w - 0.28), front_y, z), (0.34, 0.10, 0.18), f_mat, rot=f_rot, bevel=0.015)
             self.box((sx * (half_w - 0.28), back_y, z), (0.36, 0.10, 0.18), SIGNAL_RED, bevel=0.015)
+
+    def windshield_crack(self, center, width, height, tilt_x=0.0, mat_idx=IRON_DARK):
+        """Subtle dark hairline spider-crack cross across front windshield."""
+        cx, cy, cz = center
+        self.box((cx - width * 0.14, cy, cz + height * 0.04), (width * 0.42, 0.03, 0.032), mat_idx, rot=(tilt_x, 0.42, 0.0))
+        self.box((cx - width * 0.05, cy, cz - height * 0.06), (width * 0.28, 0.03, 0.026), mat_idx, rot=(tilt_x, -0.58, 0.0))
 
     def finish(self, location=(0.0, 0.0, 0.0)):
         mesh = bpy.data.meshes.new(self.name + "_Mesh")
@@ -240,26 +249,28 @@ def make_sedan_base(name, body_mat, door_mat, roof_mat, loc, is_police=False, is
     b.tapered_cabin((0.0, -0.14, 1.22), (1.70, 1.90, 0.44), GLASS_BLUE, 0.88, 0.80, bevel=0.02)
     # Center B-pillar divider
     b.box((0.0, -0.16, 1.24), (1.72, 0.16, 0.54), roof_mat)
-    # Chrome bumpers + front radiator grille + headlights/taillights
-    b.box((0.0, 2.08, 0.46), (1.98, 0.20, 0.22), SILVER, bevel=0.025)
-    b.box((0.0, -2.08, 0.46), (1.98, 0.20, 0.22), SILVER, bevel=0.025)
+    # Chrome bumpers (slightly crooked/sagging from impact) + front radiator grille + headlights/taillights
+    b.box((0.02, 2.08, 0.44), (1.98, 0.20, 0.22), SILVER, rot=(0.0, 0.055, -0.035), bevel=0.025)
+    b.box((-0.02, -2.08, 0.45), (1.98, 0.20, 0.22), SILVER, rot=(0.0, -0.04, 0.025), bevel=0.025)
     b.box((0.0, 2.04, 0.74), (0.92, 0.08, 0.24), RUBBER, bevel=0.015)
     b.lights_front_back(0.96, 2.04, -2.04, 0.74)
-    # Side mirrors
-    for sx in (-0.94, 0.94):
-        b.box((sx, 0.52, 1.06), (0.18, 0.14, 0.12), body_mat, bevel=0.015)
+    # Slightly popped hood panel + cracked front windshield
+    b.box((0.0, 1.32, 0.99), (1.58, 1.10, 0.08), body_mat, rot=(-0.055, 0.025, 0.0), bevel=0.03)
+    b.windshield_crack((0.0, 0.78, 1.24), 1.35, 0.40, tilt_x=-0.22, mat_idx=IRON_DARK)
+    # Only one surviving side mirror (slightly drooped) — other knocked off
+    b.box((-0.94, 0.52, 1.04), (0.18, 0.14, 0.12), body_mat, rot=(0.06, 0.16, 0.08), bevel=0.015)
     if is_police:
-        # Heavy front police push-bumper + rooftop lightbar + gold badge
-        b.box((0.0, 2.24, 0.62), (1.15, 0.12, 0.42), IRON_DARK, bevel=0.015)
+        # Heavy front police push-bumper (bent from ramming) + slightly tilted lightbar + gold badge
+        b.box((0.03, 2.24, 0.61), (1.15, 0.12, 0.42), IRON_DARK, rot=(0.04, 0.06, -0.05), bevel=0.015)
         for sx in (-0.42, 0.42):
-            b.box((sx, 2.24, 0.62), (0.12, 0.22, 0.54), IRON_DARK, bevel=0.015)
+            b.box((sx, 2.24, 0.62), (0.12, 0.22, 0.54), IRON_DARK, rot=(0.04, 0.05, -0.04), bevel=0.015)
         b.lightbar(1.64, -0.05, 1.05)
         for sx in (-0.99, 0.99):
             b.box((sx, 0.08, 0.72), (0.04, 0.34, 0.24), AMBER)
     if is_taxi:
-        # Iconic NYC glowing rooftop TAXI sign box
-        b.box((0.0, -0.05, 1.70), (0.76, 0.28, 0.24), HEADLIGHT, bevel=0.02)
-        b.box((0.0, -0.05, 1.70), (0.80, 0.20, 0.10), RUBBER)
+        # Iconic NYC rooftop TAXI sign box (slightly askew)
+        b.box((0.03, -0.05, 1.70), (0.76, 0.28, 0.24), HEADLIGHT, rot=(0.0, 0.06, 0.09), bevel=0.02)
+        b.box((0.03, -0.05, 1.70), (0.80, 0.20, 0.10), RUBBER, rot=(0.0, 0.06, 0.09))
     return b.finish(loc)
 
 
@@ -283,18 +294,21 @@ def make_police_suv(loc):
         for wy in (-1.32, 1.35):
             b.wheel(wx, wy, 0.44, 0.30)
             b.box((wx * 0.96, wy, 0.66), (0.22, 1.04, 0.38), IRON_DARK, bevel=0.02)
-    # Heavy tactical bullbar + roof rack + big police lightbar + rear spare tire
-    b.box((0.0, 2.22, 0.54), (2.16, 0.22, 0.26), IRON_DARK, bevel=0.02)
-    b.box((0.0, 2.38, 0.80), (1.42, 0.14, 0.52), IRON_DARK, bevel=0.015)
+    # Heavy tactical bullbar (bent from apocalypse roadblock impact) + crooked roof rack + rear spare tire
+    b.box((0.02, 2.22, 0.52), (2.16, 0.22, 0.26), IRON_DARK, rot=(0.0, 0.05, -0.03), bevel=0.02)
+    b.box((0.04, 2.38, 0.78), (1.42, 0.14, 0.52), IRON_DARK, rot=(0.05, 0.06, -0.05), bevel=0.015)
     for sx in (-0.52, 0.52):
-        b.box((sx, 2.36, 0.80), (0.14, 0.26, 0.64), IRON_DARK, bevel=0.015)
-    b.box((0.0, -2.22, 0.54), (2.14, 0.20, 0.26), IRON_DARK, bevel=0.02)
-    b.cyl((0.0, -2.24, 0.98), 0.38, 0.24, RUBBER, segs=12, rot=(math.pi * 0.5, 0.0, 0.0))
-    b.cyl((0.0, -2.30, 0.98), 0.20, 0.16, SILVER, segs=10, rot=(math.pi * 0.5, 0.0, 0.0))
+        b.box((sx, 2.36, 0.79), (0.14, 0.26, 0.64), IRON_DARK, rot=(0.04, 0.05, -0.04), bevel=0.015)
+    b.box((-0.02, -2.22, 0.53), (2.14, 0.20, 0.26), IRON_DARK, rot=(0.0, -0.045, 0.025), bevel=0.02)
+    b.cyl((0.02, -2.24, 0.97), 0.38, 0.24, RUBBER, segs=12, rot=(math.pi * 0.5 + 0.07, 0.05, 0.0))
+    b.cyl((0.02, -2.30, 0.97), 0.20, 0.16, SILVER, segs=10, rot=(math.pi * 0.5 + 0.07, 0.05, 0.0))
     b.lights_front_back(1.04, 2.20, -2.20, 0.86)
+    # Slightly popped engine hood & cracked windshield
+    b.box((0.0, 1.48, 1.15), (1.74, 1.18, 0.09), SLATE_DARK, rot=(-0.06, 0.03, 0.0), bevel=0.035)
+    b.windshield_crack((0.0, 0.82, 1.50), 1.55, 0.46, tilt_x=-0.16, mat_idx=IRON_DARK)
     b.lightbar(1.94, 0.28, 1.32)
-    # Rooftop cargo rack behind lightbar
-    b.box((0.0, -0.95, 1.94), (1.45, 1.35, 0.14), IRON_DARK, bevel=0.015)
+    # Rooftop cargo rack behind lightbar (slightly askew)
+    b.box((-0.03, -0.95, 1.94), (1.45, 1.35, 0.14), IRON_DARK, rot=(-0.02, 0.03, 0.04), bevel=0.015)
     return b.finish(loc)
 
 
@@ -308,8 +322,9 @@ def make_fire_truck(loc):
     b.box((0.0, 2.98, 1.72), (1.96, 0.12, 0.72), GLASS_BLUE)
     for sx in (-1.15, 1.15):
         b.box((sx, 2.15, 1.72), (0.08, 1.15, 0.72), GLASS_BLUE)
-    # Chrome front radiator grille + bumper + amber headlights + emergency lightbar
-    b.box((0.0, 3.12, 0.62), (2.38, 0.28, 0.34), SILVER, bevel=0.03)
+    # Chrome front radiator grille + crooked bumper + amber headlights + emergency lightbar
+    b.box((0.02, 3.12, 0.60), (2.38, 0.28, 0.34), SILVER, rot=(0.0, -0.045, 0.025), bevel=0.03)
+    b.windshield_crack((0.0, 3.04, 1.72), 1.65, 0.62, tilt_x=0.0, mat_idx=IRON_DARK)
     b.box((0.0, 3.04, 1.08), (1.35, 0.12, 0.56), SILVER, bevel=0.02)
     b.box((0.0, 3.06, 1.08), (1.15, 0.10, 0.42), IRON_DARK)
     b.lights_front_back(1.12, 3.04, -3.14, 0.96)
@@ -355,12 +370,13 @@ def make_delivery_van(loc):
     for wx in (-1.00, 1.00):
         for wy in (-1.35, 1.32):
             b.wheel(wx, wy, 0.42, 0.28)
-    b.box((0.0, 2.12, 0.50), (2.12, 0.22, 0.26), SLATE_DARK, bevel=0.02)
-    b.box((0.0, -2.40, 0.50), (2.12, 0.22, 0.26), SLATE_DARK, bevel=0.02)
+    b.box((0.02, 2.12, 0.48), (2.12, 0.22, 0.26), SLATE_DARK, rot=(0.0, 0.055, -0.035), bevel=0.02)
+    b.box((-0.02, -2.40, 0.49), (2.12, 0.22, 0.26), SLATE_DARK, rot=(0.0, -0.04, 0.03), bevel=0.02)
+    b.windshield_crack((0.0, 1.39, 1.56), 1.45, 0.50, tilt_x=-0.20, mat_idx=IRON_DARK)
     b.lights_front_back(1.02, 2.08, -2.38, 0.86)
-    # Rooftop steel utility rack + spare crate
-    b.box((0.0, -0.55, 2.08), (1.58, 2.25, 0.14), IRON_DARK, bevel=0.015)
-    b.box((-0.28, -0.85, 2.28), (0.76, 0.88, 0.34), WOOD_CEDAR, bevel=0.02)
+    # Rooftop steel utility rack + crooked spare crate
+    b.box((0.0, -0.55, 2.08), (1.58, 2.25, 0.14), IRON_DARK, rot=(0.0, 0.02, 0.02), bevel=0.015)
+    b.box((-0.28, -0.85, 2.28), (0.76, 0.88, 0.34), WOOD_CEDAR, rot=(0.03, -0.05, 0.14), bevel=0.02)
     return b.finish(loc)
 
 
@@ -377,9 +393,12 @@ def make_pickup_truck(loc):
     for sx in (-1.02, 1.02):
         b.box((sx, -1.20, 1.08), (0.12, 2.42, 0.56), RUST, bevel=0.02)
     b.box((0.0, -2.38, 1.08), (2.12, 0.14, 0.56), RUST, bevel=0.02)
-    # Cargo crates & amber fuel barrel in bed
-    b.box((-0.38, -0.95, 1.18), (0.86, 0.92, 0.72), WOOD_CEDAR, bevel=0.02)
-    b.cyl((0.46, -1.35, 1.24), 0.32, 0.86, AMBER, segs=10)
+    # Cargo crates (tilted) & amber fuel barrel in bed
+    b.box((-0.38, -0.95, 1.18), (0.86, 0.92, 0.72), WOOD_CEDAR, rot=(0.04, -0.05, 0.12), bevel=0.02)
+    b.cyl((0.46, -1.35, 1.24), 0.32, 0.86, AMBER, segs=10, rot=(0.08, 0.06, 0.0))
+    # Popped hood & cracked windshield
+    b.box((0.0, 1.92, 1.22), (1.76, 1.05, 0.09), RUST, rot=(-0.065, -0.03, 0.0), bevel=0.035)
+    b.windshield_crack((0.0, 1.50, 1.55), 1.50, 0.45, tilt_x=-0.16, mat_idx=IRON_DARK)
     # Rollbar with twin amber offroad spotlights
     for sx in (-0.82, 0.82):
         b.box((sx, 0.08, 1.65), (0.12, 0.12, 0.92), IRON_DARK)
@@ -389,8 +408,8 @@ def make_pickup_truck(loc):
     for wx in (-1.04, 1.04):
         for wy in (-1.45, 1.48):
             b.wheel(wx, wy, 0.46, 0.32)
-    b.box((0.0, 2.48, 0.56), (2.18, 0.24, 0.28), SILVER, bevel=0.02)
-    b.box((0.0, -2.48, 0.56), (2.16, 0.20, 0.26), IRON_DARK, bevel=0.02)
+    b.box((0.02, 2.48, 0.54), (2.18, 0.24, 0.28), SILVER, rot=(0.0, 0.06, -0.035), bevel=0.02)
+    b.box((-0.02, -2.48, 0.55), (2.16, 0.20, 0.26), IRON_DARK, rot=(0.0, -0.05, 0.03), bevel=0.02)
     b.lights_front_back(1.04, 2.44, -2.45, 0.92)
     return b.finish(loc)
 
@@ -417,8 +436,9 @@ def make_city_bus(loc):
     for wx in (-1.18, 1.18):
         for wy in (-2.15, 2.15):
             b.wheel(wx, wy, 0.48, 0.34)
-    b.box((0.0, 3.58, 0.60), (2.46, 0.24, 0.30), SILVER, bevel=0.02)
-    b.box((0.0, -3.58, 0.60), (2.46, 0.24, 0.30), SILVER, bevel=0.02)
+    b.box((0.03, 3.58, 0.58), (2.46, 0.24, 0.30), SILVER, rot=(0.0, -0.05, 0.03), bevel=0.02)
+    b.box((-0.02, -3.58, 0.59), (2.46, 0.24, 0.30), SILVER, rot=(0.0, 0.04, -0.025), bevel=0.02)
+    b.windshield_crack((0.0, 3.52, 1.96), 1.80, 0.68, tilt_x=0.0, mat_idx=IRON_DARK)
     b.lights_front_back(1.18, 3.54, -3.54, 0.92)
     return b.finish(loc)
 

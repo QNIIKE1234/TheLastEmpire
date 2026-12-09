@@ -1565,13 +1565,14 @@ namespace TheLastEmpire
             switch (profile)
             {
                 case WeatheringProfile.Vehicle:
-                    wm.SetFloat("_WeatheringStrength", 1.05f);
-                    wm.SetFloat("_GroundDirtHeight", 0.72f);
-                    wm.SetFloat("_GroundDirtStrength", 0.60f);
-                    wm.SetFloat("_StreakStrength", 0.36f);
-                    wm.SetFloat("_TopDustStrength", 0.48f);
-                    wm.SetFloat("_RustStrength", 0.56f);
-                    wm.SetFloat("_DesaturateAmount", 0.18f);
+                    wm.SetFloat("_WeatheringStrength", 1.25f);
+                    wm.SetFloat("_GroundDirtHeight", 0.85f);
+                    wm.SetFloat("_GroundDirtStrength", 0.72f);
+                    wm.SetFloat("_StreakStrength", 0.56f);
+                    wm.SetFloat("_TopDustStrength", 0.62f);
+                    wm.SetFloat("_RustStrength", 0.82f);
+                    wm.SetFloat("_DesaturateAmount", 0.28f);
+                    wm.SetFloat("_DamageStrength", 0.78f);
                     break;
 
                 case WeatheringProfile.Prop:
@@ -1582,6 +1583,7 @@ namespace TheLastEmpire
                     wm.SetFloat("_TopDustStrength", 0.42f);
                     wm.SetFloat("_RustStrength", 0.40f);
                     wm.SetFloat("_DesaturateAmount", 0.14f);
+                    wm.SetFloat("_DamageStrength", 0.28f);
                     break;
 
                 case WeatheringProfile.Camp:
@@ -1592,6 +1594,7 @@ namespace TheLastEmpire
                     wm.SetFloat("_TopDustStrength", 0.28f);
                     wm.SetFloat("_RustStrength", 0.18f);
                     wm.SetFloat("_DesaturateAmount", 0.08f);
+                    wm.SetFloat("_DamageStrength", 0.10f);
                     break;
 
                 case WeatheringProfile.Interior:
@@ -1603,6 +1606,7 @@ namespace TheLastEmpire
                     wm.SetFloat("_TopDustStrength", 0.38f);
                     wm.SetFloat("_RustStrength", 0.16f);
                     wm.SetFloat("_DesaturateAmount", 0.18f);
+                    wm.SetFloat("_DamageStrength", 0.18f);
                     break;
 
                 case WeatheringProfile.Building:
@@ -1614,6 +1618,7 @@ namespace TheLastEmpire
                     wm.SetFloat("_TopDustStrength", 0.48f);
                     wm.SetFloat("_RustStrength", 0.28f);
                     wm.SetFloat("_DesaturateAmount", 0.16f);
+                    wm.SetFloat("_DamageStrength", 0.22f);
                     break;
             }
 

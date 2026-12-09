@@ -1,4 +1,4 @@
-ทรShader "Custom/WeatheredWorldLit"
+Shader "Custom/WeatheredWorldLit"
 {
     Properties
     {
@@ -13,6 +13,7 @@
         _TopDustStrength("Roof / Hood Dust & Lichen", Range(0.0, 1.0)) = 0.46
         _RustStrength("Rust & Wear Patch Strength", Range(0.0, 1.0)) = 0.36
         _DesaturateAmount("Sun-Bleach Desaturation", Range(0.0, 0.6)) = 0.16
+        _DamageStrength("Scratches, Chipped Paint & Soot", Range(0.0, 1.0)) = 0.20
     }
 
     SubShader
@@ -78,6 +79,7 @@
                 half _TopDustStrength;
                 half _RustStrength;
                 half _DesaturateAmount;
+                half _DamageStrength;
             CBUFFER_END
 
             float WeatherHash(float2 p)
@@ -167,10 +169,32 @@
                     albedo = lerp(albedo, topDustCol, topMask * dustPatch * _TopDustStrength * wStr);
 
                     // 2e. Organic rust & chipped paint patches
-                    float rustNoise = WeatherNoise3D(posWS * 1.15 + float3(27.3, 9.1, 41.6)) * 0.68 + fineN * 0.32;
-                    float rustMask = smoothstep(0.64, 0.84, rustNoise);
-                    half3 rustCol = lerp(half3(0.36, 0.17, 0.09), half3(0.52, 0.26, 0.12), fineN);
-                    albedo = lerp(albedo, rustCol, rustMask * _RustStrength * wStr);
+                    float rustNoise = WeatherNoise3D(posWS * 1.15 + float3(27.3, 9.1, 41.6)) * 0.64 + fineN * 0.36;
+                    float rustMask = smoothstep(0.56, 0.80, rustNoise);
+                    half3 rustCol = lerp(half3(0.32, 0.14, 0.07), half3(0.54, 0.25, 0.10), fineN);
+                    albedo = lerp(albedo, rustCol, saturate(rustMask * _RustStrength * wStr));
+
+                    // 2f. Chipped primer, dark scorch/soot blotches & fine battle scratches (especially strong on vehicles)
+                    half dmgStr = saturate(_DamageStrength) * wStr;
+                    if (dmgStr > 0.001)
+                    {
+                        // Soot & oil scorch patches
+                        float scorchN = WeatherNoise3D(posWS * 0.85 + float3(53.2, 17.9, 8.4)) * 0.65 + medN * 0.35;
+                        float scorchMask = smoothstep(0.60, 0.86, scorchN);
+                        albedo = lerp(albedo, albedo * half3(0.34, 0.31, 0.29), scorchMask * dmgStr * 0.72);
+
+                        // Chipped paint exposing dull primer / rusted steel near upper creases & hoods
+                        float chipN = WeatherNoise3D(posWS * 3.10 + float3(71.4, 29.1, 13.7));
+                        float chipEdge = smoothstep(0.66, 0.82, chipN) * smoothstep(0.35, 0.75, macroN);
+                        half3 chipCol = lerp(half3(0.28, 0.26, 0.24), half3(0.42, 0.21, 0.11), fineN);
+                        albedo = lerp(albedo, chipCol, chipEdge * dmgStr * 0.65);
+
+                        // Fine diagonal surface scrape lines
+                        float scrapeCoord = (posWS.x * 1.9 - posWS.z * 1.7 + posWS.y * 2.4) * 3.8;
+                        float scrapeLine = WeatherNoise(float2(scrapeCoord, (posWS.x + posWS.z) * 0.9 + 12.3));
+                        float scrapeMask = smoothstep(0.84, 0.94, scrapeLine) * smoothstep(0.45, 0.78, medN);
+                        albedo = lerp(albedo, half3(0.48, 0.45, 0.42), scrapeMask * dmgStr * 0.55);
+                    }
                 }
 
                 // 3. Rain wetness darkening & slight damp sheen
