@@ -82,7 +82,7 @@ class VehicleBuilder:
         self.name = name
         self.bm = bmesh.new()
 
-    def _add(self, src, mat_idx, matrix=None):
+    def _add(self, src, mat_idx, matrix=None, smooth=True):
         if matrix is not None:
             bmesh.ops.transform(src, matrix=matrix, verts=src.verts)
         vmap = {v: self.bm.verts.new(v.co) for v in src.verts}
@@ -90,7 +90,7 @@ class VehicleBuilder:
             try:
                 nf = self.bm.faces.new([vmap[v] for v in f.verts])
                 nf.material_index = mat_idx
-                nf.smooth = False
+                nf.smooth = smooth
             except ValueError:
                 pass
         src.free()
@@ -101,13 +101,25 @@ class VehicleBuilder:
         sx, sy, sz = size
         for v in src.verts:
             v.co = Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz))
-        if bevel > 0.0:
-            bmesh.ops.bevel(src, geom=list(src.edges), offset=min(bevel, min(sx, sy, sz) * 0.24), offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES")
+        min_dim = min(abs(sx), abs(sy), abs(sz))
+        if min_dim >= 0.012:
+            eff_bevel = min(max(bevel * 3.0, min_dim * 0.20), min_dim * 0.34, 0.20)
+            segs = 3 if min_dim >= 0.10 else (2 if min_dim >= 0.035 else 1)
+            bmesh.ops.bevel(
+                src,
+                geom=list(src.edges),
+                offset=eff_bevel,
+                offset_type="OFFSET",
+                segments=segs,
+                profile=0.5,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
         mat = Matrix.Translation(Vector(center)) @ Euler(rot, "XYZ").to_matrix().to_4x4()
-        self._add(src, mat_idx, mat)
+        self._add(src, mat_idx, mat, smooth=True)
 
     def tapered_cabin(self, center, size, mat_idx, top_scale_x=0.86, top_scale_y=0.82, bevel=0.04):
-        """Chunky stylized vehicle cabin with slanted windshield & pillars."""
+        """Chunky stylized vehicle cabin with slanted windshield & smooth rounded corners."""
         src = bmesh.new()
         bmesh.ops.create_cube(src, size=1.0)
         sx, sy, sz = size
@@ -115,27 +127,58 @@ class VehicleBuilder:
             mx = top_scale_x if v.co.z > 0.0 else 1.0
             my = top_scale_y if v.co.z > 0.0 else 1.0
             v.co = Vector((v.co.x * sx * mx, v.co.y * sy * my, v.co.z * sz))
-        if bevel > 0.0:
-            bmesh.ops.bevel(src, geom=list(src.edges), offset=min(bevel, min(sx, sy, sz) * 0.16), offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES")
-        self._add(src, mat_idx, Matrix.Translation(Vector(center)))
+        min_dim = min(abs(sx), abs(sy), abs(sz))
+        if min_dim >= 0.02:
+            eff_bevel = min(max(bevel * 3.5, min_dim * 0.18), min_dim * 0.30, 0.22)
+            bmesh.ops.bevel(
+                src,
+                geom=list(src.edges),
+                offset=eff_bevel,
+                offset_type="OFFSET",
+                segments=3,
+                profile=0.5,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
+        self._add(src, mat_idx, Matrix.Translation(Vector(center)), smooth=True)
 
     def cyl(self, center, r1, h, mat_idx, r2=None, segs=12, rot=(0.0, 0.0, 0.0)):
         src = bmesh.new()
-        bmesh.ops.create_cone(src, cap_ends=True, segments=segs, radius1=r1, radius2=r1 if r2 is None else r2, depth=h)
+        r_top = r1 if r2 is None else r2
+        bmesh.ops.create_cone(src, cap_ends=True, segments=max(segs, 18), radius1=r1, radius2=r_top, depth=h)
+        src.faces.ensure_lookup_table()
+        bmesh.ops.recalc_face_normals(src, faces=src.faces)
+        cap_edges = [
+            e for e in src.edges
+            if len(e.link_faces) == 2 and abs(e.link_faces[0].normal.dot(e.link_faces[1].normal)) < 0.5
+        ]
+        min_r = min(abs(r1), abs(r_top)) if min(abs(r1), abs(r_top)) > 0.01 else max(abs(r1), abs(r_top))
+        cap_bevel = min(min_r * 0.28, abs(h) * 0.26, 0.09)
+        if cap_edges and cap_bevel >= 0.004:
+            bmesh.ops.bevel(
+                src,
+                geom=cap_edges,
+                offset=cap_bevel,
+                offset_type="OFFSET",
+                segments=3,
+                profile=0.5,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
         mat = Matrix.Translation(Vector(center)) @ Euler(rot, "XYZ").to_matrix().to_4x4()
-        self._add(src, mat_idx, mat)
+        self._add(src, mat_idx, mat, smooth=True)
 
     def wheel(self, x, y, radius=0.38, width=0.26):
         """Chunky stylized tire + silver alloy rim + hub bolt."""
-        self.cyl((x, y, radius), radius, width, RUBBER, segs=12, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((x, y, radius), radius, width, RUBBER, segs=20, rot=(0.0, math.pi * 0.5, 0.0))
         sgn = 1.0 if x >= 0 else -1.0
-        self.cyl((x + sgn * (width * 0.25), y, radius), radius * 0.56, width * 0.62, SILVER, segs=10, rot=(0.0, math.pi * 0.5, 0.0))
-        self.cyl((x + sgn * (width * 0.45), y, radius), radius * 0.20, width * 0.30, IRON_DARK, segs=8, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((x + sgn * (width * 0.25), y, radius), radius * 0.56, width * 0.62, SILVER, segs=16, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((x + sgn * (width * 0.45), y, radius), radius * 0.20, width * 0.30, IRON_DARK, segs=12, rot=(0.0, math.pi * 0.5, 0.0))
 
     def moto_wheel(self, y, radius=0.36, width=0.18):
-        self.cyl((0.0, y, radius), radius, width, RUBBER, segs=12, rot=(0.0, math.pi * 0.5, 0.0))
-        self.cyl((0.0, y, radius), radius * 0.58, width * 1.08, SILVER, segs=10, rot=(0.0, math.pi * 0.5, 0.0))
-        self.cyl((0.0, y, radius), radius * 0.20, width * 1.24, IRON_DARK, segs=8, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((0.0, y, radius), radius, width, RUBBER, segs=20, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((0.0, y, radius), radius * 0.58, width * 1.08, SILVER, segs=16, rot=(0.0, math.pi * 0.5, 0.0))
+        self.cyl((0.0, y, radius), radius * 0.20, width * 1.24, IRON_DARK, segs=12, rot=(0.0, math.pi * 0.5, 0.0))
 
     def lightbar(self, center_z, y, width=0.92):
         self.box((0.0, y, center_z - 0.04), (width + 0.08, 0.26, 0.08), IRON_DARK, bevel=0.015)
@@ -154,7 +197,7 @@ class VehicleBuilder:
         remap = {old_idx: new_idx for new_idx, old_idx in enumerate(used_mats)}
         for f in self.bm.faces:
             f.material_index = remap[f.material_index]
-            f.smooth = False
+            f.smooth = True
         self.bm.to_mesh(mesh)
         self.bm.free()
         for old_idx in used_mats:
@@ -162,6 +205,10 @@ class VehicleBuilder:
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.collection.objects.link(obj)
         obj.location = location
+        wn = obj.modifiers.new("WeightedNormals", "WEIGHTED_NORMAL")
+        wn.mode = "FACE_AREA"
+        wn.weight = 65
+        wn.keep_sharp = False
         return obj
 
 
