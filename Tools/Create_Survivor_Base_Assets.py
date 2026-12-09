@@ -312,18 +312,21 @@ class Builder:
             mesh.materials.append(material)
         for poly, material_id, smooth in zip(mesh.polygons, self.material_ids, self.smooth):
             poly.material_index = material_id
-            poly.use_smooth = smooth
+            poly.use_smooth = True
         mesh.update()
         obj = bpy.data.objects.new(self.name, mesh)
         collection.objects.link(obj)
         obj.location = location
-        bevel = obj.modifiers.new("Small softened manufactured edges", "BEVEL")
-        bevel.width = 0.012
-        bevel.segments = 2
+        bevel = obj.modifiers.new("Rounded stylized edges", "BEVEL")
+        bevel.width = 0.042
+        bevel.segments = 3
         bevel.limit_method = "ANGLE"
         bevel.angle_limit = math.radians(38)
+        bevel.use_clamp_overlap = True
         normals = obj.modifiers.new("Weighted face normals", "WEIGHTED_NORMAL")
-        normals.keep_sharp = True
+        normals.mode = "FACE_AREA"
+        normals.weight = 65
+        normals.keep_sharp = False
         return obj
 
 

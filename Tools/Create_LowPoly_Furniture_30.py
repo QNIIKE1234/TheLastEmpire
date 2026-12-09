@@ -131,7 +131,7 @@ class LowPolyBuilder:
         for el in geom:
             if isinstance(el, bmesh.types.BMFace):
                 el.material_index = mi
-                el.smooth = False
+                el.smooth = True
 
     def box(self, center, size, mat_key, rot_deg=(0, 0, 0), bevel=0.0):
         ret = bmesh.ops.create_cube(self.bm, size=1.0)
@@ -141,11 +141,14 @@ class LowPolyBuilder:
             v.co.x *= sx
             v.co.y *= sy
             v.co.z *= sz
-        if bevel > 0.0:
+        min_dim = min(abs(sx), abs(sy), abs(sz))
+        if min_dim >= 0.008:
+            eff_bevel = min(max(bevel * 1.8, min_dim * 0.18), min_dim * 0.30, 0.09)
+            segs = 3 if min_dim >= 0.08 else (2 if min_dim >= 0.03 else 1)
             edges = list({e for v in verts for e in v.link_edges})
             b_ret = bmesh.ops.bevel(
-                self.bm, geom=edges, offset=bevel, segments=1,
-                affect="EDGES", clamp_overlap=True
+                self.bm, geom=edges, offset=eff_bevel, segments=segs,
+                profile=0.5, affect="EDGES", clamp_overlap=True
             )
             verts = [v for v in (set(verts) | set(b_ret.get("verts", []))) if v.is_valid]
         xf = self._xform(center, rot_deg)
@@ -167,11 +170,14 @@ class LowPolyBuilder:
                 v.co.x *= bx
                 v.co.y *= by
                 v.co.z = -height * 0.5
-        if bevel > 0.0:
+        min_dim = min(abs(bx), abs(by), abs(tx), abs(ty), abs(height))
+        if min_dim >= 0.008:
+            eff_bevel = min(max(bevel * 1.8, min_dim * 0.18), min_dim * 0.28, 0.08)
+            segs = 3 if min_dim >= 0.08 else (2 if min_dim >= 0.03 else 1)
             edges = list({e for v in verts for e in v.link_edges})
             b_ret = bmesh.ops.bevel(
-                self.bm, geom=edges, offset=bevel, segments=1,
-                affect="EDGES", clamp_overlap=True
+                self.bm, geom=edges, offset=eff_bevel, segments=segs,
+                profile=0.5, affect="EDGES", clamp_overlap=True
             )
             verts = [v for v in (set(verts) | set(b_ret.get("verts", []))) if v.is_valid]
         xf = self._xform(center, rot_deg)
@@ -181,10 +187,24 @@ class LowPolyBuilder:
 
     def cone(self, center, r_bot, r_top, height, mat_key, segments=8, rot_deg=(0, 0, 0)):
         ret = bmesh.ops.create_cone(
-            self.bm, cap_ends=True, cap_tris=False, segments=segments,
+            self.bm, cap_ends=True, cap_tris=False, segments=max(segments, 12),
             radius1=r_bot, radius2=r_top, depth=height
         )
         verts = ret["verts"]
+        min_r = min(abs(r_bot), abs(r_top)) if min(abs(r_bot), abs(r_top)) > 0.008 else max(abs(r_bot), abs(r_top))
+        cap_bevel = min(min_r * 0.20, abs(height) * 0.18, 0.035)
+        if cap_bevel >= 0.004:
+            edges = list({e for v in verts for e in v.link_edges})
+            cap_edges = [
+                e for e in edges
+                if len(e.link_faces) == 2 and abs(e.link_faces[0].normal.dot(e.link_faces[1].normal)) < 0.5
+            ]
+            if cap_edges:
+                b_ret = bmesh.ops.bevel(
+                    self.bm, geom=cap_edges, offset=cap_bevel, segments=2,
+                    profile=0.5, affect="EDGES", clamp_overlap=True
+                )
+                verts = [v for v in (set(verts) | set(b_ret.get("verts", []))) if v.is_valid]
         xf = self._xform(center, rot_deg)
         bmesh.ops.transform(self.bm, matrix=xf, verts=verts)
         faces = list({f for v in verts for f in v.link_faces})
@@ -276,6 +296,10 @@ class LowPolyBuilder:
             mesh.materials.append(m)
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.collection.objects.link(obj)
+        wn = obj.modifiers.new("WeightedNormals", "WEIGHTED_NORMAL")
+        wn.mode = "FACE_AREA"
+        wn.weight = 65
+        wn.keep_sharp = False
         if parent is not None:
             obj.parent = parent
         return obj

@@ -90,7 +90,7 @@ class PropBuilder:
         self.name = name
         self.bm = bmesh.new()
 
-    def _add(self, src, mat_idx, matrix=None):
+    def _add(self, src, mat_idx, matrix=None, smooth=True):
         if matrix is not None:
             bmesh.ops.transform(src, matrix=matrix, verts=src.verts)
         vmap = {v: self.bm.verts.new(v.co) for v in src.verts}
@@ -98,7 +98,7 @@ class PropBuilder:
             try:
                 nf = self.bm.faces.new([vmap[v] for v in f.verts])
                 nf.material_index = mat_idx
-                nf.smooth = False
+                nf.smooth = smooth
             except ValueError:
                 pass
         src.free()
@@ -109,16 +109,30 @@ class PropBuilder:
         sx, sy, sz = size
         for v in src.verts:
             v.co = Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz))
-        if bevel > 0.0:
-            bmesh.ops.bevel(src, geom=list(src.edges), offset=min(bevel, min(sx, sy, sz) * 0.22), offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES")
+        min_dim = min(abs(sx), abs(sy), abs(sz))
+        if min_dim >= 0.012:
+            eff_bevel = min(max(bevel * 3.0, min_dim * 0.16), min_dim * 0.30, 0.22)
+            segs = 3 if min_dim >= 0.10 else (2 if min_dim >= 0.04 else 1)
+            bmesh.ops.bevel(src, geom=list(src.edges), offset=eff_bevel, offset_type="OFFSET", segments=segs, profile=0.5, affect="EDGES", clamp_overlap=True)
         mat = Matrix.Translation(Vector(center)) @ Euler(rot, "XYZ").to_matrix().to_4x4()
-        self._add(src, mat_idx, mat)
+        self._add(src, mat_idx, mat, smooth=True)
 
     def cyl(self, center, r1, h, mat_idx, r2=None, segs=10, rot=(0.0, 0.0, 0.0)):
         src = bmesh.new()
-        bmesh.ops.create_cone(src, cap_ends=True, segments=segs, radius1=r1, radius2=r1 if r2 is None else r2, depth=h)
+        r_top = r1 if r2 is None else r2
+        bmesh.ops.create_cone(src, cap_ends=True, segments=max(segs, 12), radius1=r1, radius2=r_top, depth=h)
+        src.faces.ensure_lookup_table()
+        bmesh.ops.recalc_face_normals(src, faces=src.faces)
+        cap_edges = [
+            e for e in src.edges
+            if len(e.link_faces) == 2 and abs(e.link_faces[0].normal.dot(e.link_faces[1].normal)) < 0.5
+        ]
+        min_r = min(abs(r1), abs(r_top)) if min(abs(r1), abs(r_top)) > 0.01 else max(abs(r1), abs(r_top))
+        cap_bevel = min(min_r * 0.22, abs(h) * 0.20, 0.08)
+        if cap_edges and cap_bevel >= 0.004:
+            bmesh.ops.bevel(src, geom=cap_edges, offset=cap_bevel, offset_type="OFFSET", segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
         mat = Matrix.Translation(Vector(center)) @ Euler(rot, "XYZ").to_matrix().to_4x4()
-        self._add(src, mat_idx, mat)
+        self._add(src, mat_idx, mat, smooth=True)
 
     def rock_chunk(self, center, scale, mat_idx, seed=1, rot=(0.0, 0.0, 0.0), subdiv=1, jitter=0.24):
         rng = random.Random(seed)
@@ -131,8 +145,9 @@ class PropBuilder:
             if co.z < 0.0:
                 co.z *= 0.45
             v.co = Vector((co.x * sx, co.y * sy, co.z * sz))
+        bmesh.ops.bevel(src, geom=list(src.edges), offset=min(abs(sx), abs(sy), abs(sz)) * 0.08, offset_type="OFFSET", segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
         mat = Matrix.Translation(Vector(center)) @ Euler(rot, "XYZ").to_matrix().to_4x4()
-        self._add(src, mat_idx, mat)
+        self._add(src, mat_idx, mat, smooth=True)
 
     def finish(self, location=(0.0, 0.0, 0.0)):
         mesh = bpy.data.meshes.new(self.name + "_Mesh")
@@ -140,7 +155,7 @@ class PropBuilder:
         remap = {old_idx: new_idx for new_idx, old_idx in enumerate(used_mats)}
         for f in self.bm.faces:
             f.material_index = remap[f.material_index]
-            f.smooth = False
+            f.smooth = True
         self.bm.to_mesh(mesh)
         self.bm.free()
         for old_idx in used_mats:
@@ -148,6 +163,10 @@ class PropBuilder:
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.collection.objects.link(obj)
         obj.location = location
+        wn = obj.modifiers.new("WeightedNormals", "WEIGHTED_NORMAL")
+        wn.mode = "FACE_AREA"
+        wn.weight = 65
+        wn.keep_sharp = False
         return obj
 
 

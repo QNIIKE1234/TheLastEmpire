@@ -1,6 +1,7 @@
 import math
 import os
 import bpy
+import bmesh
 from mathutils import Vector
 
 
@@ -73,16 +74,47 @@ class AssetBuilder:
 
     def box(self, center, size, material, angle=0.0, pitch=0.0):
         cx, cy, cz = center
-        sx, sy, sz = (v * 0.5 for v in size)
-        start = len(self.vertices)
+        dx, dy, dz = size
+        min_dim = min(abs(dx), abs(dy), abs(dz))
         ca, sa = math.cos(angle), math.sin(angle)
         cp, sp = math.cos(pitch), math.sin(pitch)
+        if min_dim >= 0.015:
+            src = bmesh.new()
+            bmesh.ops.create_cube(src, size=1.0)
+            for v in src.verts:
+                v.co = Vector((v.co.x * dx, v.co.y * dy, v.co.z * dz))
+            eff_bevel = min(min_dim * 0.16, 0.22)
+            segs = 3 if min_dim >= 0.16 else (2 if min_dim >= 0.05 else 1)
+            bmesh.ops.bevel(
+                src,
+                geom=list(src.edges),
+                offset=eff_bevel,
+                offset_type="OFFSET",
+                segments=segs,
+                profile=0.5,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
+            start = len(self.vertices)
+            src.verts.ensure_lookup_table()
+            vmap = {}
+            for idx, v in enumerate(src.verts):
+                x, y, z = v.co.x, v.co.y, v.co.z
+                pitched_x, pitched_z = x * cp + z * sp, -x * sp + z * cp
+                self.vertices.append((cx + pitched_x * ca - y * sa, cy + pitched_x * sa + y * ca, cz + pitched_z))
+                vmap[v] = start + idx
+            for f in src.faces:
+                self._face((vmap[v] for v in f.verts), material, True)
+            src.free()
+            return
+        sx, sy, sz = (v * 0.5 for v in size)
+        start = len(self.vertices)
         for x, y, z in ((-sx,-sy,-sz),(sx,-sy,-sz),(sx,sy,-sz),(-sx,sy,-sz),
                         (-sx,-sy,sz),(sx,-sy,sz),(sx,sy,sz),(-sx,sy,sz)):
             pitched_x, pitched_z = x * cp + z * sp, -x * sp + z * cp
             self.vertices.append((cx + pitched_x * ca - y * sa, cy + pitched_x * sa + y * ca, cz + pitched_z))
         for face in ((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)):
-            self._face((start + i for i in face), material)
+            self._face((start + i for i in face), material, True)
 
     def cylinder(self, center, radius, depth, material, axis="z", segments=16):
         cx, cy, cz = center
@@ -186,18 +218,14 @@ class AssetBuilder:
         mesh.update()
         for polygon, mat_index, smooth in zip(mesh.polygons, self.material_indices, self.smooth_faces):
             polygon.material_index = mat_index
-            polygon.use_smooth = smooth
+            polygon.use_smooth = True
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.collection.objects.link(obj)
         obj.location = location
-        bevel = obj.modifiers.new("Small worn edge bevels", "BEVEL")
-        bevel.width = 0.025
-        bevel.segments = 2
-        bevel.limit_method = "ANGLE"
-        bevel.angle_limit = math.radians(35)
-        bevel.harden_normals = True
-        bevel = obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
-        bevel.keep_sharp = True
+        wn = obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
+        wn.mode = "FACE_AREA"
+        wn.weight = 65
+        wn.keep_sharp = False
         return obj
 
 

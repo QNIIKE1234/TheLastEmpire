@@ -88,7 +88,7 @@ class MidriseBuilder:
         self.name = name
         self.bm = bmesh.new()
 
-    def _add(self, src, mat_idx, matrix=None):
+    def _add(self, src, mat_idx, matrix=None, smooth=True):
         if matrix is not None:
             bmesh.ops.transform(src, matrix=matrix, verts=src.verts)
         vmap = {v: self.bm.verts.new(v.co) for v in src.verts}
@@ -96,7 +96,7 @@ class MidriseBuilder:
             try:
                 nf = self.bm.faces.new([vmap[v] for v in f.verts])
                 nf.material_index = mat_idx
-                nf.smooth = False
+                nf.smooth = smooth
             except ValueError:
                 pass
         src.free()
@@ -107,18 +107,22 @@ class MidriseBuilder:
         sx, sy, sz = size
         for v in src.verts:
             v.co = Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz))
-        if bevel > 0.0:
+        min_dim = min(abs(sx), abs(sy), abs(sz))
+        if min_dim >= 0.015:
+            eff_bevel = min(max(bevel * 3.5, min_dim * 0.14), min_dim * 0.28, 0.24)
+            segs = 3 if min_dim >= 0.16 else (2 if min_dim >= 0.05 else 1)
             bmesh.ops.bevel(
                 src,
                 geom=list(src.edges),
-                offset=min(bevel, min(sx, sy, sz) * 0.22),
+                offset=eff_bevel,
                 offset_type="OFFSET",
-                segments=1,
+                segments=segs,
                 profile=0.5,
                 affect="EDGES",
+                clamp_overlap=True,
             )
         mat = Matrix.Translation(Vector(center)) @ Euler(rot, "XYZ").to_matrix().to_4x4()
-        self._add(src, mat_idx, mat)
+        self._add(src, mat_idx, mat, smooth=True)
 
     def flared_box(self, center, size, mat_idx, flare=1.035, bevel=0.03):
         src = bmesh.new()
@@ -127,23 +131,44 @@ class MidriseBuilder:
         for v in src.verts:
             mult = flare if v.co.z > 0.0 else 1.0
             v.co = Vector((v.co.x * sx * mult, v.co.y * sy * mult, v.co.z * sz))
-        if bevel > 0.0:
+        min_dim = min(abs(sx), abs(sy), abs(sz))
+        if min_dim >= 0.02:
+            eff_bevel = min(max(bevel * 5.0, min_dim * 0.12), min_dim * 0.25, 0.28)
             bmesh.ops.bevel(
                 src,
                 geom=list(src.edges),
-                offset=min(bevel, min(sx, sy, sz) * 0.14),
+                offset=eff_bevel,
                 offset_type="OFFSET",
-                segments=1,
+                segments=3,
                 profile=0.5,
                 affect="EDGES",
+                clamp_overlap=True,
             )
-        self._add(src, mat_idx, Matrix.Translation(Vector(center)))
+        self._add(src, mat_idx, Matrix.Translation(Vector(center)), smooth=True)
 
     def cyl(self, center, radius, height, mat_idx, segs=10, rot=(0.0, 0.0, 0.0)):
         src = bmesh.new()
-        bmesh.ops.create_cone(src, cap_ends=True, segments=segs, radius1=radius, radius2=radius, depth=height)
+        bmesh.ops.create_cone(src, cap_ends=True, segments=max(segs, 12), radius1=radius, radius2=radius, depth=height)
+        src.faces.ensure_lookup_table()
+        bmesh.ops.recalc_face_normals(src, faces=src.faces)
+        cap_edges = [
+            e for e in src.edges
+            if len(e.link_faces) == 2 and abs(e.link_faces[0].normal.dot(e.link_faces[1].normal)) < 0.5
+        ]
+        cap_bevel = min(abs(radius) * 0.24, abs(height) * 0.22, 0.08)
+        if cap_edges and cap_bevel >= 0.005:
+            bmesh.ops.bevel(
+                src,
+                geom=cap_edges,
+                offset=cap_bevel,
+                offset_type="OFFSET",
+                segments=2,
+                profile=0.5,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
         mat = Matrix.Translation(Vector(center)) @ Euler(rot, "XYZ").to_matrix().to_4x4()
-        self._add(src, mat_idx, mat)
+        self._add(src, mat_idx, mat, smooth=True)
 
     def window(self, center, w, h, frame_mat, glass_mat, face_dir="-Y", sill_mat=CONC_LIGHT):
         cx, cy, cz = center
@@ -222,7 +247,7 @@ class MidriseBuilder:
         remap = {old_idx: new_idx for new_idx, old_idx in enumerate(used_mats)}
         for f in self.bm.faces:
             f.material_index = remap[f.material_index]
-            f.smooth = False
+            f.smooth = True
         self.bm.to_mesh(mesh)
         self.bm.free()
         for old_idx in used_mats:
@@ -230,6 +255,10 @@ class MidriseBuilder:
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.collection.objects.link(obj)
         obj.location = location
+        wn = obj.modifiers.new("WeightedNormals", "WEIGHTED_NORMAL")
+        wn.mode = "FACE_AREA"
+        wn.weight = 65
+        wn.keep_sharp = False
         return obj
 
 
