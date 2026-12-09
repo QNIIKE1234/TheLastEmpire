@@ -31,8 +31,11 @@ namespace TheLastEmpire
             Vehicle = 1,
             Prop = 2,
             Camp = 3,
-            Interior = 4
+            Interior = 4,
+            VehicleClean = 5
         }
+
+        private const int WornVehicleChancePercent = 30;
 
         private static readonly Dictionary<(Material src, WeatheringProfile profile), Material> s_WeatheredMatCache
             = new Dictionary<(Material, WeatheringProfile), Material>();
@@ -311,7 +314,9 @@ namespace TheLastEmpire
             Shader.SetGlobalFloat("_GlobalSurvivorCampClean", 0f);
 
             EnsureMaterials();
-            ApplyWorldWeatheringToContainer(envContainer, stage.biome);
+            // Restore original materials first so recycled pooled vehicles/props re-roll cleanly for this stage.
+            RestoreOriginalMaterialsOnContainer(envContainer);
+            ApplyWorldWeatheringToContainer(envContainer, stage.biome, stage.stageSeed);
 
             GameObject root = new GameObject("OvergrownRuinDressing");
             root.transform.SetParent(envContainer, false);
@@ -898,7 +903,27 @@ namespace TheLastEmpire
             }
         }
 
-        private static void ApplyWorldWeatheringToContainer(Transform envContainer, BiomeType biome)
+        /// <summary>
+        /// Deterministic 30% worn / 70% normal vehicle roll from (stageSeed + quantized world position).
+        /// Bit-exact identical on Host and Co-op Clients with zero network packets and order-independent.
+        /// </summary>
+        private static bool IsDeterministicWornVehicle(int stageSeed, Vector3 worldPos)
+        {
+            unchecked
+            {
+                int qx = Mathf.RoundToInt(worldPos.x * 4f);
+                int qz = Mathf.RoundToInt(worldPos.z * 4f);
+                uint h = (uint)stageSeed ^ 0x9E3779B9u;
+                h ^= (uint)(qx * 73856093);
+                h *= 0x85EBCA6Bu;
+                h ^= (uint)(qz * 19349663);
+                h *= 0xC2B2AE35u;
+                h ^= h >> 16;
+                return (int)(h % 100u) < WornVehicleChancePercent;
+            }
+        }
+
+        private static void ApplyWorldWeatheringToContainer(Transform envContainer, BiomeType biome, int stageSeed)
         {
             if (envContainer == null) return;
             if (s_WeatheredWorldLitShader == null)
@@ -923,7 +948,9 @@ namespace TheLastEmpire
                 }
                 else if (IsVehicleName(n))
                 {
-                    profile = WeatheringProfile.Vehicle;
+                    profile = IsDeterministicWornVehicle(stageSeed, child.position)
+                        ? WeatheringProfile.Vehicle
+                        : WeatheringProfile.VehicleClean;
                 }
                 else if (n.StartsWith("Apoc_Prop_") || n.StartsWith("Prop_"))
                 {
@@ -1573,6 +1600,18 @@ namespace TheLastEmpire
                     wm.SetFloat("_RustStrength", 0.82f);
                     wm.SetFloat("_DesaturateAmount", 0.28f);
                     wm.SetFloat("_DamageStrength", 0.78f);
+                    break;
+
+                case WeatheringProfile.VehicleClean:
+                    // Normal clean vehicle (70%): no rust/grime/scratches, still receives global rain wetness & roof snow!
+                    wm.SetFloat("_WeatheringStrength", 0.0f);
+                    wm.SetFloat("_GroundDirtHeight", 0.50f);
+                    wm.SetFloat("_GroundDirtStrength", 0.0f);
+                    wm.SetFloat("_StreakStrength", 0.0f);
+                    wm.SetFloat("_TopDustStrength", 0.0f);
+                    wm.SetFloat("_RustStrength", 0.0f);
+                    wm.SetFloat("_DesaturateAmount", 0.0f);
+                    wm.SetFloat("_DamageStrength", 0.0f);
                     break;
 
                 case WeatheringProfile.Prop:
