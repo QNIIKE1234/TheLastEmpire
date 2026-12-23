@@ -29,18 +29,16 @@ def generate_punk_girl_face_texture():
     SKIN_SHADOW = (0.870, 0.725, 0.730)
     BLUSH_COL   = (0.985, 0.665, 0.695)
 
-    canvas[..., 0], canvas[..., 1], canvas[..., 2] = SKIN_BASE
-    kit.alpha_blend(canvas, kit.smoothstep(0.64, 0.86, V) * 0.22, SKIN_SHADOW)
-    kit.alpha_blend(canvas, kit.smoothstep(0.24, 0.08, V) * 0.16, SKIN_WARM)
+    kit.apply_anime_face_shading(
+        canvas, U, V, SKIN_BASE, SKIN_WARM, SKIN_SHADOW,
+        blush_rgb=BLUSH_COL, blush_strength=0.26, is_male=False
+    )
 
-    # Soft rosy cheek blush
-    for side in (-1.0, 1.0):
-        d_b = np.hypot((U - (0.5 + side * 0.172)) / 0.068, (V - 0.378) / 0.028)
-        kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.15, 1.0, d_b)) * 0.26, BLUSH_COL)
-
-    # Cute tiny anime nose dot/shadow
-    d_n = np.hypot((U - 0.500) / 0.009, (V - 0.376) / 0.007)
-    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.3, 1.0, d_n)) * 0.35, (0.86, 0.64, 0.65))
+    # Delicate sculpted anime nose highlight + soft underside tint (aligned to 3D nose!)
+    d_n = np.hypot((U - 0.500) / 0.0085, (V - 0.378) / 0.0065)
+    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.25, 1.0, d_n)) * 0.30, (0.86, 0.64, 0.65))
+    d_nh = np.hypot((U - 0.500) / 0.005, (V - 0.394) / 0.010)
+    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.2, 1.0, d_nh)) * 0.30, (1.0, 0.97, 0.96))
 
     # Huge mischievous crimson-red gothic anime eyes + signature red tear-mark triangles!
     for side in (-1.0, 1.0):
@@ -116,7 +114,8 @@ def generate_punk_girl_face_texture():
         d_tear = kit.polyline_sdf(U, V, tear_pts, [0.014, 0.0015])
         kit.alpha_blend(canvas, 1.0 - kit.smoothstep(-aa, aa, d_tear), (0.86, 0.12, 0.18))
 
-        # Playful arched dark eyebrows
+        # Playful arched dark eyebrows + delicate upper-eyelid crease
+        kit.draw_eyelid_crease(canvas, U, V, side, cx, cy, SKIN_SHADOW, aa=aa, offset_y=0.088, width=0.068, strength=0.40)
         brow_pts = [
             (cx + side * (-0.072), cy + 0.094),
             (cx + side * ( 0.005), cy + 0.118),
@@ -181,87 +180,86 @@ def build_punk_girl_head():
 
     for side in (1.0, -1.0):
         head_parts.append(kit.create_stylized_ear(
-            f"Ear_{side}", side, (side * 0.374, 0.060, HZ - 0.062), MAT_SKIN
+            f"Ear_{side}", side, (side * 0.320, 0.042, HZ - 0.036), MAT_SKIN
         ))
 
-    # Plush Voluminous Blonde Crown & Back Hair Dome (full & balanced front-to-back from top-down camera!)
+    # Plush Voluminous Blonde Crown & Back Hair Dome (razor-clean hairline fitted to sculpted oval head!)
     head_parts.append(kit.create_hair_crown_shell(
         HZ, MAT_HAIR_BLONDE,
-        rx_base=0.424, ry_base=0.435, rz_base=0.408,
-        cutout_z=0.48, y_shift=0.052, z_shift=0.036
+        rx_base=0.362, ry_base=0.376, rz_base=0.394,
+        cutout_z=0.46, y_shift=0.030, z_shift=0.028, style="female_v"
     ))
 
-    # Smooth Crown-Rooted Wispy Cream-Blonde Anime Bangs (tapered roots buried seamlessly at top crown part — ZERO cut-off shelf!)
+    # Smooth Crown-Rooted Wispy Cream-Blonde Anime Bangs (hugging refined forehead & tapered V-jaw!)
     bang_ribbons = [
-        # Center wispy fringe lock (flows smoothly from top crown part -> arch -> sharp tip!)
+        # Center wispy fringe lock
         [
-            (Vector(( 0.01, -0.02, HZ + 0.425)), 0.028, 0.012, -0.04),
-            (Vector(( 0.02, -0.23, HZ + 0.365)), 0.088, 0.028, -0.06),
-            (Vector(( 0.00, -0.36, HZ + 0.205)), 0.078, 0.022, -0.04),
-            (Vector((-0.02, -0.38, HZ + 0.070)), 0.046, 0.014,  0.00),
-            (Vector((-0.03, -0.37, HZ - 0.030)), 0.006, 0.004,  0.00),
+            (Vector(( 0.01, -0.02, HZ + 0.415)), 0.026, 0.011, -0.04),
+            (Vector(( 0.02, -0.21, HZ + 0.355)), 0.082, 0.026, -0.06),
+            (Vector(( 0.00, -0.33, HZ + 0.205)), 0.072, 0.020, -0.04),
+            (Vector((-0.02, -0.345, HZ + 0.072)), 0.042, 0.013,  0.00),
+            (Vector((-0.03, -0.340, HZ - 0.024)), 0.006, 0.004,  0.00),
         ],
         # Center-left secondary wispy lock
         [
-            (Vector((-0.03, -0.02, HZ + 0.422)), 0.028, 0.012,  0.10),
-            (Vector((-0.09, -0.23, HZ + 0.355)), 0.080, 0.026,  0.14),
-            (Vector((-0.11, -0.35, HZ + 0.195)), 0.068, 0.020,  0.16),
-            (Vector((-0.12, -0.36, HZ + 0.070)), 0.038, 0.012,  0.18),
-            (Vector((-0.11, -0.35, HZ - 0.020)), 0.006, 0.004,  0.18),
+            (Vector((-0.03, -0.02, HZ + 0.412)), 0.026, 0.011,  0.10),
+            (Vector((-0.08, -0.21, HZ + 0.345)), 0.074, 0.024,  0.14),
+            (Vector((-0.10, -0.32, HZ + 0.195)), 0.062, 0.019,  0.16),
+            (Vector((-0.11, -0.33, HZ + 0.072)), 0.035, 0.011,  0.18),
+            (Vector((-0.10, -0.32, HZ - 0.016)), 0.006, 0.004,  0.18),
         ],
         # Center-right secondary wispy lock
         [
-            (Vector(( 0.04, -0.02, HZ + 0.422)), 0.028, 0.012, -0.10),
-            (Vector(( 0.10, -0.23, HZ + 0.355)), 0.080, 0.026, -0.16),
-            (Vector(( 0.14, -0.34, HZ + 0.195)), 0.068, 0.020, -0.20),
-            (Vector(( 0.15, -0.35, HZ + 0.070)), 0.038, 0.012, -0.22),
-            (Vector(( 0.14, -0.34, HZ - 0.020)), 0.006, 0.004, -0.22),
+            (Vector(( 0.04, -0.02, HZ + 0.412)), 0.026, 0.011, -0.10),
+            (Vector(( 0.09, -0.21, HZ + 0.345)), 0.074, 0.024, -0.16),
+            (Vector(( 0.12, -0.31, HZ + 0.195)), 0.062, 0.019, -0.20),
+            (Vector(( 0.13, -0.32, HZ + 0.072)), 0.035, 0.011, -0.22),
+            (Vector(( 0.12, -0.31, HZ - 0.016)), 0.006, 0.004, -0.22),
         ],
-        # Outer forehead swept bangs (left & right — smoothly rooted in upper crown!)
+        # Outer forehead swept bangs (left & right)
         [
-            (Vector((-0.06, -0.01, HZ + 0.415)), 0.032, 0.014,  0.22),
-            (Vector((-0.19, -0.20, HZ + 0.325)), 0.084, 0.026,  0.34),
-            (Vector((-0.27, -0.30, HZ + 0.165)), 0.074, 0.021,  0.42),
-            (Vector((-0.29, -0.29, HZ + 0.020)), 0.044, 0.014,  0.48),
-            (Vector((-0.26, -0.27, HZ - 0.090)), 0.006, 0.004,  0.50),
+            (Vector((-0.05, -0.01, HZ + 0.405)), 0.030, 0.013,  0.22),
+            (Vector((-0.17, -0.18, HZ + 0.315)), 0.078, 0.024,  0.34),
+            (Vector((-0.24, -0.27, HZ + 0.165)), 0.068, 0.020,  0.42),
+            (Vector((-0.26, -0.26, HZ + 0.022)), 0.040, 0.013,  0.48),
+            (Vector((-0.23, -0.24, HZ - 0.088)), 0.006, 0.004,  0.50),
         ],
         [
-            (Vector(( 0.06, -0.01, HZ + 0.415)), 0.032, 0.014, -0.22),
-            (Vector(( 0.19, -0.20, HZ + 0.325)), 0.084, 0.026, -0.34),
-            (Vector(( 0.27, -0.30, HZ + 0.165)), 0.074, 0.021, -0.42),
-            (Vector(( 0.29, -0.29, HZ + 0.020)), 0.044, 0.014, -0.48),
-            (Vector(( 0.26, -0.27, HZ - 0.090)), 0.006, 0.004, -0.50),
+            (Vector(( 0.05, -0.01, HZ + 0.405)), 0.030, 0.013, -0.22),
+            (Vector(( 0.17, -0.18, HZ + 0.315)), 0.078, 0.024, -0.34),
+            (Vector(( 0.24, -0.27, HZ + 0.165)), 0.068, 0.020, -0.42),
+            (Vector(( 0.26, -0.26, HZ + 0.022)), 0.040, 0.013, -0.48),
+            (Vector(( 0.23, -0.24, HZ - 0.088)), 0.006, 0.004, -0.50),
         ],
     ]
-    # Long dramatic cheek-framing curved blonde locks (smoothly rooted from upper crown!)
+    # Long dramatic cheek-framing curved blonde locks hugging her dainty V-jaw!
     for side in (-1.0, 1.0):
         bang_ribbons.append([
-            (Vector((side * 0.10,  0.00, HZ + 0.400)), 0.036, 0.016, side * -0.45),
-            (Vector((side * 0.27, -0.15, HZ + 0.255)), 0.096, 0.030, side * -0.68),
-            (Vector((side * 0.37, -0.22, HZ + 0.040)), 0.086, 0.025, side * -0.76),
-            (Vector((side * 0.35, -0.21, HZ - 0.150)), 0.054, 0.016, side * -0.82),
-            (Vector((side * 0.26, -0.18, HZ - 0.320)), 0.007, 0.004, side * -0.85),
+            (Vector((side * 0.09,  0.00, HZ + 0.392)), 0.034, 0.015, side * -0.45),
+            (Vector((side * 0.24, -0.14, HZ + 0.252)), 0.088, 0.028, side * -0.68),
+            (Vector((side * 0.33, -0.20, HZ + 0.040)), 0.078, 0.023, side * -0.76),
+            (Vector((side * 0.30, -0.19, HZ - 0.150)), 0.048, 0.015, side * -0.82),
+            (Vector((side * 0.21, -0.16, HZ - 0.315)), 0.007, 0.004, side * -0.85),
         ])
         bang_ribbons.append([
-            (Vector((side * 0.15,  0.04, HZ + 0.375)), 0.036, 0.016, side * -0.82),
-            (Vector((side * 0.33, -0.04, HZ + 0.195)), 0.090, 0.028, side * -1.08),
-            (Vector((side * 0.40, -0.05, HZ - 0.020)), 0.076, 0.023, side * -1.14),
-            (Vector((side * 0.37, -0.05, HZ - 0.190)), 0.044, 0.014, side * -1.18),
-            (Vector((side * 0.28, -0.04, HZ - 0.310)), 0.007, 0.004, side * -1.20),
+            (Vector((side * 0.13,  0.04, HZ + 0.370)), 0.034, 0.015, side * -0.82),
+            (Vector((side * 0.29, -0.04, HZ + 0.195)), 0.082, 0.026, side * -1.08),
+            (Vector((side * 0.35, -0.04, HZ - 0.020)), 0.070, 0.021, side * -1.14),
+            (Vector((side * 0.32, -0.04, HZ - 0.190)), 0.040, 0.013, side * -1.18),
+            (Vector((side * 0.23, -0.03, HZ - 0.305)), 0.007, 0.004, side * -1.20),
         ])
     for idx, br in enumerate(bang_ribbons):
         head_parts.append(kit.create_ribbon_hair_strand(f"BlondeBang_{idx}", br, MAT_HAIR_BLONDE, v_start=0.06, v_end=0.98))
 
-    # VOLUMINOUS SCULPTED BACK-CROWN BLONDE HAIR LAYERS (balances front bangs 1:1 from top-down!)
-    # Sweeps smoothly from the top crown part backward & around the full back hemisphere down to the nape!
+    # VOLUMINOUS SCULPTED BACK-CROWN BLONDE HAIR LAYERS (fitted cleanly to sleeker back cranium!)
     back_crown_specs = [
-        ( 0.00,  0.00, 0.440,  0.00, 0.28, 0.445,  0.00, 0.49, 0.18,  0.00, 0.45, -0.14,  0.00, 0.34, -0.34, 0.145, 0.046,  0.00),
-        (-0.04,  0.00, 0.435, -0.14, 0.26, 0.430, -0.22, 0.46, 0.16, -0.20, 0.42, -0.14, -0.15, 0.32, -0.33, 0.135, 0.044,  0.34),
-        ( 0.04,  0.00, 0.435,  0.14, 0.26, 0.430,  0.22, 0.46, 0.16,  0.20, 0.42, -0.14,  0.15, 0.32, -0.33, 0.135, 0.044, -0.34),
-        (-0.08,  0.01, 0.422, -0.26, 0.20, 0.390, -0.37, 0.36, 0.12, -0.34, 0.33, -0.16, -0.26, 0.24, -0.32, 0.125, 0.040,  0.68),
-        ( 0.08,  0.01, 0.422,  0.26, 0.20, 0.390,  0.37, 0.36, 0.12,  0.34, 0.33, -0.16,  0.26, 0.24, -0.32, 0.125, 0.040, -0.68),
-        (-0.12,  0.02, 0.400, -0.34, 0.12, 0.320, -0.43, 0.20, 0.06, -0.40, 0.18, -0.18, -0.31, 0.12, -0.31, 0.112, 0.036,  1.02),
-        ( 0.12,  0.02, 0.400,  0.34, 0.12, 0.320,  0.43, 0.20, 0.06,  0.40, 0.18, -0.18,  0.31, 0.12, -0.31, 0.112, 0.036, -1.02),
+        ( 0.00,  0.00, 0.425,  0.00, 0.25, 0.425,  0.00, 0.43, 0.17,  0.00, 0.39, -0.14,  0.00, 0.29, -0.33, 0.132, 0.042,  0.00),
+        (-0.04,  0.00, 0.420, -0.12, 0.23, 0.412, -0.19, 0.40, 0.15, -0.17, 0.36, -0.14, -0.13, 0.27, -0.32, 0.122, 0.040,  0.34),
+        ( 0.04,  0.00, 0.420,  0.12, 0.23, 0.412,  0.19, 0.40, 0.15,  0.17, 0.36, -0.14,  0.13, 0.27, -0.32, 0.122, 0.040, -0.34),
+        (-0.07,  0.01, 0.408, -0.23, 0.18, 0.375, -0.32, 0.32, 0.11, -0.29, 0.29, -0.16, -0.22, 0.21, -0.31, 0.114, 0.036,  0.68),
+        ( 0.07,  0.01, 0.408,  0.23, 0.18, 0.375,  0.32, 0.32, 0.11,  0.29, 0.29, -0.16,  0.22, 0.21, -0.31, 0.114, 0.036, -0.68),
+        (-0.10,  0.02, 0.388, -0.30, 0.10, 0.310, -0.37, 0.18, 0.06, -0.34, 0.16, -0.18, -0.26, 0.10, -0.30, 0.102, 0.033,  1.02),
+        ( 0.10,  0.02, 0.388,  0.30, 0.10, 0.310,  0.37, 0.18, 0.06,  0.34, 0.16, -0.18,  0.26, 0.10, -0.30, 0.102, 0.033, -1.02),
     ]
     for idx, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4, w, t, roll) in enumerate(back_crown_specs):
         b_strand = [
@@ -273,9 +271,9 @@ def build_punk_girl_head():
         ]
         head_parts.append(kit.create_ribbon_hair_strand(f"BackCrown_{idx}", b_strand, MAT_HAIR_BLONDE, v_start=0.06, v_end=0.92))
 
-    # ICONIC TWIN TWO-TONE BRAIDED BUNS (positioned cleanly outside the plush fuller crown!)
+    # ICONIC TWIN TWO-TONE BRAIDED BUNS (seated snugly onto the refined crown!)
     for side in (-1.0, 1.0):
-        bun_c = Vector((side * 0.415, 0.065, HZ + 0.260))
+        bun_c = Vector((side * 0.365, 0.052, HZ + 0.255))
         # Black & Red striped hair ribbon band wrapping the bun base
         head_parts.append(kit.create_torus_ring(
             f"BunBandBlack_{side}", bun_c - Vector((side * 0.065, 0.0, 0.035)),
@@ -336,15 +334,15 @@ def build_punk_girl_head():
 def build_punk_girl_body():
     body_parts = []
 
-    # Neck + Black/Red Punk Choker (signature portrait detail!)
+    # Sleek Feminine Neck + Black/Red Punk Choker (naturally visible beneath sculpted chin!)
     neck_rings = [
-        (Vector((0.0, 0.026, 1.24)), Vector((0.106, 0.0, 0.0)), Vector((0.0, 0.098, 0.0))),
-        (Vector((0.0, 0.030, 1.48)), Vector((0.090, 0.0, 0.0)), Vector((0.0, 0.086, 0.0))),
+        (Vector((0.0, 0.018, 1.24)), Vector((0.094, 0.0, 0.0)), Vector((0.0, 0.088, 0.0))),
+        (Vector((0.0, 0.020, 1.46)), Vector((0.082, 0.0, 0.0)), Vector((0.0, 0.078, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
-    body_parts.append(kit.create_torus_ring("Punk_ChokerBlack", (0.0, 0.028, 1.325), 0.104, 0.024, MAT_PUNK_BLACK))
-    body_parts.append(kit.create_torus_ring("Punk_ChokerRed",   (0.0, 0.028, 1.325), 0.114, 0.010, MAT_JACKET_RED))
+    body_parts.append(kit.create_torus_ring("Punk_ChokerBlack", (0.0, 0.019, 1.320), 0.094, 0.022, MAT_PUNK_BLACK))
+    body_parts.append(kit.create_torus_ring("Punk_ChokerRed",   (0.0, 0.019, 1.320), 0.103, 0.009, MAT_JACKET_RED))
 
     # Exposed Pale Midriff + Fitted Black Cropped Punk Bustier Top (exact portrait!)
     midriff_rings = [
@@ -493,12 +491,13 @@ def build_punk_girl_body():
             (Vector((side * 0.54, 0.0, AZ)), Vector((0.0, 0.084, 0.0)), Vector((0.0, 0.0, 0.082 * side))),
             (Vector((side * 0.65, 0.0, AZ)), Vector((0.0, 0.076, 0.0)), Vector((0.0, 0.0, 0.074 * side))),
         ], MAT_SKIN)
-        wrist_red = kit.create_rounded_box(f"WristRed_{side}", (side * 0.66, 0.0, AZ), (0.068, 0.204, 0.198), MAT_JACKET_RED, bevel_width=0.014)
-        wrist_blk = kit.create_rounded_box(f"WristBlk_{side}", (side * 0.695, 0.0, AZ), (0.044, 0.210, 0.204), MAT_PUNK_BLACK, bevel_width=0.010)
-        glove_palm = kit.create_rounded_box(f"GlovePalm_{side}", (side * 0.775, -0.004, AZ), (0.135, 0.170, 0.132), MAT_PUNK_BLACK, bevel_width=0.022)
-        fingers = kit.create_ellipsoid(f"Fingers_{side}", (side * 0.865, -0.004, AZ - 0.006), (0.062, 0.072, 0.054), MAT_SKIN)
-        thumb = kit.create_ellipsoid(f"Thumb_{side}", (side * 0.78, -0.088, AZ), (0.036, 0.038, 0.032), MAT_SKIN)
-        body_parts.extend([cuff, forearm, wrist_red, wrist_blk, glove_palm, fingers, thumb])
+        wrist_red = kit.create_rounded_box(f"WristRed_{side}", (side * 0.66, 0.0, AZ), (0.068, 0.188, 0.182), MAT_JACKET_RED, bevel_width=0.014)
+        wrist_blk = kit.create_rounded_box(f"WristBlk_{side}", (side * 0.695, 0.0, AZ), (0.044, 0.194, 0.188), MAT_PUNK_BLACK, bevel_width=0.010)
+        body_parts.extend([cuff, forearm, wrist_red, wrist_blk])
+        body_parts.extend(kit.create_sculpted_hand(
+            "Glove", side, AZ, MAT_PUNK_BLACK, MAT_SKIN,
+            accent_mat=MAT_JACKET_RED, is_heavy=False, fingerless=True, start_x=0.715
+        ))
 
     # Punk Belt + Silver Buckle + Iconic Yellow Smiley Charm & Red Cross Charm (exact portrait!)
     belt_rings = [
@@ -525,41 +524,22 @@ def build_punk_girl_body():
     body_parts.append(kit.create_loft_object("Pelvis_Pants", pelvis_rings, MAT_PUNK_BLACK))
 
     for side in (1.0, -1.0):
-        leg_pants = [
-            (Vector((side * 0.144,  0.004, 0.68)), Vector((0.120, 0.0, 0.0)), Vector((0.0, -0.124, 0.0))),
-            (Vector((side * 0.148,  0.004, 0.54)), Vector((0.126, 0.0, 0.0)), Vector((0.0, -0.130, 0.0))),
-            (Vector((side * 0.150,  0.000, 0.42)), Vector((0.112, 0.0, 0.0)), Vector((0.0, -0.116, 0.0))),
-            (Vector((side * 0.152, -0.002, 0.30)), Vector((0.106, 0.0, 0.0)), Vector((0.0, -0.110, 0.0))),
-            (Vector((side * 0.152,  0.000, 0.21)), Vector((0.116, 0.0, 0.0)), Vector((0.0, -0.120, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"LegPants_{side}", leg_pants, MAT_PUNK_BLACK))
+        body_parts.append(kit.create_sculpted_trouser_leg("LegPants", side, 0.144, 0.152, MAT_PUNK_BLACK, is_slim=True))
         # Buckled thigh strap
         thigh_strap = [
-            (Vector((side * 0.148, 0.002, 0.52)), Vector((0.132, 0.0, 0.0)), Vector((0.0, -0.136, 0.0))),
-            (Vector((side * 0.148, 0.002, 0.56)), Vector((0.133, 0.0, 0.0)), Vector((0.0, -0.137, 0.0))),
+            (Vector((side * 0.148, 0.002, 0.52)), Vector((0.118, 0.0, 0.0)), Vector((0.0, -0.122, 0.0))),
+            (Vector((side * 0.148, 0.002, 0.56)), Vector((0.120, 0.0, 0.0)), Vector((0.0, -0.124, 0.0))),
         ]
         body_parts.append(kit.create_loft_object(f"ThighStrap_{side}", thigh_strap, MAT_ARMOR_GREY))
-        body_parts.append(kit.create_rounded_box(f"ThighBuckle_{side}", (side * 0.148, -0.138, 0.54), (0.048, 0.022, 0.048), MAT_METAL_SILV, bevel_width=0.006))
-        body_parts.append(kit.create_rounded_box(f"KneePad_{side}", (side * 0.152, -0.106, 0.370), (0.118, 0.048, 0.124), MAT_ARMOR_GREY, bevel_width=0.016))
+        body_parts.append(kit.create_rounded_box(f"ThighBuckle_{side}", (side * 0.148, -0.126, 0.54), (0.044, 0.020, 0.044), MAT_METAL_SILV, bevel_width=0.006))
+        body_parts.extend(kit.create_contoured_kneepad(
+            f"KneePad_{side}", side, side * 0.152, -0.002, 0.370, 0.100, 0.118, MAT_ARMOR_GREY
+        ))
 
-        # Red Punk Boot Cuff + Heavy Combat Boot
-        boot_cuff = [
-            (Vector((side * 0.152, 0.000, 0.24)), Vector((0.120, 0.0, 0.0)), Vector((0.0, -0.124, 0.0))),
-            (Vector((side * 0.152, 0.000, 0.185)), Vector((0.116, 0.0, 0.0)), Vector((0.0, -0.120, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootCuff_{side}", boot_cuff, MAT_JACKET_RED))
-        boot_upper = [
-            (Vector((side * 0.152,  0.000, 0.195)), Vector((0.108, 0.0, 0.0)), Vector((0.0, -0.114, 0.0))),
-            (Vector((side * 0.152, -0.015, 0.130)), Vector((0.116, 0.0, 0.0)), Vector((0.0, -0.132, 0.0))),
-            (Vector((side * 0.152, -0.052, 0.080)), Vector((0.128, 0.0, 0.0)), Vector((0.0, -0.178, 0.0))),
-            (Vector((side * 0.152, -0.062, 0.038)), Vector((0.132, 0.0, 0.0)), Vector((0.0, -0.188, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootUpper_{side}", boot_upper, MAT_PUNK_BLACK))
-        boot_sole = [
-            (Vector((side * 0.152, -0.062, 0.044)), Vector((0.140, 0.0, 0.0)), Vector((0.0, -0.196, 0.0))),
-            (Vector((side * 0.152, -0.062, 0.003)), Vector((0.136, 0.0, 0.0)), Vector((0.0, -0.192, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootSole_{side}", boot_sole, MAT_ARMOR_GREY))
+        # Red Punk Boot Cuff + Sculpted Combat Boot
+        body_parts.extend(kit.create_sculpted_combat_boot(
+            "Boot", side, 0.152, MAT_PUNK_BLACK, MAT_ARMOR_GREY, cuff_mat=MAT_JACKET_RED, accent_mat=MAT_ARMOR_GREY, is_heavy=False
+        ))
 
     return kit.join_objects_into(neck_obj, body_parts, "Chibi_Base_Mesh")
 

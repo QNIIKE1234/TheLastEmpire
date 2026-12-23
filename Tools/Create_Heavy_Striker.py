@@ -29,16 +29,15 @@ def generate_heavy_striker_face_texture():
     SKIN_SHADOW = (0.765, 0.430, 0.255)
     SCAR_COL    = (0.720, 0.340, 0.220)
 
-    canvas[..., 0], canvas[..., 1], canvas[..., 2] = SKIN_BASE
+    kit.apply_anime_face_shading(
+        canvas, U, V, SKIN_BASE, SKIN_WARM, SKIN_SHADOW,
+        blush_rgb=(0.90, 0.48, 0.34), blush_strength=0.10, is_male=True
+    )
 
-    # Heroic cel-shaded forehead & strong jaw shading
-    kit.alpha_blend(canvas, kit.smoothstep(0.64, 0.88, V) * 0.24, SKIN_SHADOW)
-    kit.alpha_blend(canvas, kit.smoothstep(0.26, 0.08, V) * 0.22, SKIN_WARM)
-
-    # Angular masculine anime nose bridge shadow (matches portrait!)
-    nose_pts = [(0.492, 0.452), (0.486, 0.382), (0.506, 0.376)]
-    d_nose = kit.polyline_sdf(U, V, nose_pts, [0.006, 0.014, 0.009])
-    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(-aa * 2, aa * 2, d_nose)) * 0.52, SKIN_SHADOW)
+    # Refined masculine anime nose bridge & subtle nostril shadow (aligned to sculpted 3D nose!)
+    nose_pts = [(0.494, 0.448), (0.488, 0.384), (0.506, 0.376)]
+    d_nose = kit.polyline_sdf(U, V, nose_pts, [0.0045, 0.011, 0.007])
+    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(-aa * 2, aa * 2, d_nose)) * 0.44, SKIN_SHADOW)
 
     # Fierce narrowed golden-amber eyes
     for side in (-1.0, 1.0):
@@ -78,6 +77,11 @@ def generate_heavy_striker_face_texture():
 
         r_hi1 = np.hypot((ex - (ix_c + 0.018)) / 0.011, (ey - (iy_c + 0.014)) / 0.010)
         kit.alpha_blend(canvas, eye_mask * (1.0 - kit.smoothstep(0.75, 1.04, r_hi1)), (1.0, 1.0, 1.0))
+        r_hi2 = np.hypot((ex - (ix_c - 0.016)) / 0.006, (ey - (iy_c - 0.016)) / 0.006)
+        kit.alpha_blend(canvas, eye_mask * (1.0 - kit.smoothstep(0.72, 1.04, r_hi2)) * 0.85, (1.0, 0.96, 0.82))
+
+        # Subtle sculpted upper-eyelid crease
+        kit.draw_eyelid_crease(canvas, U, V, side, cx, cy, SKIN_SHADOW, aa=aa, offset_y=0.054, width=0.064, strength=0.42)
 
         # Thick sharp male upper lash line
         u_lash_pts = [
@@ -121,10 +125,12 @@ def generate_heavy_striker_face_texture():
     d_fr = kit.polyline_sdf(U, V, frown_pts, [0.0025, 0.0035])
     kit.alpha_blend(canvas, (1.0 - kit.smoothstep(-aa, aa, d_fr)) * 0.55, SKIN_SHADOW)
 
-    # Stern serious mouth (slightly curved down, confident badass!)
-    mouth_pts = [(0.422, 0.288), (0.492, 0.304), (0.562, 0.294)]
-    d_m = kit.polyline_sdf(U, V, mouth_pts, [0.0032, 0.0052, 0.0032])
+    # Stern serious mouth with subtle lower-lip depth
+    mouth_pts = [(0.428, 0.292), (0.495, 0.304), (0.562, 0.295)]
+    d_m = kit.polyline_sdf(U, V, mouth_pts, [0.0028, 0.0046, 0.0028])
     kit.alpha_blend(canvas, 1.0 - kit.smoothstep(-aa, aa, d_m), (0.28, 0.12, 0.09))
+    d_mlip = np.hypot((U - 0.495) / 0.036, (V - 0.284) / 0.010)
+    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.25, 1.0, d_mlip)) * 0.22, (0.82, 0.46, 0.30))
 
     return kit.save_rgba_array_to_png(canvas, FACE_TEX_PATH, "Chibi_HeavyStriker_Face.png")
 
@@ -182,74 +188,43 @@ def build_heavy_striker_head():
 
     for side in (1.0, -1.0):
         head_parts.append(kit.create_stylized_ear(
-            f"Ear_{side}", side, (side * 0.376, 0.060, HZ - 0.060), MAT_SKIN
+            f"Ear_{side}", side, (side * 0.332, 0.044, HZ - 0.034), MAT_SKIN
         ))
 
-    # Tactical black comms earpiece + mic wire on left ear (+X, aligned with C-ear!)
-    earpiece = kit.create_rounded_box("Comms_Earpiece", (0.398, 0.038, HZ - 0.070), (0.044, 0.052, 0.095), MAT_DARK_STRAP, rot_euler=(0.12, 0.0, 0.15), bevel_width=0.010)
-    ear_mic = kit.create_rounded_box("Comms_Wire", (0.372, -0.022, HZ - 0.138), (0.020, 0.095, 0.022), MAT_ARMOR_GREY, rot_euler=(0.45, 0.0, -0.40), bevel_width=0.005)
+    # Tactical black comms earpiece + mic wire on left ear (+X, aligned cleanly to sculpted ear!)
+    earpiece = kit.create_rounded_box("Comms_Earpiece", (0.352, 0.026, HZ - 0.042), (0.040, 0.048, 0.088), MAT_DARK_STRAP, rot_euler=(0.12, 0.0, 0.15), bevel_width=0.010)
+    ear_mic = kit.create_rounded_box("Comms_Wire", (0.326, -0.032, HZ - 0.106), (0.018, 0.090, 0.020), MAT_ARMOR_GREY, rot_euler=(0.45, 0.0, -0.40), bevel_width=0.005)
     head_parts.extend([earpiece, ear_mic])
 
-    # Shaved silver-grey undercut side & back shell ONLY on temples & back (hugs fuller back cranium, clears flat jaw!)
-    bm_uc = bmesh.new()
-    bmesh.ops.create_uvsphere(bm_uc, u_segments=44, v_segments=28, radius=1.0)
-    uv_uc = bm_uc.loops.layers.uv.new("UVMap")
-    for v in bm_uc.verts:
-        x, y, z = v.co.x, v.co.y, v.co.z
-        rx, ry, rz = 0.390, 0.392, 0.366
-        # Tuck front face & entire forehead completely inside skull so undercut only wraps temples & back!
-        if y < 0.04:
-            push = min(1.0, (0.04 - y) / 0.55)
-            center_mask = max(0.0, 1.0 - max(0.0, (abs(x) - 0.55) / 0.35))
-            ry *= (1.0 - 0.44 * push * center_mask)
-            rx *= (1.0 - 0.16 * push * center_mask)
-            if z < 0.35:
-                ry *= (1.0 - 0.27 * push)
-        if z < -0.58 and y < 0.22:
-            t_low = min(1.0, (-z - 0.58) / 0.42) * min(1.0, (0.22 - y) / 0.50)
-            rz *= (1.0 - 0.24 * t_low)
-            rx *= (1.0 - 0.16 * t_low)
-        v.co = Vector((x * rx, y * ry + 0.036, HZ + 0.016 + z * rz))
-    bmesh.ops.recalc_face_normals(bm_uc, faces=bm_uc.faces)
-    for f in bm_uc.faces:
-        for lp in f.loops:
-            co = lp.vert.co
-            u_val = max(0.02, min(0.98, 0.5 + (co.y / 0.38) * 0.45))
-            v_val = max(0.02, min(0.98, 0.5 + ((co.z - (HZ + 0.04)) / 0.32) * 0.45))
-            lp[uv_uc].uv = (u_val, v_val)
-    m_uc = bpy.data.meshes.new("Hair_UndercutShell")
-    bm_uc.to_mesh(m_uc)
-    bm_uc.free()
-    uc_obj = bpy.data.objects.new("Hair_UndercutShell", m_uc)
-    bpy.context.collection.objects.link(uc_obj)
-    uc_obj.data.materials.append(MAT_UNDERCUT)
-    for poly in uc_obj.data.polygons:
-        poly.use_smooth = True
-    head_parts.append(uc_obj)
+    # Razor-clean hairline-aligned shaved silver-grey undercut fade shell (ZERO jagged edge seam!)
+    head_parts.append(kit.create_undercut_fade_shell(
+        "Hair_UndercutShell", HZ, MAT_UNDERCUT, style="male_strong", offset=0.0085
+    ))
 
-    # Sleek Low-Profile Top Indigo Hair Base (military undercut fade!)
-    top_cap = kit.create_ellipsoid("Hair_TopBase", (0.0, 0.03, HZ + 0.21), (0.312, 0.352, 0.155), MAT_HAIR_INDIGO, uv_v=0.30)
+    # Sleek Low-Profile Top Indigo Hair Base (military undercut fade fitted to sculpted skull!)
+    top_cap = kit.create_ellipsoid("Hair_TopBase", (0.0, 0.022, HZ + 0.220), (0.284, 0.324, 0.156), MAT_HAIR_INDIGO, uv_v=0.30)
     head_parts.append(top_cap)
 
-    # 13 Sleek Razor-Cut Swept-Back Indigo Military Undercut Spikes (lower, sharper silhouette!)
+    # 13 Sleek Razor-Cut Swept-Back Indigo Military Undercut Spikes (fitted cleanly to refined cranium!)
     spike_specs = [
-        ( 0.00, -0.33, 0.20,  0.00,  0.12, 0.40,  0.00,  0.34, 0.34, 0.112, 0.038,  0.00),
-        (-0.11, -0.31, 0.20, -0.11,  0.10, 0.39, -0.10,  0.33, 0.33, 0.104, 0.035,  0.18),
-        ( 0.11, -0.31, 0.20,  0.11,  0.10, 0.39,  0.10,  0.33, 0.33, 0.104, 0.035, -0.18),
-        (-0.21, -0.26, 0.19, -0.22,  0.06, 0.35, -0.20,  0.30, 0.29, 0.094, 0.032,  0.38),
-        ( 0.21, -0.26, 0.19,  0.22,  0.06, 0.35,  0.20,  0.30, 0.29, 0.094, 0.032, -0.38),
-        (-0.05, -0.24, 0.26, -0.04,  0.08, 0.45, -0.02,  0.29, 0.42, 0.088, 0.032,  0.08),
-        ( 0.06, -0.22, 0.26,  0.07,  0.10, 0.45,  0.08,  0.31, 0.41, 0.088, 0.032, -0.08),
-        (-0.17, -0.18, 0.25, -0.18,  0.10, 0.42, -0.16,  0.32, 0.37, 0.084, 0.030,  0.28),
-        ( 0.17, -0.18, 0.25,  0.18,  0.10, 0.42,  0.16,  0.32, 0.37, 0.084, 0.030, -0.28),
-        (-0.28, -0.12, 0.18, -0.30,  0.12, 0.31, -0.27,  0.33, 0.24, 0.078, 0.028,  0.55),
-        ( 0.28, -0.12, 0.18,  0.30,  0.12, 0.31,  0.27,  0.33, 0.24, 0.078, 0.028, -0.55),
-        (-0.08,  0.04, 0.32, -0.08,  0.28, 0.40, -0.07,  0.46, 0.31, 0.092, 0.032,  0.12),
-        ( 0.08,  0.04, 0.32,  0.08,  0.28, 0.40,  0.07,  0.46, 0.31, 0.092, 0.032, -0.12),
+        ( 0.00, -0.29, 0.22,  0.00,  0.11, 0.41,  0.00,  0.32, 0.35, 0.104, 0.036,  0.00),
+        (-0.10, -0.27, 0.22, -0.10,  0.09, 0.40, -0.09,  0.31, 0.34, 0.096, 0.033,  0.18),
+        ( 0.10, -0.27, 0.22,  0.10,  0.09, 0.40,  0.09,  0.31, 0.34, 0.096, 0.033, -0.18),
+        (-0.19, -0.22, 0.21, -0.20,  0.05, 0.36, -0.18,  0.28, 0.30, 0.088, 0.030,  0.38),
+        ( 0.19, -0.22, 0.21,  0.20,  0.05, 0.36,  0.18,  0.28, 0.30, 0.088, 0.030, -0.38),
+        (-0.05, -0.21, 0.28, -0.04,  0.07, 0.46, -0.02,  0.27, 0.43, 0.082, 0.030,  0.08),
+        ( 0.06, -0.19, 0.28,  0.07,  0.09, 0.46,  0.07,  0.29, 0.42, 0.082, 0.030, -0.08),
+        (-0.15, -0.15, 0.27, -0.16,  0.09, 0.43, -0.15,  0.30, 0.38, 0.078, 0.028,  0.28),
+        ( 0.15, -0.15, 0.27,  0.16,  0.09, 0.43,  0.15,  0.30, 0.38, 0.078, 0.028, -0.28),
+        (-0.25, -0.10, 0.20, -0.27,  0.10, 0.32, -0.24,  0.30, 0.25, 0.074, 0.026,  0.55),
+        ( 0.25, -0.10, 0.20,  0.27,  0.10, 0.32,  0.24,  0.30, 0.25, 0.074, 0.026, -0.55),
+        (-0.07,  0.04, 0.33, -0.07,  0.26, 0.41, -0.06,  0.42, 0.32, 0.086, 0.030,  0.12),
+        ( 0.07,  0.04, 0.33,  0.07,  0.26, 0.41,  0.06,  0.42, 0.32, 0.086, 0.030, -0.12),
     ]
     for idx, (x0, y0, z0, x1, y1, z1, x2, y2, z2, w, t, roll) in enumerate(spike_specs):
         strand = [
-            (Vector((x0, y0, HZ + z0)), w * 0.85, t * 0.85, roll),
+            (Vector((x0 * 0.92, y0 + 0.04, HZ + z0 - 0.02)), w * 0.48, t * 0.48, roll),
+            (Vector((x0, y0, HZ + z0 + 0.01)), w * 0.86, t * 0.82, roll),
             (Vector((x1, y1, HZ + z1)), w * 0.95, t * 0.95, roll),
             (Vector((x2, y2, HZ + z2)), w * 0.55, t * 0.55, roll),
             (Vector((x2 * 1.04, y2 + 0.10, HZ + z2 - 0.02)), 0.008, 0.005, roll),
@@ -262,18 +237,18 @@ def build_heavy_striker_head():
 def build_heavy_striker_body():
     body_parts = []
 
-    # Neck + Thick Wrapped Tactical Dark Scarf/Gaiter (signature portrait detail!)
+    # Sleek Heroic Neck + Thick Wrapped Tactical Dark Scarf/Gaiter
     neck_rings = [
-        (Vector((0.0, 0.028, 1.24)), Vector((0.122, 0.0, 0.0)), Vector((0.0, 0.114, 0.0))),
-        (Vector((0.0, 0.032, 1.47)), Vector((0.104, 0.0, 0.0)), Vector((0.0, 0.098, 0.0))),
+        (Vector((0.0, 0.020, 1.24)), Vector((0.108, 0.0, 0.0)), Vector((0.0, 0.102, 0.0))),
+        (Vector((0.0, 0.022, 1.46)), Vector((0.094, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
 
     scarf_rings = [
-        (Vector((0.0, -0.005, 1.24)), Vector((0.205, 0.0, 0.0)), Vector((0.0, 0.175, 0.0))),
-        (Vector((0.0, -0.015, 1.32)), Vector((0.218, 0.0, 0.0)), Vector((0.0, 0.188, 0.0))),
-        (Vector((0.0, -0.005, 1.40)), Vector((0.190, 0.0, 0.0)), Vector((0.0, 0.165, 0.0))),
+        (Vector((0.0, -0.005, 1.24)), Vector((0.198, 0.0, 0.0)), Vector((0.0, 0.168, 0.0))),
+        (Vector((0.0, -0.014, 1.31)), Vector((0.208, 0.0, 0.0)), Vector((0.0, 0.178, 0.0))),
+        (Vector((0.0, -0.004, 1.375)), Vector((0.180, 0.0, 0.0)), Vector((0.0, 0.154, 0.0))),
     ]
     body_parts.append(kit.create_loft_object("Neck_Scarf", scarf_rings, MAT_SCARF))
 
@@ -335,12 +310,11 @@ def build_heavy_striker_body():
         wrist_strap = kit.create_rounded_box(f"WristTan_{side}", (side * 0.67, 0.0, AZ), (0.072, 0.228, 0.222), MAT_TAN_STRAP, bevel_width=0.016)
         body_parts.extend([forearm_guard, wrist_strap])
 
-        # Chunky Fighter Gloves with Royal-Blue Knuckle Plates (exact portrait detail!)
-        glove_palm = kit.create_rounded_box(f"GlovePalm_{side}", (side * 0.77, -0.004, AZ), (0.145, 0.185, 0.145), MAT_DARK_STRAP, bevel_width=0.024)
-        knuckle_blue = kit.create_rounded_box(f"GloveBlueKnuckle_{side}", (side * 0.79, -0.004, AZ + 0.052), (0.115, 0.170, 0.058), MAT_GLOVE_BLUE, bevel_width=0.014)
-        fingers = kit.create_ellipsoid(f"Fingers_{side}", (side * 0.865, -0.004, AZ - 0.006), (0.068, 0.078, 0.060), MAT_SKIN)
-        thumb = kit.create_ellipsoid(f"Thumb_{side}", (side * 0.78, -0.095, AZ), (0.042, 0.044, 0.036), MAT_SKIN)
-        body_parts.extend([glove_palm, knuckle_blue, fingers, thumb])
+        # Sculpted Fighter Gloves with Royal-Blue Knuckle Plates & articulated fingers!
+        body_parts.extend(kit.create_sculpted_hand(
+            "Glove", side, AZ, MAT_DARK_STRAP, MAT_SKIN,
+            accent_mat=MAT_GLOVE_BLUE, is_heavy=True, fingerless=True, start_x=0.71
+        ))
 
     # Heavy Olive-Tan Utility Belt & Twin Front Pouches
     belt_rings = [
@@ -362,36 +336,21 @@ def build_heavy_striker_body():
     body_parts.append(kit.create_loft_object("Pelvis_Pants", pelvis_rings, MAT_SUIT_DARK))
 
     for side in (1.0, -1.0):
-        leg_pants = [
-            (Vector((side * 0.148,  0.004, 0.68)), Vector((0.128, 0.0, 0.0)), Vector((0.0, -0.132, 0.0))),
-            (Vector((side * 0.150,  0.004, 0.54)), Vector((0.134, 0.0, 0.0)), Vector((0.0, -0.138, 0.0))),
-            (Vector((side * 0.152,  0.000, 0.42)), Vector((0.120, 0.0, 0.0)), Vector((0.0, -0.124, 0.0))),
-            (Vector((side * 0.152, -0.002, 0.30)), Vector((0.114, 0.0, 0.0)), Vector((0.0, -0.118, 0.0))),
-            (Vector((side * 0.152,  0.000, 0.21)), Vector((0.124, 0.0, 0.0)), Vector((0.0, -0.128, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"LegPants_{side}", leg_pants, MAT_SUIT_DARK))
+        body_parts.append(kit.create_sculpted_trouser_leg("LegPants", side, 0.148, 0.152, MAT_SUIT_DARK, is_heavy=True))
 
         thigh_strap = [
-            (Vector((side * 0.150, 0.002, 0.50)), Vector((0.138, 0.0, 0.0)), Vector((0.0, -0.142, 0.0))),
-            (Vector((side * 0.150, 0.002, 0.55)), Vector((0.139, 0.0, 0.0)), Vector((0.0, -0.143, 0.0))),
+            (Vector((side * 0.150, 0.002, 0.50)), Vector((0.132, 0.0, 0.0)), Vector((0.0, -0.136, 0.0))),
+            (Vector((side * 0.150, 0.002, 0.55)), Vector((0.134, 0.0, 0.0)), Vector((0.0, -0.138, 0.0))),
         ]
         body_parts.append(kit.create_loft_object(f"ThighStrap_{side}", thigh_strap, MAT_TAN_STRAP))
 
-        kpad = kit.create_rounded_box(f"KneePad_{side}", (side * 0.152, -0.112, 0.370), (0.128, 0.056, 0.138), MAT_SUIT_PLATE, bevel_width=0.018)
-        body_parts.append(kpad)
+        body_parts.extend(kit.create_contoured_kneepad(
+            f"KneePad_{side}", side, side * 0.152, -0.002, 0.370, 0.114, 0.132, MAT_SUIT_PLATE, accent_mat=MAT_TAN_STRAP
+        ))
 
-        boot_upper = [
-            (Vector((side * 0.152,  0.000, 0.210)), Vector((0.116, 0.0, 0.0)), Vector((0.0, -0.122, 0.0))),
-            (Vector((side * 0.152, -0.015, 0.130)), Vector((0.122, 0.0, 0.0)), Vector((0.0, -0.138, 0.0))),
-            (Vector((side * 0.152, -0.054, 0.080)), Vector((0.134, 0.0, 0.0)), Vector((0.0, -0.184, 0.0))),
-            (Vector((side * 0.152, -0.064, 0.038)), Vector((0.138, 0.0, 0.0)), Vector((0.0, -0.194, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootUpper_{side}", boot_upper, MAT_DARK_STRAP))
-        boot_sole = [
-            (Vector((side * 0.152, -0.064, 0.044)), Vector((0.146, 0.0, 0.0)), Vector((0.0, -0.202, 0.0))),
-            (Vector((side * 0.152, -0.064, 0.003)), Vector((0.142, 0.0, 0.0)), Vector((0.0, -0.198, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootSole_{side}", boot_sole, MAT_ARMOR_GREY))
+        body_parts.extend(kit.create_sculpted_combat_boot(
+            "Boot", side, 0.152, MAT_DARK_STRAP, MAT_ARMOR_GREY, accent_mat=MAT_SUIT_PLATE, is_heavy=True
+        ))
 
     return kit.join_objects_into(neck_obj, body_parts, "Chibi_Base_Mesh")
 

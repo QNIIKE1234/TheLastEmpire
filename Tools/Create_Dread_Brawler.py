@@ -29,18 +29,17 @@ def generate_dread_brawler_face_texture():
     SKIN_HIGH   = (0.760, 0.460, 0.260)
     SKIN_SHADOW = (0.435, 0.210, 0.095)
 
-    canvas[..., 0], canvas[..., 1], canvas[..., 2] = SKIN_BASE
+    kit.apply_anime_face_shading(
+        canvas, U, V, SKIN_BASE, (0.555, 0.285, 0.135), SKIN_SHADOW,
+        blush_rgb=(0.74, 0.34, 0.20), blush_strength=0.10, is_male=True
+    )
 
-    # Forehead & jaw cel shading
-    kit.alpha_blend(canvas, kit.smoothstep(0.66, 0.90, V) * 0.28, SKIN_SHADOW)
-    kit.alpha_blend(canvas, kit.smoothstep(0.24, 0.07, V) * 0.28, SKIN_SHADOW)
-
-    # Broad stylized nose with warm top highlight & crisp underside shadow (matches portrait!)
-    d_nose_base = np.hypot((U - 0.500) / 0.068, (V - 0.390) / 0.032)
-    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.55, 1.02, d_nose_base)) * 0.72, SKIN_HIGH)
-    nose_under = [(0.440, 0.372), (0.500, 0.362), (0.560, 0.372)]
-    d_nu = kit.polyline_sdf(U, V, nose_under, [0.0045, 0.0075, 0.0045])
-    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(-aa, aa, d_nu)) * 0.85, (0.18, 0.08, 0.04))
+    # Broad stylized nose with warm top highlight & crisp underside shadow (aligned to sculpted 3D nose!)
+    d_nose_base = np.hypot((U - 0.500) / 0.056, (V - 0.392) / 0.028)
+    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.50, 1.02, d_nose_base)) * 0.58, SKIN_HIGH)
+    nose_under = [(0.452, 0.372), (0.500, 0.363), (0.548, 0.372)]
+    d_nu = kit.polyline_sdf(U, V, nose_under, [0.0038, 0.0062, 0.0038])
+    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(-aa, aa, d_nu)) * 0.78, (0.18, 0.08, 0.04))
 
     # Fierce expressive eyes & thick furrowed black eyebrows (direct match to portrait!)
     for side in (-1.0, 1.0):
@@ -58,14 +57,23 @@ def generate_dread_brawler_face_texture():
         kit.alpha_blend(canvas, eye_mask, (0.995, 0.995, 1.000))
         kit.alpha_blend(canvas, eye_mask * kit.smoothstep(0.016, 0.0, y_top - ey) * 0.25, (0.68, 0.70, 0.76))
 
-        # Focused intense dark-brown/black iris + crisp white catchlight
+        # Focused intense dark-amber/espresso iris + warm inner glow + crisp double catchlight
         ix_c, iy_c = -0.008, 0.002
-        r_iris = np.hypot((ex - ix_c) / 0.038, (ey - iy_c) / 0.042)
+        r_iris = np.hypot((ex - ix_c) / 0.039, (ey - iy_c) / 0.043)
         iris_mask = eye_mask * (1.0 - kit.smoothstep(0.88, 1.04, r_iris))
-        kit.alpha_blend(canvas, iris_mask, (0.09, 0.05, 0.04))
+        kit.alpha_blend(canvas, iris_mask, (0.20, 0.11, 0.07))
+        r_iglow = np.hypot((ex - ix_c) / 0.028, (ey - (iy_c - 0.012)) / 0.016)
+        kit.alpha_blend(canvas, iris_mask * (1.0 - kit.smoothstep(0.3, 1.0, r_iglow)) * 0.55, (0.48, 0.26, 0.12))
+        kit.alpha_blend(canvas, iris_mask * kit.smoothstep(0.76, 0.96, r_iris) * 0.85, (0.06, 0.03, 0.02))
+        r_pupil = np.hypot((ex - ix_c) / 0.018, (ey - iy_c) / 0.020)
+        kit.alpha_blend(canvas, iris_mask * (1.0 - kit.smoothstep(0.82, 1.04, r_pupil)), (0.04, 0.02, 0.02))
 
         r_hi = np.hypot((ex - (ix_c + 0.014)) / 0.012, (ey - (iy_c + 0.014)) / 0.011)
         kit.alpha_blend(canvas, eye_mask * (1.0 - kit.smoothstep(0.75, 1.04, r_hi)), (1.0, 1.0, 1.0))
+        r_hi2 = np.hypot((ex - (ix_c - 0.014)) / 0.006, (ey - (iy_c - 0.014)) / 0.006)
+        kit.alpha_blend(canvas, eye_mask * (1.0 - kit.smoothstep(0.72, 1.04, r_hi2)) * 0.80, (1.0, 0.94, 0.86))
+
+        kit.draw_eyelid_crease(canvas, U, V, side, cx, cy, SKIN_SHADOW, aa=aa, offset_y=0.056, width=0.064, strength=0.48)
 
         # Crisp dark eye outlines
         u_lash = [
@@ -255,97 +263,65 @@ def build_dread_brawler_head():
 
     for side in (1.0, -1.0):
         head_parts.append(kit.create_stylized_ear(
-            f"Ear_{side}", side, (side * 0.378, 0.060, HZ - 0.060), MAT_SKIN
+            f"Ear_{side}", side, (side * 0.332, 0.044, HZ - 0.034), MAT_SKIN
         ))
 
-    # Shaved undercut fade shell wrapping temples & back with 2 diagonal razor lines!
-    bm_uc = bmesh.new()
-    bmesh.ops.create_uvsphere(bm_uc, u_segments=44, v_segments=28, radius=1.0)
-    uv_uc = bm_uc.loops.layers.uv.new("UVMap")
-    for v in bm_uc.verts:
-        x, y, z = v.co.x, v.co.y, v.co.z
-        rx, ry, rz = 0.390, 0.392, 0.366
-        if y < 0.04:
-            push = min(1.0, (0.04 - y) / 0.55)
-            center_mask = max(0.0, 1.0 - max(0.0, (abs(x) - 0.56) / 0.32))
-            ry *= (1.0 - 0.44 * push * center_mask)
-            rx *= (1.0 - 0.16 * push * center_mask)
-            if z < 0.35:
-                ry *= (1.0 - 0.27 * push)
-        if z < -0.58 and y < 0.22:
-            t_low = min(1.0, (-z - 0.58) / 0.42) * min(1.0, (0.22 - y) / 0.50)
-            rz *= (1.0 - 0.24 * t_low)
-            rx *= (1.0 - 0.16 * t_low)
-        v.co = Vector((x * rx, y * ry + 0.036, HZ + 0.016 + z * rz))
-    bmesh.ops.recalc_face_normals(bm_uc, faces=bm_uc.faces)
-    for f in bm_uc.faces:
-        for lp in f.loops:
-            co = lp.vert.co
-            u_val = max(0.02, min(0.98, 0.5 + (co.y / 0.38) * 0.45))
-            v_val = max(0.02, min(0.98, 0.5 + ((co.z - (HZ + 0.04)) / 0.32) * 0.45))
-            lp[uv_uc].uv = (u_val, v_val)
-    m_uc = bpy.data.meshes.new("Brawler_Undercut")
-    bm_uc.to_mesh(m_uc)
-    bm_uc.free()
-    uc_obj = bpy.data.objects.new("Brawler_Undercut", m_uc)
-    bpy.context.collection.objects.link(uc_obj)
-    uc_obj.data.materials.append(MAT_UNDERCUT)
-    for poly in uc_obj.data.polygons:
-        poly.use_smooth = True
-    head_parts.append(uc_obj)
+    # Razor-clean hairline-aligned shaved undercut fade shell wrapping temples & back with 2 diagonal razor lines!
+    head_parts.append(kit.create_undercut_fade_shell(
+        "Brawler_Undercut", HZ, MAT_UNDERCUT, style="male_strong", offset=0.0085
+    ))
 
-    # Top Hair Base Cushion supporting the dreadlocks
-    top_cap = kit.create_ellipsoid("Dread_TopBase", (0.0, 0.04, HZ + 0.25), (0.285, 0.315, 0.145), MAT_HAIR_DREAD, uv_v=0.30)
+    # Top Hair Base Cushion supporting the dreadlocks (fitted cleanly to refined skull!)
+    top_cap = kit.create_ellipsoid("Dread_TopBase", (0.0, 0.030, HZ + 0.252), (0.258, 0.292, 0.146), MAT_HAIR_DREAD, uv_v=0.30)
     head_parts.append(top_cap)
 
     # Sculpted Dreadlock Ropes sweeping up & back into a thick high tied dreadlock bun!
-    # 1. Crown dread rows sweeping from hairline back to the tie point (0.02, 0.18, HZ + 0.42)
     crown_starts = [
-        (-0.20, -0.22, 0.22), (-0.11, -0.28, 0.24), ( 0.00, -0.30, 0.24),
-        ( 0.11, -0.28, 0.24), ( 0.20, -0.22, 0.22),
-        (-0.26, -0.10, 0.22), ( 0.26, -0.10, 0.22),
-        (-0.24,  0.05, 0.24), ( 0.24,  0.05, 0.24),
+        (-0.18, -0.20, 0.23), (-0.10, -0.25, 0.25), ( 0.00, -0.27, 0.25),
+        ( 0.10, -0.25, 0.25), ( 0.18, -0.20, 0.23),
+        (-0.23, -0.09, 0.23), ( 0.23, -0.09, 0.23),
+        (-0.22,  0.04, 0.25), ( 0.22,  0.04, 0.25),
     ]
     for idx, (sx, sy, sz) in enumerate(crown_starts):
         pts = [
             (sx, sy, HZ + sz),
             (sx * 0.85, sy * 0.45 + 0.02, HZ + sz + 0.14),
-            (sx * 0.50, 0.06, HZ + 0.40),
-            (sx * 0.22 + 0.02, 0.18, HZ + 0.42),
+            (sx * 0.50, 0.05, HZ + 0.40),
+            (sx * 0.22 + 0.02, 0.16, HZ + 0.42),
         ]
-        head_parts.append(add_dread_tube(f"DreadCrown_{idx}", pts, 0.052, MAT_HAIR_DREAD))
+        head_parts.append(add_dread_tube(f"DreadCrown_{idx}", pts, 0.049, MAT_HAIR_DREAD))
 
-    # 2. Iconic single loose dreadlock hanging down over the right forehead (exact portrait detail!)
+    # 2. Iconic single loose dreadlock hanging down over the right forehead
     front_dread = [
-        (0.08, -0.24, HZ + 0.30),
-        (0.14, -0.34, HZ + 0.24),
-        (0.17, -0.38, HZ + 0.14),
-        (0.16, -0.39, HZ + 0.05),
+        (0.07, -0.22, HZ + 0.30),
+        (0.12, -0.31, HZ + 0.24),
+        (0.15, -0.345, HZ + 0.14),
+        (0.14, -0.350, HZ + 0.05),
     ]
-    head_parts.append(add_dread_tube("DreadFrontDrop", front_dread, 0.044, MAT_HAIR_DREAD))
+    head_parts.append(add_dread_tube("DreadFrontDrop", front_dread, 0.041, MAT_HAIR_DREAD))
 
     # 3. Hair Tie Band + 10 Lush Thick Dreadlocks cascading out from the high bun toward back & right!
     tie_ring = [
-        (Vector((0.02, 0.16, HZ + 0.38)), Vector((0.125, 0.0, 0.0)), Vector((0.0, 0.115, 0.0))),
-        (Vector((0.03, 0.19, HZ + 0.44)), Vector((0.118, 0.0, 0.0)), Vector((0.0, 0.108, 0.0))),
+        (Vector((0.02, 0.14, HZ + 0.38)), Vector((0.120, 0.0, 0.0)), Vector((0.0, 0.110, 0.0))),
+        (Vector((0.03, 0.17, HZ + 0.44)), Vector((0.114, 0.0, 0.0)), Vector((0.0, 0.104, 0.0))),
     ]
     head_parts.append(kit.create_loft_object("Dread_Tie", tie_ring, MAT_SHIRT_BLACK))
 
     bun_dreads = [
-        ((0.02, 0.18, 0.42), ( 0.14, 0.28, 0.54), ( 0.30, 0.36, 0.46), ( 0.42, 0.38, 0.26)),
-        ((0.02, 0.18, 0.42), ( 0.04, 0.30, 0.58), ( 0.16, 0.44, 0.52), ( 0.26, 0.52, 0.32)),
-        ((0.02, 0.18, 0.42), (-0.08, 0.30, 0.56), (-0.18, 0.44, 0.48), (-0.24, 0.52, 0.26)),
-        ((0.02, 0.18, 0.42), ( 0.18, 0.24, 0.48), ( 0.36, 0.28, 0.34), ( 0.46, 0.26, 0.10)),
-        ((0.02, 0.18, 0.42), ( 0.12, 0.34, 0.46), ( 0.24, 0.48, 0.32), ( 0.32, 0.54, 0.08)),
-        ((0.02, 0.18, 0.42), ( 0.00, 0.36, 0.46), ( 0.02, 0.52, 0.30), ( 0.04, 0.56, 0.04)),
-        ((0.02, 0.18, 0.42), (-0.12, 0.34, 0.44), (-0.24, 0.48, 0.28), (-0.30, 0.52, 0.04)),
-        ((0.02, 0.18, 0.42), ( 0.22, 0.18, 0.42), ( 0.40, 0.18, 0.24), ( 0.46, 0.14, -0.02)),
-        ((0.02, 0.18, 0.42), (-0.18, 0.26, 0.42), (-0.32, 0.36, 0.24), (-0.36, 0.38, 0.00)),
-        ((0.02, 0.18, 0.42), ( 0.08, 0.22, 0.58), ( 0.22, 0.32, 0.56), ( 0.34, 0.38, 0.40)),
+        ((0.02, 0.16, 0.42), ( 0.13, 0.26, 0.54), ( 0.28, 0.34, 0.46), ( 0.40, 0.36, 0.26)),
+        ((0.02, 0.16, 0.42), ( 0.04, 0.28, 0.58), ( 0.15, 0.42, 0.52), ( 0.24, 0.49, 0.32)),
+        ((0.02, 0.16, 0.42), (-0.08, 0.28, 0.56), (-0.17, 0.42, 0.48), (-0.23, 0.49, 0.26)),
+        ((0.02, 0.16, 0.42), ( 0.17, 0.22, 0.48), ( 0.34, 0.26, 0.34), ( 0.44, 0.24, 0.10)),
+        ((0.02, 0.16, 0.42), ( 0.11, 0.32, 0.46), ( 0.23, 0.46, 0.32), ( 0.30, 0.51, 0.08)),
+        ((0.02, 0.16, 0.42), ( 0.00, 0.34, 0.46), ( 0.02, 0.49, 0.30), ( 0.04, 0.53, 0.04)),
+        ((0.02, 0.16, 0.42), (-0.11, 0.32, 0.44), (-0.23, 0.46, 0.28), (-0.28, 0.49, 0.04)),
+        ((0.02, 0.16, 0.42), ( 0.20, 0.16, 0.42), ( 0.38, 0.16, 0.24), ( 0.44, 0.12, -0.02)),
+        ((0.02, 0.16, 0.42), (-0.17, 0.24, 0.42), (-0.30, 0.34, 0.24), (-0.34, 0.36, 0.00)),
+        ((0.02, 0.16, 0.42), ( 0.08, 0.20, 0.58), ( 0.21, 0.30, 0.56), ( 0.32, 0.36, 0.40)),
     ]
     for idx, (p0, p1, p2, p3) in enumerate(bun_dreads):
         pts = [(p[0], p[1], HZ + p[2]) for p in (p0, p1, p2, p3)]
-        head_parts.append(add_dread_tube(f"DreadBun_{idx}", pts, 0.050, MAT_HAIR_DREAD))
+        head_parts.append(add_dread_tube(f"DreadBun_{idx}", pts, 0.048, MAT_HAIR_DREAD))
 
     return kit.join_objects_into(head_base, head_parts, "Chibi_Base_Head")
 
@@ -353,10 +329,10 @@ def build_dread_brawler_head():
 def build_dread_brawler_body():
     body_parts = []
 
-    # Thick Muscular Neck
+    # Sleeker Muscular Neck rising naturally into sculpted chin
     neck_rings = [
-        (Vector((0.0, 0.028, 1.24)), Vector((0.128, 0.0, 0.0)), Vector((0.0, 0.120, 0.0))),
-        (Vector((0.0, 0.032, 1.47)), Vector((0.110, 0.0, 0.0)), Vector((0.0, 0.104, 0.0))),
+        (Vector((0.0, 0.020, 1.24)), Vector((0.112, 0.0, 0.0)), Vector((0.0, 0.106, 0.0))),
+        (Vector((0.0, 0.022, 1.46)), Vector((0.098, 0.0, 0.0)), Vector((0.0, 0.094, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
@@ -418,12 +394,11 @@ def build_dread_brawler_body():
         gaunt_blk = kit.create_rounded_box(f"GauntletStrap_{side}", (side * 0.68, 0.0, AZ), (0.048, 0.244, 0.240), MAT_SHIRT_BLACK, bevel_width=0.010)
         body_parts.extend([gaunt_red, gaunt_wht, gaunt_blk])
 
-        # Black Fingerless Combat Gloves — COMPLETELY EMPTY HANDS (ZERO pistols!)
-        glove_palm = kit.create_rounded_box(f"GlovePalm_{side}", (side * 0.77, -0.004, AZ), (0.145, 0.188, 0.148), MAT_SHIRT_BLACK, bevel_width=0.024)
-        glove_knk  = kit.create_rounded_box(f"GloveKnuckle_{side}", (side * 0.78, -0.004, AZ + 0.054), (0.100, 0.168, 0.048), MAT_GAUNTLET_RD, bevel_width=0.012)
-        fingers = kit.create_ellipsoid(f"Fingers_{side}", (side * 0.868, -0.004, AZ - 0.006), (0.070, 0.080, 0.062), MAT_SKIN)
-        thumb = kit.create_ellipsoid(f"Thumb_{side}", (side * 0.78, -0.096, AZ), (0.044, 0.046, 0.038), MAT_SKIN)
-        body_parts.extend([glove_palm, glove_knk, fingers, thumb])
+        # Sculpted Black Fingerless Combat Gloves with Red Knuckle Guard (empty hands!)
+        body_parts.extend(kit.create_sculpted_hand(
+            "Glove", side, AZ, MAT_SHIRT_BLACK, MAT_SKIN,
+            accent_mat=MAT_GAUNTLET_RD, is_heavy=True, fingerless=True, start_x=0.71
+        ))
 
     # Heavy Tactical Utility Belt + Pouches
     belt_rings = [
@@ -445,31 +420,13 @@ def build_dread_brawler_body():
     body_parts.append(kit.create_loft_object("Pelvis_Pants", pelvis_rings, MAT_SHIRT_BLACK))
 
     for side in (1.0, -1.0):
-        leg_pants = [
-            (Vector((side * 0.150,  0.004, 0.68)), Vector((0.132, 0.0, 0.0)), Vector((0.0, -0.136, 0.0))),
-            (Vector((side * 0.152,  0.004, 0.54)), Vector((0.138, 0.0, 0.0)), Vector((0.0, -0.142, 0.0))),
-            (Vector((side * 0.154,  0.000, 0.42)), Vector((0.124, 0.0, 0.0)), Vector((0.0, -0.128, 0.0))),
-            (Vector((side * 0.154, -0.002, 0.30)), Vector((0.118, 0.0, 0.0)), Vector((0.0, -0.122, 0.0))),
-            (Vector((side * 0.154,  0.000, 0.21)), Vector((0.126, 0.0, 0.0)), Vector((0.0, -0.130, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"LegPants_{side}", leg_pants, MAT_SHIRT_BLACK))
-
-        kpad = kit.create_rounded_box(f"KneePad_{side}", (side * 0.154, -0.118, 0.372), (0.132, 0.058, 0.140), MAT_VEST_BLUE, bevel_width=0.018)
-        kstrap = kit.create_rounded_box(f"KneeOrangeAccent_{side}", (side * 0.154, -0.140, 0.372), (0.072, 0.024, 0.036), MAT_ORANGE_PAD, bevel_width=0.006)
-        body_parts.extend([kpad, kstrap])
-
-        boot_upper = [
-            (Vector((side * 0.154,  0.000, 0.210)), Vector((0.118, 0.0, 0.0)), Vector((0.0, -0.124, 0.0))),
-            (Vector((side * 0.154, -0.015, 0.130)), Vector((0.124, 0.0, 0.0)), Vector((0.0, -0.140, 0.0))),
-            (Vector((side * 0.154, -0.054, 0.080)), Vector((0.136, 0.0, 0.0)), Vector((0.0, -0.186, 0.0))),
-            (Vector((side * 0.154, -0.064, 0.038)), Vector((0.140, 0.0, 0.0)), Vector((0.0, -0.196, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootUpper_{side}", boot_upper, MAT_VEST_DARK))
-        boot_sole = [
-            (Vector((side * 0.154, -0.064, 0.044)), Vector((0.148, 0.0, 0.0)), Vector((0.0, -0.204, 0.0))),
-            (Vector((side * 0.154, -0.064, 0.003)), Vector((0.144, 0.0, 0.0)), Vector((0.0, -0.200, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootSole_{side}", boot_sole, MAT_SHIRT_BLACK))
+        body_parts.append(kit.create_sculpted_trouser_leg("LegPants", side, 0.150, 0.154, MAT_SHIRT_BLACK, is_heavy=True))
+        body_parts.extend(kit.create_contoured_kneepad(
+            f"KneePad_{side}", side, side * 0.154, -0.002, 0.372, 0.115, 0.136, MAT_VEST_BLUE, accent_mat=MAT_ORANGE_PAD
+        ))
+        body_parts.extend(kit.create_sculpted_combat_boot(
+            "Boot", side, 0.154, MAT_VEST_DARK, MAT_SHIRT_BLACK, accent_mat=MAT_VEST_BLUE, is_heavy=True
+        ))
 
     return kit.join_objects_into(neck_obj, body_parts, "Chibi_Base_Mesh")
 

@@ -27,16 +27,15 @@ def generate_white_ronin_face_texture():
     SKIN_WARM   = (0.880, 0.610, 0.440)
     SKIN_SHADOW = (0.760, 0.490, 0.340)
 
-    canvas[..., 0], canvas[..., 1], canvas[..., 2] = SKIN_BASE
+    kit.apply_anime_face_shading(
+        canvas, U, V, SKIN_BASE, SKIN_WARM, SKIN_SHADOW,
+        blush_rgb=(0.90, 0.58, 0.44), blush_strength=0.09, is_male=True
+    )
 
-    # Clean cel-shaded forehead shadow (under headband) & chin contour
-    kit.alpha_blend(canvas, kit.smoothstep(0.62, 0.85, V) * 0.28, SKIN_SHADOW)
-    kit.alpha_blend(canvas, kit.smoothstep(0.24, 0.08, V) * 0.18, SKIN_WARM)
-
-    # Crisp anime nose bridge shadow
-    nose_pts = [(0.494, 0.448), (0.488, 0.382), (0.506, 0.376)]
-    d_nose = kit.polyline_sdf(U, V, nose_pts, [0.005, 0.011, 0.007])
-    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(-aa * 2, aa * 2, d_nose)) * 0.48, SKIN_SHADOW)
+    # Crisp anime nose bridge shadow aligned cleanly to sculpted 3D nose
+    nose_pts = [(0.495, 0.445), (0.489, 0.382), (0.506, 0.376)]
+    d_nose = kit.polyline_sdf(U, V, nose_pts, [0.004, 0.0095, 0.0065])
+    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(-aa * 2, aa * 2, d_nose)) * 0.42, SKIN_SHADOW)
 
     # Sharp furious dark brows peaking cleanly above the red sunglasses frame
     # (No white sclera behind the red lenses so nothing peeks out from under the visor!)
@@ -88,87 +87,86 @@ def build_white_ronin_head():
     head_parts = []
     HZ = 1.69
 
-    head_base = kit.create_anime_head_shell(HZ, MAT_FACE_TEX, MAT_SKIN, style="male_strong")
+    head_base = kit.create_anime_head_shell(HZ, MAT_FACE_TEX, MAT_SKIN, style="male_sleek")
     head_parts.append(head_base)
 
-    # Ears
+    # Ears snug against sleeker sculpted head (cleanly visible beside white side-hair!)
     for side in (1.0, -1.0):
         head_parts.append(kit.create_stylized_ear(
-            f"Ear_{side}", side, (side * 0.376, 0.060, HZ - 0.060), MAT_SKIN
+            f"Ear_{side}", side, (side * 0.336, 0.044, HZ - 0.034), MAT_SKIN
         ))
 
-    # Iconic Sleek Red Visor Sunglasses (shifted forward cleanly to clear cute anime nose!)
-    visor_bridge = kit.create_rounded_box("Visor_Bridge", (0.0, -0.376, HZ + 0.002), (0.085, 0.038, 0.036), MAT_FRAME_BLACK, bevel_width=0.008)
+    # Iconic Sleek Red Visor Sunglasses resting cleanly over sculpted nose bridge!
+    visor_bridge = kit.create_rounded_box("Visor_Bridge", (0.0, -0.344, HZ + 0.002), (0.076, 0.034, 0.032), MAT_FRAME_BLACK, bevel_width=0.007)
     head_parts.append(visor_bridge)
     for side in (1.0, -1.0):
         rim = kit.create_rounded_box(
-            f"Visor_Rim_{side}", (side * 0.135, -0.358, HZ - 0.004),
-            (0.185, 0.046, 0.118), MAT_FRAME_BLACK,
-            rot_euler=(0.04, side * -0.24, side * 0.05), bevel_width=0.014
+            f"Visor_Rim_{side}", (side * 0.122, -0.330, HZ - 0.004),
+            (0.168, 0.042, 0.106), MAT_FRAME_BLACK,
+            rot_euler=(0.04, side * -0.24, side * 0.05), bevel_width=0.012
         )
         lens = kit.create_rounded_box(
-            f"Visor_Lens_{side}", (side * 0.136, -0.374, HZ - 0.004),
-            (0.156, 0.032, 0.088), MAT_VISOR_RED,
-            rot_euler=(0.04, side * -0.24, side * 0.05), bevel_width=0.010
+            f"Visor_Lens_{side}", (side * 0.123, -0.344, HZ - 0.004),
+            (0.142, 0.028, 0.078), MAT_VISOR_RED,
+            rot_euler=(0.04, side * -0.24, side * 0.05), bevel_width=0.009
         )
         temple = kit.create_rounded_box(
-            f"Visor_Temple_{side}", (side * 0.315, -0.155, HZ + 0.008),
-            (0.032, 0.360, 0.034), MAT_FRAME_BLACK,
-            rot_euler=(-0.05, 0.0, side * 0.32), bevel_width=0.006
+            f"Visor_Temple_{side}", (side * 0.288, -0.118, HZ + 0.004),
+            (0.026, 0.390, 0.028), MAT_FRAME_BLACK,
+            rot_euler=(-0.03, 0.0, side * 0.20), bevel_width=0.006
         )
         head_parts.extend([rim, lens, temple])
 
-    # Woven Khaki Ninja Headband wrapped tightly around fuller cranium + knot + fluttering twin tails!
+    # Woven Khaki Ninja Headband wrapped snugly around refined cranium + knot + fluttering twin tails!
     hb_rings = [
-        (Vector((0.0, 0.026, HZ + 0.095)), Vector((0.398, 0.0, 0.0)), Vector((0.0, 0.396, 0.0))),
-        (Vector((0.0, 0.024, HZ + 0.145)), Vector((0.405, 0.0, 0.0)), Vector((0.0, 0.402, 0.0))),
-        (Vector((0.0, 0.026, HZ + 0.195)), Vector((0.394, 0.0, 0.0)), Vector((0.0, 0.390, 0.0))),
+        (Vector((0.0, 0.016, HZ + 0.100)), Vector((0.348, 0.0, 0.0)), Vector((0.0, 0.354, 0.0))),
+        (Vector((0.0, 0.015, HZ + 0.150)), Vector((0.354, 0.0, 0.0)), Vector((0.0, 0.360, 0.0))),
+        (Vector((0.0, 0.016, HZ + 0.200)), Vector((0.344, 0.0, 0.0)), Vector((0.0, 0.348, 0.0))),
     ]
     head_parts.append(kit.create_loft_object("Headband_Main", hb_rings, MAT_CLOTH_KHAKI))
-    hb_knot = kit.create_ellipsoid("Headband_Knot", (-0.12, 0.415, HZ + 0.135), (0.068, 0.055, 0.062), MAT_CLOTH_KHAKI)
+    hb_knot = kit.create_ellipsoid("Headband_Knot", (-0.10, 0.372, HZ + 0.140), (0.064, 0.052, 0.058), MAT_CLOTH_KHAKI)
     head_parts.append(hb_knot)
 
     # Twin fluttering khaki headband tails at back
     tail1 = [
-        (Vector((-0.12, 0.38, HZ + 0.13)), 0.062, 0.018,  0.15),
-        (Vector((-0.26, 0.48, HZ + 0.08)), 0.072, 0.016,  0.22),
-        (Vector((-0.44, 0.56, HZ - 0.02)), 0.065, 0.014,  0.10),
-        (Vector((-0.56, 0.62, HZ - 0.10)), 0.012, 0.006,  0.00),
+        (Vector((-0.10, 0.34, HZ + 0.13)), 0.058, 0.017,  0.15),
+        (Vector((-0.24, 0.44, HZ + 0.08)), 0.068, 0.015,  0.22),
+        (Vector((-0.40, 0.52, HZ - 0.02)), 0.062, 0.013,  0.10),
+        (Vector((-0.52, 0.58, HZ - 0.10)), 0.012, 0.006,  0.00),
     ]
     tail2 = [
-        (Vector((-0.09, 0.38, HZ + 0.11)), 0.056, 0.016, -0.10),
-        (Vector((-0.18, 0.50, HZ - 0.02)), 0.064, 0.014, -0.16),
-        (Vector((-0.28, 0.58, HZ - 0.18)), 0.055, 0.012, -0.10),
-        (Vector((-0.34, 0.62, HZ - 0.28)), 0.010, 0.005,  0.00),
+        (Vector((-0.08, 0.34, HZ + 0.11)), 0.052, 0.015, -0.10),
+        (Vector((-0.16, 0.46, HZ - 0.02)), 0.060, 0.013, -0.16),
+        (Vector((-0.26, 0.54, HZ - 0.18)), 0.052, 0.011, -0.10),
+        (Vector((-0.32, 0.58, HZ - 0.28)), 0.010, 0.005,  0.00),
     ]
     head_parts.append(kit.create_ribbon_hair_strand("Headband_Tail1", tail1, MAT_CLOTH_KHAKI, v_start=0.0, v_end=1.0))
     head_parts.append(kit.create_ribbon_hair_strand("Headband_Tail2", tail2, MAT_CLOTH_KHAKI, v_start=0.0, v_end=1.0))
 
-    # Full White Anime Hair Crown Cap (smoothly covering top & back above headband, plus temple sides)
-    crown_cap = kit.create_ellipsoid("Hair_CrownCap", (0.0, 0.032, HZ + 0.175), (0.376, 0.378, 0.245), MAT_HAIR_WHITE, uv_v=0.32)
-    back_nape = kit.create_ellipsoid("Hair_BackNape", (0.0, 0.165, HZ + 0.015), (0.340, 0.250, 0.240), MAT_HAIR_WHITE, uv_v=0.25)
-    head_parts.extend([crown_cap, back_nape])
+    # Full White Anime Hair Crown Cap fitted cleanly above headband & nape
+    head_parts.append(kit.create_hair_crown_shell(
+        HZ, MAT_HAIR_WHITE, rx_base=0.350, ry_base=0.358, rz_base=0.382,
+        cutout_z=0.36, y_shift=0.020, z_shift=0.022, style="male_sleek"
+    ))
 
-    # Swept Spiky White Front Bangs & Side Spikes (cascading dramatically forward/left like portrait!)
+    # Swept Spiky White Front Bangs & Side Spikes (fitted cleanly to refined oval skull!)
     bang_specs = [
-        # (start_x, start_y, start_z, mid_x, mid_y, mid_z, tip_x, tip_y, tip_z, w, t, roll)
-        ( 0.02,  0.02, 0.39,  0.16, -0.26, 0.30,  0.26, -0.44, 0.08, 0.125, 0.042, -0.18),
-        ( 0.10,  0.02, 0.38,  0.28, -0.20, 0.26,  0.38, -0.34, 0.00, 0.115, 0.038, -0.36),
-        ( 0.18,  0.04, 0.34,  0.36, -0.10, 0.20,  0.44, -0.22,-0.06, 0.100, 0.034, -0.52),
-        (-0.06,  0.02, 0.40,  0.04, -0.28, 0.33,  0.12, -0.46, 0.15, 0.120, 0.040,  0.05),
-        (-0.14,  0.02, 0.38, -0.08, -0.28, 0.30, -0.02, -0.44, 0.14, 0.112, 0.038,  0.18),
-        (-0.22,  0.02, 0.35, -0.22, -0.24, 0.26, -0.20, -0.39, 0.12, 0.102, 0.034,  0.32),
-        (-0.28,  0.04, 0.30, -0.34, -0.14, 0.21, -0.38, -0.26, 0.08, 0.092, 0.030,  0.46),
-        # Side & back layered spiky tufts for lush anime silhouette from 3rd-person camera!
-        ( 0.14,  0.12, 0.38,  0.34,  0.08, 0.30,  0.44,  0.02, 0.14, 0.102, 0.035, -0.45),
-        (-0.14,  0.12, 0.38, -0.34,  0.08, 0.30, -0.42,  0.02, 0.14, 0.102, 0.035,  0.45),
-        ( 0.00,  0.14, 0.40,  0.00,  0.34, 0.30,  0.00,  0.43, 0.04, 0.125, 0.040,  0.00),
-        ( 0.14,  0.16, 0.36,  0.24,  0.33, 0.24,  0.26,  0.40, 0.00, 0.112, 0.036, -0.25),
-        (-0.14,  0.16, 0.36, -0.24,  0.33, 0.24, -0.26,  0.40, 0.00, 0.112, 0.036,  0.25),
-        ( 0.24,  0.14, 0.30,  0.34,  0.24, 0.16,  0.36,  0.30,-0.04, 0.102, 0.034, -0.42),
-        (-0.24,  0.14, 0.30, -0.34,  0.24, 0.16, -0.36,  0.30,-0.04, 0.102, 0.034,  0.42),
-        ( 0.06,  0.22, 0.26,  0.10,  0.38, 0.10,  0.12,  0.41,-0.10, 0.108, 0.034, -0.10),
-        (-0.08,  0.22, 0.26, -0.12,  0.38, 0.10, -0.14,  0.41,-0.10, 0.108, 0.034,  0.10),
+        ( 0.02,  0.02, 0.39,  0.14, -0.23, 0.30,  0.23, -0.39, 0.08, 0.114, 0.038, -0.18),
+        ( 0.09,  0.02, 0.38,  0.25, -0.18, 0.26,  0.34, -0.30, 0.00, 0.105, 0.035, -0.36),
+        ( 0.16,  0.04, 0.34,  0.32, -0.09, 0.20,  0.39, -0.19,-0.06, 0.092, 0.031, -0.52),
+        (-0.05,  0.02, 0.40,  0.04, -0.25, 0.33,  0.11, -0.41, 0.15, 0.110, 0.036,  0.05),
+        (-0.12,  0.02, 0.38, -0.07, -0.25, 0.30, -0.02, -0.39, 0.14, 0.102, 0.035,  0.18),
+        (-0.20,  0.02, 0.35, -0.20, -0.21, 0.26, -0.18, -0.35, 0.12, 0.094, 0.031,  0.32),
+        (-0.25,  0.04, 0.30, -0.30, -0.12, 0.21, -0.34, -0.23, 0.08, 0.084, 0.028,  0.46),
+        ( 0.12,  0.11, 0.38,  0.30,  0.07, 0.30,  0.39,  0.02, 0.14, 0.094, 0.032, -0.45),
+        (-0.12,  0.11, 0.38, -0.30,  0.07, 0.30, -0.37,  0.02, 0.14, 0.094, 0.032,  0.45),
+        ( 0.00,  0.12, 0.40,  0.00,  0.30, 0.30,  0.00,  0.38, 0.04, 0.114, 0.036,  0.00),
+        ( 0.12,  0.14, 0.36,  0.21,  0.29, 0.24,  0.23,  0.36, 0.00, 0.102, 0.033, -0.25),
+        (-0.12,  0.14, 0.36, -0.21,  0.29, 0.24, -0.23,  0.36, 0.00, 0.102, 0.033,  0.25),
+        ( 0.21,  0.12, 0.30,  0.30,  0.21, 0.16,  0.32,  0.27,-0.04, 0.094, 0.031, -0.42),
+        (-0.21,  0.12, 0.30, -0.30,  0.21, 0.16, -0.32,  0.27,-0.04, 0.094, 0.031,  0.42),
+        ( 0.05,  0.20, 0.26,  0.09,  0.34, 0.10,  0.11,  0.37,-0.10, 0.098, 0.031, -0.10),
+        (-0.07,  0.20, 0.26, -0.11,  0.34, 0.10, -0.12,  0.37,-0.10, 0.098, 0.031,  0.10),
     ]
     for idx, (x0, y0, z0, x1, y1, z1, x2, y2, z2, w, t, roll) in enumerate(bang_specs):
         strand = [
@@ -207,19 +205,19 @@ def build_white_ronin_head():
 def build_white_ronin_body():
     body_parts = []
 
-    # Neck
+    # Sleek Shinobi Neck + Khaki Scarf
     neck_rings = [
-        (Vector((0.0, 0.028, 1.24)), Vector((0.114, 0.0, 0.0)), Vector((0.0, 0.106, 0.0))),
-        (Vector((0.0, 0.032, 1.47)), Vector((0.098, 0.0, 0.0)), Vector((0.0, 0.092, 0.0))),
+        (Vector((0.0, 0.020, 1.24)), Vector((0.104, 0.0, 0.0)), Vector((0.0, 0.098, 0.0))),
+        (Vector((0.0, 0.022, 1.46)), Vector((0.090, 0.0, 0.0)), Vector((0.0, 0.086, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
 
     # Thick Wrapped Khaki Ninja Scarf around neck + sleek layered V-fold front drape
     scarf_rings = [
-        (Vector((0.0, -0.010, 1.22)), Vector((0.218, 0.0, 0.0)), Vector((0.0, 0.188, 0.0))),
-        (Vector((0.0, -0.022, 1.30)), Vector((0.236, 0.0, 0.0)), Vector((0.0, 0.205, 0.0))),
-        (Vector((0.0, -0.014, 1.39)), Vector((0.204, 0.0, 0.0)), Vector((0.0, 0.178, 0.0))),
+        (Vector((0.0, -0.008, 1.22)), Vector((0.208, 0.0, 0.0)), Vector((0.0, 0.180, 0.0))),
+        (Vector((0.0, -0.018, 1.30)), Vector((0.222, 0.0, 0.0)), Vector((0.0, 0.194, 0.0))),
+        (Vector((0.0, -0.010, 1.37)), Vector((0.190, 0.0, 0.0)), Vector((0.0, 0.164, 0.0))),
     ]
     body_parts.append(kit.create_loft_object("Neck_Scarf", scarf_rings, MAT_CLOTH_KHAKI))
     scarf_fold_l = kit.create_rounded_box("Scarf_FoldL", (-0.06, -0.188, 1.25), (0.165, 0.044, 0.072), MAT_CLOTH_KHAKI, rot_euler=(0.18,  0.36, 0.0), bevel_width=0.016)
@@ -278,12 +276,11 @@ def build_white_ronin_body():
             )
             body_parts.extend([plate, trim])
 
-        # Black fingerless combat gloves with exposed skin fingers
-        glove = kit.create_rounded_box(f"Glove_{side}", (side * 0.76, -0.004, AZ), (0.135, 0.174, 0.136), MAT_JACKET_DARK, bevel_width=0.022)
-        glove_red = kit.create_rounded_box(f"GloveRedTrim_{side}", (side * 0.72, -0.004, AZ + 0.052), (0.048, 0.165, 0.045), MAT_ARMOR_RED, bevel_width=0.010)
-        fingers = kit.create_ellipsoid(f"Fingers_{side}", (side * 0.855, -0.004, AZ - 0.006), (0.066, 0.076, 0.058), MAT_SKIN)
-        thumb = kit.create_ellipsoid(f"Thumb_{side}", (side * 0.77, -0.092, AZ), (0.040, 0.042, 0.034), MAT_SKIN)
-        body_parts.extend([glove, glove_red, fingers, thumb])
+        # Sculpted black fingerless shinobi gloves with crimson trim
+        body_parts.extend(kit.create_sculpted_hand(
+            "Glove", side, AZ, MAT_JACKET_DARK, MAT_SKIN,
+            accent_mat=MAT_ARMOR_RED, is_heavy=False, fingerless=True, start_x=0.71
+        ))
 
     # Tied Khaki Waist Sash + Leather Belt + Buckles + Side Pouches + Hanging Front Sash Ribbons!
     sash_rings = [
@@ -310,42 +307,18 @@ def build_white_ronin_body():
     body_parts.append(kit.create_loft_object("Pelvis_Pants", pelvis_rings, MAT_JACKET_DARK))
 
     for side in (1.0, -1.0):
-        leg_pants = [
-            (Vector((side * 0.148,  0.004, 0.68)), Vector((0.126, 0.0, 0.0)), Vector((0.0, -0.130, 0.0))),
-            (Vector((side * 0.150,  0.004, 0.54)), Vector((0.132, 0.0, 0.0)), Vector((0.0, -0.136, 0.0))),
-            (Vector((side * 0.152,  0.000, 0.42)), Vector((0.118, 0.0, 0.0)), Vector((0.0, -0.122, 0.0))),
-            (Vector((side * 0.152, -0.002, 0.30)), Vector((0.112, 0.0, 0.0)), Vector((0.0, -0.116, 0.0))),
-            (Vector((side * 0.152,  0.000, 0.21)), Vector((0.120, 0.0, 0.0)), Vector((0.0, -0.124, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"LegPants_{side}", leg_pants, MAT_JACKET_DARK))
+        body_parts.append(kit.create_sculpted_trouser_leg("LegPants", side, 0.148, 0.152, MAT_JACKET_DARK, is_heavy=False))
 
-        # Layered Crimson Samurai Thigh/Knee Armor Plates (signature red plates from portrait!)
-        for idx_l, lz in enumerate((0.52, 0.44, 0.36)):
-            tplate = kit.create_rounded_box(
-                f"RedThighArmor_{side}_{idx_l}", (side * 0.152, -0.116, lz),
-                (0.148, 0.052, 0.068), MAT_ARMOR_RED, bevel_width=0.012
-            )
-            body_parts.append(tplate)
+        # Layered Contoured Crimson Samurai Thigh/Knee Armor Plates
+        for idx_l, (lz, lrad) in enumerate(((0.52, 0.116), (0.44, 0.110), (0.36, 0.104))):
+            body_parts.extend(kit.create_contoured_kneepad(
+                f"RedThighArmor_{side}_{idx_l}", side, side * 0.152, -0.002, lz, lrad, 0.066, MAT_ARMOR_RED
+            ))
 
-        # Khaki shin wrap + dark ninja combat boots
-        shin_wrap = [
-            (Vector((side * 0.152, 0.000, 0.21)), Vector((0.124, 0.0, 0.0)), Vector((0.0, -0.128, 0.0))),
-            (Vector((side * 0.152, 0.000, 0.28)), Vector((0.122, 0.0, 0.0)), Vector((0.0, -0.126, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"ShinWrap_{side}", shin_wrap, MAT_CLOTH_KHAKI))
-
-        boot_upper = [
-            (Vector((side * 0.152,  0.000, 0.210)), Vector((0.116, 0.0, 0.0)), Vector((0.0, -0.122, 0.0))),
-            (Vector((side * 0.152, -0.015, 0.130)), Vector((0.122, 0.0, 0.0)), Vector((0.0, -0.138, 0.0))),
-            (Vector((side * 0.152, -0.054, 0.080)), Vector((0.132, 0.0, 0.0)), Vector((0.0, -0.182, 0.0))),
-            (Vector((side * 0.152, -0.064, 0.038)), Vector((0.136, 0.0, 0.0)), Vector((0.0, -0.192, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootUpper_{side}", boot_upper, MAT_JACKET_DARK))
-        boot_sole = [
-            (Vector((side * 0.152, -0.064, 0.044)), Vector((0.144, 0.0, 0.0)), Vector((0.0, -0.200, 0.0))),
-            (Vector((side * 0.152, -0.064, 0.003)), Vector((0.140, 0.0, 0.0)), Vector((0.0, -0.196, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootSole_{side}", boot_sole, MAT_CLOTH_MID))
+        # Khaki shin wrap + sculpted dark shinobi combat boots
+        body_parts.extend(kit.create_sculpted_combat_boot(
+            "Boot", side, 0.152, MAT_JACKET_DARK, MAT_CLOTH_MID, cuff_mat=MAT_CLOTH_KHAKI, accent_mat=MAT_ARMOR_RED, is_heavy=False
+        ))
 
     return kit.join_objects_into(neck_obj, body_parts, "Chibi_Base_Mesh")
 

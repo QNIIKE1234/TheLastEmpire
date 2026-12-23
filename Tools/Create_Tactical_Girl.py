@@ -16,8 +16,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.fps = 24
 
-OUT_DIR = r"d:\Unity Game Project\Eruption\TheLastEmpire\TheLastEmpire\Assets\GeneratedModels"
-TEX_DIR = os.path.join(OUT_DIR, "Textures")
+OUT_DIR = kit.OUT_DIR
+TEX_DIR = kit.TEX_DIR
 os.makedirs(TEX_DIR, exist_ok=True)
 
 FACE_TEX_PATH = os.path.join(TEX_DIR, "Chibi_TacticalGirl_Face.png")
@@ -103,33 +103,18 @@ def generate_tactical_girl_face_texture():
     SKIN_SHADOW = (0.875, 0.705, 0.640)
     BLUSH_COL   = (0.975, 0.690, 0.645)
 
-    canvas[..., 0] = SKIN_BASE[0]
-    canvas[..., 1] = SKIN_BASE[1]
-    canvas[..., 2] = SKIN_BASE[2]
+    kit.apply_anime_face_shading(
+        canvas, U, V, SKIN_BASE, SKIN_WARM, SKIN_SHADOW,
+        blush_rgb=BLUSH_COL, blush_strength=0.26, is_male=False
+    )
 
-    # Subtle warm cel-shading around forehead hairline & lower jaw (gives Avatar Star hand-painted depth!)
-    forehead_ao = smoothstep(0.62, 0.84, V) * 0.24
-    alpha_blend(canvas, forehead_ao, SKIN_SHADOW)
-
-    jaw_ao = smoothstep(0.28, 0.10, V) * 0.18
-    alpha_blend(canvas, jaw_ao, SKIN_WARM)
-
-    # Soft rosy anime cheek blush under the outer eyes
-    for side in (-1.0, 1.0):
-        bx = 0.5 + side * 0.165
-        by = 0.382
-        d_blush = np.hypot((U - bx) / 0.072, (V - by) / 0.032)
-        blush_mask = (1.0 - smoothstep(0.15, 1.0, d_blush)) * 0.28
-        alpha_blend(canvas, blush_mask, BLUSH_COL)
-
-    # Tiny delicate anime nose shadow (warm cel-shaded triangle slightly left of center, no ugly dark dot!)
-    nose_x = U - 0.496
+    # Tiny delicate anime nose shadow & bridge highlight aligned to sculpted 3D nose
+    nose_x = U - 0.497
     nose_y = V - 0.378
-    d_nose = np.hypot(nose_x / 0.011, nose_y / 0.0085)
-    alpha_blend(canvas, (1.0 - smoothstep(0.3, 1.0, d_nose)) * 0.42, (0.82, 0.60, 0.52))
-    # Tiny bright nose bridge highlight
-    d_nhi = np.hypot((U - 0.501) / 0.006, (V - 0.392) / 0.014)
-    alpha_blend(canvas, (1.0 - smoothstep(0.2, 1.0, d_nhi)) * 0.25, (1.0, 0.96, 0.93))
+    d_nose = np.hypot(nose_x / 0.0095, nose_y / 0.0075)
+    alpha_blend(canvas, (1.0 - smoothstep(0.25, 1.0, d_nose)) * 0.34, (0.82, 0.60, 0.52))
+    d_nhi = np.hypot((U - 0.501) / 0.0055, (V - 0.394) / 0.012)
+    alpha_blend(canvas, (1.0 - smoothstep(0.2, 1.0, d_nhi)) * 0.28, (1.0, 0.96, 0.93))
 
     # Fierce sharp anime cat-eyes (symmetric for left/right!)
     for side in (-1.0, 1.0):
@@ -597,35 +582,32 @@ def build_tactical_girl_head():
     head_base = kit.create_anime_head_shell(HZ, MAT_FACE_TEX, MAT_SKIN, style="female_v")
     head_parts.append(head_base)
 
-    # 5.2 Cute Sculpted C-Shaped Anime Ears
+    # 5.2 Cute Sculpted Human-Anime Ears snug against sleeker oval head
     for side in (1.0, -1.0):
         head_parts.append(kit.create_stylized_ear(
-            f"Ear_{side}", side, (side * 0.374, 0.060, HZ - 0.062), MAT_SKIN
+            f"Ear_{side}", side, (side * 0.320, 0.042, HZ - 0.036), MAT_SKIN
         ))
 
-    # 5.3 Sculpted Layered Purple Hair Crown & Back Shell (hugs fuller back cranium, clears flat jaw!)
+    # 5.3 Sculpted Layered Purple Hair Crown & Back Shell (clean hairline, zero sawtooth!)
     head_parts.append(kit.create_hair_crown_shell(
-        HZ, MAT_HAIR_PURPLE, rx_base=0.402, ry_base=0.398, rz_base=0.380, cutout_z=0.44, y_shift=0.048, z_shift=0.025
+        HZ, MAT_HAIR_PURPLE, rx_base=0.356, ry_base=0.366, rz_base=0.382,
+        cutout_z=0.44, y_shift=0.024, z_shift=0.024, style="female_v"
     ))
 
-    # 5.4 Sleek Wide Matte-Black Athletic Headband (Prouder & clearly visible like 2D portrait!)
-    # Curves cleanly over upper-front crown right behind the bangs and tucks behind both ears
+    # 5.4 Sleek Wide Matte-Black Athletic Headband hugging sleeker crown!
     bm_hb = bmesh.new()
     hb_steps = 36
-    hb_half_w = 0.050
-    hb_thick = 0.032
+    hb_half_w = 0.048
+    hb_thick = 0.030
     rings_hb = []
     for i in range(hb_steps):
         t = i / (hb_steps - 1)
-        # Arc from right-ear (-0.56*pi) over top crown (0) to left-ear (+0.56*pi)
         ang = (-0.58 * math.pi) + t * (1.16 * math.pi)
         sx = math.sin(ang)
         cz = math.cos(ang)
-        # Sits prominently across upper-front crown right behind the bangs!
-        cx = sx * 0.415
-        cz_pos = HZ + 0.036 + cz * 0.390
-        cy = -0.145 * (max(0.0, cz) ** 0.95) + 0.055 * (1.0 - max(0.0, cz))
-        # Taper slightly near ear tips
+        cx = sx * 0.366
+        cz_pos = HZ + 0.032 + cz * 0.380
+        cy = -0.132 * (max(0.0, cz) ** 0.95) + 0.042 * (1.0 - max(0.0, cz))
         w_scale = 0.68 + 0.32 * max(0.0, cz)
         hw = hb_half_w * w_scale
         out_n = Vector((sx, -0.28 * cz, cz)).normalized()
@@ -657,108 +639,96 @@ def build_tactical_girl_head():
     assign_single_material(hb_obj, MAT_CAP_BLACK)
     head_parts.append(hb_obj)
 
-    # 5.5 Dynamic Sweeping Layered Violet Anime Bangs (Matches 2D portrait's jagged parted fringe!)
-    # Note: In front view, -X is viewer's LEFT (portrait left), +X is viewer's RIGHT (portrait right).
+    # 5.5 Dynamic Sweeping Layered Violet Anime Bangs (fitted snugly to sleeker V-face!)
     bang_ribbons = [
-        # Hero Center-Left Spike (sweeping down right between the eyes — signature portrait lock!)
         [
-            (Vector((-0.02, -0.22, HZ + 0.34)), 0.092, 0.028,  0.10),
-            (Vector((-0.05, -0.35, HZ + 0.19)), 0.088, 0.025,  0.12),
-            (Vector((-0.04, -0.39, HZ + 0.05)), 0.058, 0.018,  0.08),
-            (Vector((-0.01, -0.37, HZ - 0.06)), 0.006, 0.004,  0.04),
-        ],
-        # Secondary Center-Right Spike (sweeping over inner-right brow!)
-        [
-            (Vector(( 0.06, -0.23, HZ + 0.34)), 0.084, 0.026, -0.14),
-            (Vector(( 0.11, -0.34, HZ + 0.19)), 0.076, 0.022, -0.18),
-            (Vector(( 0.14, -0.36, HZ + 0.06)), 0.046, 0.014, -0.22),
-            (Vector(( 0.13, -0.35, HZ - 0.03)), 0.006, 0.004, -0.22),
-        ],
-        # Wide Sweeping Left-Forehead Lock (sweeping boldly over viewer's left eye!)
-        [
-            (Vector((-0.08, -0.21, HZ + 0.35)), 0.105, 0.032,  0.24),
-            (Vector((-0.18, -0.32, HZ + 0.21)), 0.096, 0.028,  0.30),
-            (Vector((-0.23, -0.33, HZ + 0.06)), 0.062, 0.018,  0.34),
-            (Vector((-0.20, -0.31, HZ - 0.06)), 0.007, 0.004,  0.34),
-        ],
-        # Outer Left Swept Bang + Flared Wing Spike (matches portrait's energetic left crest!)
-        [
-            (Vector((-0.12, -0.18, HZ + 0.37)), 0.100, 0.032,  0.42),
-            (Vector((-0.28, -0.26, HZ + 0.26)), 0.095, 0.028,  0.52),
-            (Vector((-0.41, -0.23, HZ + 0.12)), 0.056, 0.018,  0.58),
-            (Vector((-0.48, -0.18, HZ + 0.01)), 0.008, 0.005,  0.60),
-        ],
-        # Top-Left Crown Spiky Tuft (gives asymmetric anime volume above forehead!)
-        [
-            (Vector((-0.06, -0.12, HZ + 0.39)), 0.098, 0.032,  0.35),
-            (Vector((-0.24, -0.17, HZ + 0.36)), 0.088, 0.028,  0.45),
-            (Vector((-0.40, -0.15, HZ + 0.27)), 0.048, 0.016,  0.52),
-            (Vector((-0.49, -0.11, HZ + 0.18)), 0.008, 0.005,  0.55),
-        ],
-        # Right-Forehead Layered Swept Bang (hugging right side cleanly under headband)
-        [
-            (Vector(( 0.14, -0.22, HZ + 0.31)), 0.085, 0.025, -0.32),
-            (Vector(( 0.23, -0.30, HZ + 0.16)), 0.078, 0.022, -0.40),
-            (Vector(( 0.27, -0.29, HZ + 0.02)), 0.048, 0.014, -0.46),
-            (Vector(( 0.24, -0.27, HZ - 0.09)), 0.006, 0.004, -0.48),
-        ],
-        # Long Dramatic Left Cheek-Framing Side Lock (curves down past jaw to sharp tip!)
-        [
-            (Vector((-0.24, -0.16, HZ + 0.24)), 0.095, 0.030,  0.68),
-            (Vector((-0.36, -0.21, HZ + 0.06)), 0.086, 0.026,  0.76),
-            (Vector((-0.37, -0.20, HZ - 0.13)), 0.058, 0.018,  0.80),
-            (Vector((-0.29, -0.17, HZ - 0.31)), 0.008, 0.005,  0.82),
-        ],
-        # Secondary Outer-Left Flared Cheek Lock
-        [
-            (Vector((-0.30, -0.08, HZ + 0.18)), 0.092, 0.030,  0.98),
-            (Vector((-0.43, -0.11, HZ - 0.01)), 0.082, 0.026,  1.05),
-            (Vector((-0.45, -0.09, HZ - 0.18)), 0.048, 0.016,  1.10),
-            (Vector((-0.40, -0.05, HZ - 0.32)), 0.008, 0.005,  1.12),
-        ],
-        # Long Sleek Right Cheek-Framing Lock (tucks slightly in front of ear & tapers to chin!)
-        [
-            (Vector(( 0.24, -0.17, HZ + 0.22)), 0.082, 0.026, -0.68),
-            (Vector(( 0.34, -0.22, HZ + 0.04)), 0.074, 0.022, -0.76),
-            (Vector(( 0.33, -0.21, HZ - 0.13)), 0.048, 0.015, -0.82),
-            (Vector(( 0.25, -0.18, HZ - 0.28)), 0.007, 0.004, -0.84),
-        ],
-        # Right Behind-Ear Frame Lock
-        [
-            (Vector(( 0.30,  0.04, HZ + 0.16)), 0.084, 0.026, -1.18),
-            (Vector(( 0.38,  0.04, HZ - 0.04)), 0.072, 0.022, -1.24),
-            (Vector(( 0.35,  0.05, HZ - 0.19)), 0.044, 0.014, -1.26),
-            (Vector(( 0.28,  0.06, HZ - 0.29)), 0.007, 0.004, -1.26),
-        ],
-        # Crown Top Swept Hair Plates (give sculpted spiky silhouette on top of the head!)
-        [
-            (Vector((-0.02, -0.14, HZ + 0.38)), 0.135, 0.036,  0.08),
-            (Vector(( 0.06,  0.02, HZ + 0.42)), 0.145, 0.038, -0.06),
-            (Vector(( 0.14,  0.20, HZ + 0.36)), 0.120, 0.032, -0.14),
-            (Vector(( 0.18,  0.30, HZ + 0.27)), 0.060, 0.020, -0.18),
+            (Vector((-0.02, -0.19, HZ + 0.34)), 0.084, 0.026,  0.10),
+            (Vector((-0.04, -0.32, HZ + 0.19)), 0.080, 0.023,  0.12),
+            (Vector((-0.03, -0.355, HZ + 0.05)), 0.052, 0.016,  0.08),
+            (Vector((-0.01, -0.340, HZ - 0.05)), 0.006, 0.004,  0.04),
         ],
         [
-            (Vector((-0.14, -0.10, HZ + 0.36)), 0.125, 0.034,  0.38),
-            (Vector((-0.12,  0.08, HZ + 0.40)), 0.132, 0.036,  0.24),
-            (Vector(( 0.02,  0.24, HZ + 0.35)), 0.110, 0.030,  0.08),
-            (Vector(( 0.14,  0.31, HZ + 0.27)), 0.055, 0.018,  0.00),
+            (Vector(( 0.05, -0.20, HZ + 0.34)), 0.076, 0.024, -0.14),
+            (Vector(( 0.10, -0.31, HZ + 0.19)), 0.070, 0.020, -0.18),
+            (Vector(( 0.12, -0.33, HZ + 0.06)), 0.042, 0.013, -0.22),
+            (Vector(( 0.11, -0.32, HZ - 0.03)), 0.006, 0.004, -0.22),
+        ],
+        [
+            (Vector((-0.07, -0.19, HZ + 0.35)), 0.095, 0.029,  0.24),
+            (Vector((-0.16, -0.29, HZ + 0.21)), 0.086, 0.025,  0.30),
+            (Vector((-0.20, -0.30, HZ + 0.06)), 0.056, 0.016,  0.34),
+            (Vector((-0.18, -0.28, HZ - 0.06)), 0.007, 0.004,  0.34),
+        ],
+        [
+            (Vector((-0.11, -0.16, HZ + 0.37)), 0.090, 0.029,  0.42),
+            (Vector((-0.25, -0.23, HZ + 0.26)), 0.086, 0.025,  0.52),
+            (Vector((-0.36, -0.20, HZ + 0.12)), 0.050, 0.016,  0.58),
+            (Vector((-0.43, -0.16, HZ + 0.01)), 0.008, 0.005,  0.60),
+        ],
+        [
+            (Vector((-0.05, -0.11, HZ + 0.39)), 0.090, 0.029,  0.35),
+            (Vector((-0.21, -0.15, HZ + 0.36)), 0.080, 0.025,  0.45),
+            (Vector((-0.36, -0.13, HZ + 0.27)), 0.044, 0.015,  0.52),
+            (Vector((-0.44, -0.10, HZ + 0.18)), 0.008, 0.005,  0.55),
+        ],
+        [
+            (Vector(( 0.12, -0.19, HZ + 0.31)), 0.078, 0.023, -0.32),
+            (Vector(( 0.20, -0.27, HZ + 0.16)), 0.070, 0.020, -0.40),
+            (Vector(( 0.24, -0.26, HZ + 0.02)), 0.044, 0.013, -0.46),
+            (Vector(( 0.21, -0.24, HZ - 0.09)), 0.006, 0.004, -0.48),
+        ],
+        [
+            (Vector((-0.21, -0.14, HZ + 0.24)), 0.086, 0.027,  0.68),
+            (Vector((-0.32, -0.19, HZ + 0.06)), 0.078, 0.023,  0.76),
+            (Vector((-0.32, -0.18, HZ - 0.13)), 0.052, 0.016,  0.80),
+            (Vector((-0.25, -0.15, HZ - 0.31)), 0.008, 0.005,  0.82),
+        ],
+        [
+            (Vector((-0.26, -0.07, HZ + 0.18)), 0.084, 0.027,  0.98),
+            (Vector((-0.38, -0.10, HZ - 0.01)), 0.074, 0.023,  1.05),
+            (Vector((-0.39, -0.08, HZ - 0.18)), 0.044, 0.015,  1.10),
+            (Vector((-0.35, -0.04, HZ - 0.32)), 0.008, 0.005,  1.12),
+        ],
+        [
+            (Vector(( 0.21, -0.15, HZ + 0.22)), 0.074, 0.023, -0.68),
+            (Vector(( 0.30, -0.19, HZ + 0.04)), 0.066, 0.020, -0.76),
+            (Vector(( 0.29, -0.18, HZ - 0.13)), 0.044, 0.014, -0.82),
+            (Vector(( 0.22, -0.16, HZ - 0.28)), 0.007, 0.004, -0.84),
+        ],
+        [
+            (Vector(( 0.26,  0.04, HZ + 0.16)), 0.076, 0.023, -1.18),
+            (Vector(( 0.34,  0.04, HZ - 0.04)), 0.066, 0.020, -1.24),
+            (Vector(( 0.31,  0.05, HZ - 0.19)), 0.040, 0.013, -1.26),
+            (Vector(( 0.24,  0.06, HZ - 0.29)), 0.007, 0.004, -1.26),
+        ],
+        [
+            (Vector((-0.02, -0.12, HZ + 0.38)), 0.122, 0.033,  0.08),
+            (Vector(( 0.05,  0.02, HZ + 0.41)), 0.132, 0.034, -0.06),
+            (Vector(( 0.12,  0.18, HZ + 0.35)), 0.110, 0.029, -0.14),
+            (Vector(( 0.16,  0.27, HZ + 0.27)), 0.054, 0.018, -0.18),
+        ],
+        [
+            (Vector((-0.12, -0.09, HZ + 0.36)), 0.114, 0.031,  0.38),
+            (Vector((-0.10,  0.07, HZ + 0.39)), 0.120, 0.033,  0.24),
+            (Vector(( 0.02,  0.22, HZ + 0.34)), 0.100, 0.027,  0.08),
+            (Vector(( 0.12,  0.28, HZ + 0.27)), 0.050, 0.016,  0.00),
         ],
     ]
     for idx, br in enumerate(bang_ribbons):
         head_parts.append(create_ribbon_hair_strand(f"BangRibbon_{idx}", br, MAT_HAIR_PURPLE, v_start=0.06, v_end=0.98))
 
-    # Back-Nape Short Tapered Locks (clean finished silhouette from behind!)
-    for idx, x_off in enumerate((-0.24, -0.12, 0.0, 0.12, 0.24)):
+    # Back-Nape Short Tapered Locks
+    for idx, x_off in enumerate((-0.21, -0.10, 0.0, 0.10, 0.21)):
         nape_lock = [
-            (Vector((x_off * 0.85, 0.32, HZ + 0.02)), 0.082, 0.028, x_off * 1.4),
-            (Vector((x_off * 0.95, 0.35, HZ - 0.14)), 0.070, 0.022, x_off * 1.5),
-            (Vector((x_off * 0.90, 0.31, HZ - 0.27)), 0.040, 0.014, x_off * 1.5),
-            (Vector((x_off * 0.80, 0.25, HZ - 0.34)), 0.008, 0.005, x_off * 1.5),
+            (Vector((x_off * 0.85, 0.29, HZ + 0.02)), 0.076, 0.026, x_off * 1.4),
+            (Vector((x_off * 0.95, 0.32, HZ - 0.14)), 0.064, 0.020, x_off * 1.5),
+            (Vector((x_off * 0.90, 0.28, HZ - 0.27)), 0.036, 0.013, x_off * 1.5),
+            (Vector((x_off * 0.80, 0.22, HZ - 0.34)), 0.008, 0.005, x_off * 1.5),
         ]
         head_parts.append(create_ribbon_hair_strand(f"NapeLock_{idx}", nape_lock, MAT_HAIR_PURPLE, v_start=0.28, v_end=0.78))
 
-    # 5.6 DRAMATIC HIGH SIDE-SWEPT SPIKY PONYTAIL (Exact portrait placement: upper-right in front view = +X!)
-    pt_anchor = Vector((0.18, 0.26, HZ + 0.30))
+    # 5.6 DRAMATIC HIGH SIDE-SWEPT SPIKY PONYTAIL
+    pt_anchor = Vector((0.16, 0.23, HZ + 0.29))
     tie = create_ellipsoid(
         "Ponytail_Tie",
         pt_anchor,
@@ -851,11 +821,11 @@ def build_tactical_girl_head():
 def build_tactical_girl_body():
     body_parts = []
 
-    # 6.1 Sleek Neck (positioned slightly back under flat chin underside)
+    # 6.1 Sleek Feminine Neck rising smoothly into sculpted jawline
     neck_rings = [
-        (Vector((0.0, 0.026, 1.24)), Vector((0.112, 0.0, 0.0)), Vector((0.0, 0.104, 0.0))),
-        (Vector((0.0, 0.028, 1.38)), Vector((0.094, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
-        (Vector((0.0, 0.030, 1.49)), Vector((0.092, 0.0, 0.0)), Vector((0.0, 0.088, 0.0))),
+        (Vector((0.0, 0.018, 1.24)), Vector((0.096, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
+        (Vector((0.0, 0.020, 1.38)), Vector((0.084, 0.0, 0.0)), Vector((0.0, 0.080, 0.0))),
+        (Vector((0.0, 0.022, 1.47)), Vector((0.082, 0.0, 0.0)), Vector((0.0, 0.078, 0.0))),
     ]
     neck_obj = create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
@@ -1119,49 +1089,11 @@ def build_tactical_girl_body():
         )
         body_parts.append(wrist_trim)
 
-        # Fingerless Glove Palm + Armored Royal-Blue Dorsal Plate + Knuckle Guard
-        glove_rings = [
-            (Vector((side * 0.73, -0.004, AZ - 0.008)), Vector((0.0, 0.086, 0.0)), Vector((0.0, 0.0, 0.062 * side))),
-            (Vector((side * 0.78, -0.004, AZ - 0.008)), Vector((0.0, 0.090, 0.0)), Vector((0.0, 0.0, 0.064 * side))),
-            (Vector((side * 0.83, -0.004, AZ - 0.008)), Vector((0.0, 0.084, 0.0)), Vector((0.0, 0.0, 0.060 * side))),
-        ]
-        body_parts.append(create_loft_object(f"GlovePalm_{side}", glove_rings, MAT_DARK_STRAP))
-
-        dorsal_plate = create_rounded_box(
-            f"GlovePlate_{side}",
-            (side * 0.785, -0.004, AZ + 0.036),
-            (0.118, 0.166, 0.066),
-            MAT_GLOVE_BLUE,
-            bevel_width=0.014
-        )
-        knuckle_bar = create_rounded_box(
-            f"GloveKnuckle_{side}",
-            (side * 0.822, -0.004, AZ + 0.056),
-            (0.038, 0.148, 0.032),
-            MAT_ARMOR_GREY,
-            bevel_width=0.008
-        )
-        body_parts.extend([dorsal_plate, knuckle_bar])
-
-        # Cute Chunky Chibi Fingers & Thumb
-        finger_rings = [
-            (Vector((side * 0.82, -0.004, AZ)), Vector((0.0, 0.082, 0.0)), Vector((0.0, 0.0, 0.066 * side))),
-            (Vector((side * 0.87, -0.004, AZ)), Vector((0.0, 0.074, 0.0)), Vector((0.0, 0.0, 0.058 * side))),
-            (Vector((side * 0.905, -0.004, AZ)), Vector((0.0, 0.048, 0.0)), Vector((0.0, 0.0, 0.038 * side))),
-        ]
-        body_parts.append(create_loft_object(f"FingersSkin_{side}", finger_rings, MAT_SKIN))
-
-        thumb_base = [
-            (Vector((side * 0.75, -0.045, AZ)), Vector((side * 0.038, 0.0, 0.0)), Vector((0.0, 0.0, 0.036 * side))),
-            (Vector((side * 0.79, -0.088, AZ)), Vector((side * 0.034, 0.01, 0.0)), Vector((0.0, 0.0, 0.032 * side))),
-        ]
-        body_parts.append(create_loft_object(f"ThumbGlove_{side}", thumb_base, MAT_GLOVE_BLUE))
-
-        thumb_tip = [
-            (Vector((side * 0.78, -0.082, AZ)), Vector((side * 0.032, 0.01, 0.0)), Vector((0.0, 0.0, 0.030 * side))),
-            (Vector((side * 0.81, -0.120, AZ)), Vector((side * 0.024, 0.01, 0.0)), Vector((0.0, 0.0, 0.024 * side))),
-        ]
-        body_parts.append(create_loft_object(f"ThumbSkin_{side}", thumb_tip, MAT_SKIN))
+        # Sculpted Fingerless Tactical Gloves + Royal-Blue Knuckle Guard
+        body_parts.extend(kit.create_sculpted_hand(
+            "TacGlove", side, AZ, MAT_DARK_STRAP, MAT_SKIN,
+            accent_mat=MAT_GLOVE_BLUE, is_heavy=False, fingerless=True, start_x=0.72
+        ))
 
     # 6.5 Signature Vivid Purple Utility Belt, Silver Cobra Buckle, Carabiner & Chunky Hip Pouches
     belt_rings = [
@@ -1214,83 +1146,33 @@ def build_tactical_girl_body():
     body_parts.append(create_loft_object("Pelvis_Pants", pelvis_rings, MAT_PANTS_NAVY))
 
     for side in (1.0, -1.0):
-        # Tapered cargo silhouette (wider thigh, slightly cinched knee, flared tactical boot cuff!)
-        leg_pants = [
-            (Vector((side * 0.144,  0.004, 0.68)), Vector((0.122, 0.0, 0.0)), Vector((0.0, -0.126, 0.0))),
-            (Vector((side * 0.148,  0.004, 0.55)), Vector((0.128, 0.0, 0.0)), Vector((0.0, -0.132, 0.0))),
-            (Vector((side * 0.150,  0.000, 0.43)), Vector((0.114, 0.0, 0.0)), Vector((0.0, -0.118, 0.0))),
-            (Vector((side * 0.152, -0.002, 0.31)), Vector((0.108, 0.0, 0.0)), Vector((0.0, -0.112, 0.0))),
-            (Vector((side * 0.152,  0.000, 0.21)), Vector((0.118, 0.0, 0.0)), Vector((0.0, -0.122, 0.0))),
-        ]
-        body_parts.append(create_loft_object(f"LegPants_{side}", leg_pants, MAT_PANTS_NAVY))
+        body_parts.append(kit.create_sculpted_trouser_leg("LegPants", side, 0.146, 0.152, MAT_PANTS_NAVY, is_slim=True))
 
         # Portrait-inspired Yellow Tactical Thigh Panel on Right Leg (-1) + Sleek Yellow Thigh Band on Both
         thigh_band = [
-            (Vector((side * 0.148, 0.002, 0.50)), Vector((0.133, 0.0, 0.0)), Vector((0.0, -0.137, 0.0))),
-            (Vector((side * 0.149, 0.002, 0.55)), Vector((0.134, 0.0, 0.0)), Vector((0.0, -0.138, 0.0))),
+            (Vector((side * 0.148, 0.002, 0.50)), Vector((0.118, 0.0, 0.0)), Vector((0.0, -0.122, 0.0))),
+            (Vector((side * 0.149, 0.002, 0.55)), Vector((0.120, 0.0, 0.0)), Vector((0.0, -0.124, 0.0))),
         ]
         body_parts.append(create_loft_object(f"ThighBand_{side}", thigh_band, MAT_JACKET_GOLD))
 
         if side < 0:
-            # Flush contoured yellow tactical outer-thigh cargo pocket (zero protruding corners!)
             thigh_panel = create_rounded_box(
                 "RightThigh_YellowPanel",
-                (-0.242, -0.008, 0.595),
-                (0.058, 0.125, 0.128),
+                (-0.232, -0.008, 0.595),
+                (0.054, 0.120, 0.124),
                 MAT_JACKET_GOLD,
                 rot_euler=(0.0, 0.04, 0.0),
                 bevel_width=0.014
             )
             body_parts.append(thigh_panel)
 
-        # 2-Layer Sculpted Tactical Knee Pad
-        kpad_outer = create_rounded_box(
-            f"KneePadOuter_{side}",
-            (side * 0.152, -0.106, 0.370),
-            (0.120, 0.050, 0.126),
-            MAT_ARMOR_GREY,
-            bevel_width=0.016
-        )
-        kpad_inner = create_rounded_box(
-            f"KneePadInner_{side}",
-            (side * 0.152, -0.120, 0.370),
-            (0.084, 0.036, 0.088),
-            MAT_DARK_STRAP,
-            bevel_width=0.012
-        )
-        body_parts.extend([kpad_outer, kpad_inner])
+        body_parts.extend(kit.create_contoured_kneepad(
+            f"KneePad_{side}", side, side * 0.152, -0.002, 0.370, 0.100, 0.120, MAT_ARMOR_GREY, accent_mat=MAT_DARK_STRAP
+        ))
 
-        # Royal-Blue Tactical Boot Cuff Rim
-        boot_cuff = [
-            (Vector((side * 0.152, 0.000, 0.24)), Vector((0.122, 0.0, 0.0)), Vector((0.0, -0.126, 0.0))),
-            (Vector((side * 0.152, 0.000, 0.185)), Vector((0.118, 0.0, 0.0)), Vector((0.0, -0.122, 0.0))),
-        ]
-        body_parts.append(create_loft_object(f"BootCuff_{side}", boot_cuff, MAT_GLOVE_BLUE))
-
-        # Chunky Avatar-Star Combat Boots (Wide grounded stance, armored toe cap & thick lugged sole!)
-        boot_upper = [
-            (Vector((side * 0.152,  0.000, 0.195)), Vector((0.108, 0.0, 0.0)), Vector((0.0, -0.114, 0.0))),
-            (Vector((side * 0.152, -0.015, 0.130)), Vector((0.116, 0.0, 0.0)), Vector((0.0, -0.132, 0.0))),
-            (Vector((side * 0.152, -0.052, 0.080)), Vector((0.128, 0.0, 0.0)), Vector((0.0, -0.178, 0.0))),
-            (Vector((side * 0.152, -0.062, 0.038)), Vector((0.132, 0.0, 0.0)), Vector((0.0, -0.188, 0.0))),
-        ]
-        body_parts.append(create_loft_object(f"BootUpper_{side}", boot_upper, MAT_DARK_STRAP))
-
-        # Armored Boot Ankle Strap + Toe Cap Accent
-        ankle_strap = create_rounded_box(
-            f"BootStrap_{side}",
-            (side * 0.152, -0.068, 0.148),
-            (0.196, 0.112, 0.036),
-            MAT_ARMOR_GREY,
-            bevel_width=0.010
-        )
-        body_parts.append(ankle_strap)
-
-        boot_sole = [
-            (Vector((side * 0.152, -0.062, 0.044)), Vector((0.140, 0.0, 0.0)), Vector((0.0, -0.196, 0.0))),
-            (Vector((side * 0.152, -0.062, 0.003)), Vector((0.136, 0.0, 0.0)), Vector((0.0, -0.192, 0.0))),
-        ]
-        body_parts.append(create_loft_object(f"BootSole_{side}", boot_sole, MAT_ARMOR_GREY))
+        body_parts.extend(kit.create_sculpted_combat_boot(
+            "TacBoot", side, 0.152, MAT_DARK_STRAP, MAT_ARMOR_GREY, cuff_mat=MAT_GLOVE_BLUE, accent_mat=MAT_ARMOR_GREY, is_heavy=False
+        ))
 
     return join_objects_into(neck_obj, body_parts, "Chibi_Base_Mesh")
 
@@ -2090,16 +1972,25 @@ bpy.context.collection.objects.link(cam_obj)
 scene.camera = cam_obj
 
 key_light_data = bpy.data.lights.new(name="KeyLight", type='SUN')
-key_light_data.energy = 3.2
+key_light_data.energy = 3.0
+key_light_data.color = (1.0, 0.97, 0.93)
 key_light = bpy.data.objects.new(name="KeyLight", object_data=key_light_data)
 bpy.context.collection.objects.link(key_light)
-key_light.rotation_euler = Euler((math.radians(52), math.radians(-16), math.radians(-20)), 'XYZ')
+key_light.rotation_euler = Euler((math.radians(48), math.radians(-18), math.radians(-24)), 'XYZ')
 
 fill_light_data = bpy.data.lights.new(name="FillLight", type='SUN')
-fill_light_data.energy = 2.0
+fill_light_data.energy = 1.65
+fill_light_data.color = (0.90, 0.94, 1.0)
 fill_light = bpy.data.objects.new(name="FillLight", object_data=fill_light_data)
 bpy.context.collection.objects.link(fill_light)
-fill_light.rotation_euler = Euler((math.radians(65), math.radians(28), math.radians(34)), 'XYZ')
+fill_light.rotation_euler = Euler((math.radians(65), math.radians(28), math.radians(38)), 'XYZ')
+
+rim_light_data = bpy.data.lights.new(name="RimLight", type='SUN')
+rim_light_data.energy = 1.9
+rim_light_data.color = (0.96, 0.98, 1.0)
+rim_light = bpy.data.objects.new(name="RimLight", object_data=rim_light_data)
+bpy.context.collection.objects.link(rim_light)
+rim_light.rotation_euler = Euler((math.radians(122), math.radians(12), math.radians(-155)), 'XYZ')
 
 scene.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items.keys() else 'BLENDER_EEVEE'
 scene.render.resolution_x = 900

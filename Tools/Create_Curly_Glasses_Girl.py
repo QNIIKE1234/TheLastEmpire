@@ -28,20 +28,16 @@ def generate_curly_girl_face_texture():
     SKIN_SHADOW = (0.765, 0.400, 0.230)
     BLUSH_COL   = (0.960, 0.440, 0.360)
 
-    canvas[..., 0], canvas[..., 1], canvas[..., 2] = SKIN_BASE
-    kit.alpha_blend(canvas, kit.smoothstep(0.64, 0.86, V) * 0.22, SKIN_SHADOW)
-    kit.alpha_blend(canvas, kit.smoothstep(0.24, 0.08, V) * 0.16, SKIN_WARM)
+    kit.apply_anime_face_shading(
+        canvas, U, V, SKIN_BASE, SKIN_WARM, SKIN_SHADOW,
+        blush_rgb=BLUSH_COL, blush_strength=0.25, is_male=False
+    )
 
-    # Warm energetic blush under round glasses
-    for side in (-1.0, 1.0):
-        d_b = np.hypot((U - (0.5 + side * 0.170)) / 0.070, (V - 0.376) / 0.030)
-        kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.15, 1.0, d_b)) * 0.26, BLUSH_COL)
-
-    # Cute button anime nose with warm cel shadow & tiny highlight
-    d_n = np.hypot((U - 0.500) / 0.014, (V - 0.390) / 0.011)
-    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.3, 1.0, d_n)) * 0.42, SKIN_SHADOW)
-    d_nh = np.hypot((U - 0.502) / 0.006, (V - 0.402) / 0.008)
-    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.2, 1.0, d_nh)) * 0.40, (1.0, 0.88, 0.78))
+    # Cute button anime nose with warm cel shadow & delicate highlight (aligned to 3D nose!)
+    d_n = np.hypot((U - 0.500) / 0.012, (V - 0.386) / 0.009)
+    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.25, 1.0, d_n)) * 0.36, SKIN_SHADOW)
+    d_nh = np.hypot((U - 0.502) / 0.0055, (V - 0.400) / 0.008)
+    kit.alpha_blend(canvas, (1.0 - kit.smoothstep(0.2, 1.0, d_nh)) * 0.36, (1.0, 0.88, 0.78))
 
     # Huge Sparkling Violet-Purple Anime Eyes (framed behind her iconic big round glasses!)
     for side in (-1.0, 1.0):
@@ -105,7 +101,8 @@ def generate_curly_girl_face_texture():
         d_ll = kit.polyline_sdf(U, V, l_lash_pts, [0.0022, 0.0036, 0.0024])
         kit.alpha_blend(canvas, (1.0 - kit.smoothstep(-aa, aa, d_ll)) * 0.85, (0.08, 0.04, 0.08))
 
-        # Expressive berry-dark eyebrows
+        # Expressive berry-dark eyebrows + delicate upper-eyelid crease
+        kit.draw_eyelid_crease(canvas, U, V, side, cx, cy, SKIN_SHADOW, aa=aa, offset_y=0.090, width=0.068, strength=0.40)
         brow_pts = [
             (cx + side * (-0.068), cy + 0.105),
             (cx + side * ( 0.008), cy + 0.124),
@@ -157,84 +154,83 @@ def build_curly_girl_head():
 
     for side in (1.0, -1.0):
         head_parts.append(kit.create_stylized_ear(
-            f"Ear_{side}", side, (side * 0.374, 0.060, HZ - 0.062), MAT_SKIN
+            f"Ear_{side}", side, (side * 0.326, 0.042, HZ - 0.036), MAT_SKIN
         ))
 
-    # Iconic Big Round Matte-Black Glasses framing her huge violet eyes!
-    glass_y = -0.364
+    # Iconic Big Round Matte-Black Glasses framing her huge violet eyes (resting snugly on sculpted nose bridge!)
+    glass_y = -0.338
     glass_z = HZ - 0.018
     for side in (1.0, -1.0):
-        lx = side * 0.150
+        lx = side * 0.130
         rim = kit.create_torus_ring(
-            f"GlassRim_{side}", (lx, glass_y, glass_z), major_r=0.118, minor_r=0.015,
+            f"GlassRim_{side}", (lx, glass_y, glass_z), major_r=0.104, minor_r=0.013,
             mat=MAT_DARK_STRAP, rot_euler=(math.pi * 0.5, 0.0, side * -0.12)
         )
         temple = kit.create_rounded_box(
-            f"GlassTemple_{side}", (side * 0.328, -0.165, glass_z + 0.022),
-            (0.018, 0.36, 0.018), MAT_DARK_STRAP,
-            rot_euler=(0.05, 0.0, side * -0.28), bevel_width=0.004
+            f"GlassTemple_{side}", (side * 0.292, -0.125, glass_z + 0.012),
+            (0.016, 0.380, 0.016), MAT_DARK_STRAP,
+            rot_euler=(0.03, 0.0, side * -0.18), bevel_width=0.004
         )
         head_parts.extend([rim, temple])
-    head_parts.append(kit.create_rounded_box("GlassBridge", (0.0, glass_y - 0.006, glass_z + 0.016), (0.092, 0.018, 0.018), MAT_DARK_STRAP, bevel_width=0.005))
+    head_parts.append(kit.create_rounded_box("GlassBridge", (0.0, glass_y - 0.005, glass_z + 0.014), (0.082, 0.016, 0.016), MAT_DARK_STRAP, bevel_width=0.005))
 
-    # Voluminous Berry-Pink Curly Crown Base
-    head_parts.append(kit.create_hair_crown_shell(HZ, MAT_HAIR_BERRY, rx_base=0.415, ry_base=0.392, rz_base=0.392, cutout_z=0.46))
+    # Voluminous Berry-Pink Curly Crown Base (clean hairline fitted to sculpted oval-heart head!)
+    head_parts.append(kit.create_hair_crown_shell(
+        HZ, MAT_HAIR_BERRY, rx_base=0.365, ry_base=0.372, rz_base=0.388,
+        cutout_z=0.46, y_shift=0.024, z_shift=0.024, style="cute_round"
+    ))
 
-    # Sweeping Fluffy S-Wave Curly Bangs & Playful Cheek Ringlets (zero lumpy meatballs!)
+    # Sweeping Fluffy S-Wave Curly Bangs & Playful Cheek Ringlets (seamless crown roots!)
     curly_bangs = [
-        # Center sweeping wavy puff bang
         [
-            (Vector(( 0.04, -0.20, HZ + 0.38)), 0.115, 0.044, -0.05),
-            (Vector((-0.02, -0.36, HZ + 0.25)), 0.110, 0.040,  0.10),
-            (Vector(( 0.02, -0.40, HZ + 0.13)), 0.072, 0.026, -0.08),
-            (Vector((-0.02, -0.38, HZ + 0.04)), 0.010, 0.006,  0.00),
+            (Vector(( 0.03, -0.12, HZ + 0.355)), 0.095, 0.034, -0.05),
+            (Vector((-0.02, -0.32, HZ + 0.245)), 0.098, 0.034,  0.10),
+            (Vector(( 0.02, -0.360, HZ + 0.13)), 0.066, 0.024, -0.08),
+            (Vector((-0.02, -0.348, HZ + 0.04)), 0.010, 0.006,  0.00),
         ],
-        # Left wavy curl crest sweeping outward
         [
-            (Vector((-0.08, -0.18, HZ + 0.39)), 0.120, 0.048,  0.22),
-            (Vector((-0.22, -0.31, HZ + 0.28)), 0.112, 0.044,  0.34),
-            (Vector((-0.30, -0.30, HZ + 0.14)), 0.072, 0.028,  0.42),
-            (Vector((-0.24, -0.29, HZ + 0.05)), 0.010, 0.006,  0.45),
+            (Vector((-0.06, -0.11, HZ + 0.355)), 0.098, 0.036,  0.22),
+            (Vector((-0.20, -0.27, HZ + 0.27)), 0.100, 0.038,  0.34),
+            (Vector((-0.27, -0.27, HZ + 0.14)), 0.066, 0.025,  0.42),
+            (Vector((-0.22, -0.26, HZ + 0.05)), 0.010, 0.006,  0.45),
         ],
-        # Right playful flared wavy bang crest (kicking out joyfully on viewer's right like portrait!)
         [
-            (Vector(( 0.10, -0.18, HZ + 0.40)), 0.125, 0.050, -0.25),
-            (Vector(( 0.28, -0.26, HZ + 0.32)), 0.118, 0.046, -0.42),
-            (Vector(( 0.43, -0.20, HZ + 0.21)), 0.072, 0.028, -0.52),
-            (Vector(( 0.50, -0.14, HZ + 0.26)), 0.012, 0.007, -0.55),
+            (Vector(( 0.08, -0.11, HZ + 0.360)), 0.102, 0.038, -0.25),
+            (Vector(( 0.25, -0.23, HZ + 0.305)), 0.106, 0.040, -0.42),
+            (Vector(( 0.39, -0.18, HZ + 0.21)), 0.066, 0.026, -0.52),
+            (Vector(( 0.46, -0.12, HZ + 0.26)), 0.012, 0.007, -0.55),
         ],
-        # Right secondary lower curl sweeping above right lens
         [
-            (Vector(( 0.16, -0.22, HZ + 0.32)), 0.105, 0.040, -0.35),
-            (Vector(( 0.30, -0.27, HZ + 0.18)), 0.095, 0.036, -0.48),
-            (Vector(( 0.40, -0.21, HZ + 0.07)), 0.058, 0.022, -0.55),
-            (Vector(( 0.45, -0.16, HZ + 0.12)), 0.010, 0.006, -0.58),
+            (Vector(( 0.12, -0.15, HZ + 0.315)), 0.090, 0.034, -0.35),
+            (Vector(( 0.27, -0.24, HZ + 0.18)), 0.088, 0.033, -0.48),
+            (Vector(( 0.36, -0.19, HZ + 0.07)), 0.054, 0.020, -0.55),
+            (Vector(( 0.41, -0.14, HZ + 0.12)), 0.010, 0.006, -0.58),
         ],
     ]
-    # Playful corkscrew cheek ringlets curling beside her glasses on both sides!
+    # Playful corkscrew cheek ringlets curling beside her glasses & cute jaw on both sides!
     for side in (-1.0, 1.0):
         curly_bangs.append([
-            (Vector((side * 0.26, -0.15, HZ + 0.22)), 0.090, 0.036, side * -0.72),
-            (Vector((side * 0.38, -0.22, HZ + 0.06)), 0.084, 0.034, side * -0.82),
-            (Vector((side * 0.34, -0.23, HZ - 0.10)), 0.062, 0.024, side * -0.88),
-            (Vector((side * 0.41, -0.20, HZ - 0.21)), 0.036, 0.014, side * -0.92),
-            (Vector((side * 0.33, -0.18, HZ - 0.27)), 0.008, 0.005, side * -0.95),
+            (Vector((side * 0.23, -0.13, HZ + 0.22)), 0.082, 0.033, side * -0.72),
+            (Vector((side * 0.34, -0.19, HZ + 0.06)), 0.076, 0.030, side * -0.82),
+            (Vector((side * 0.30, -0.20, HZ - 0.10)), 0.056, 0.022, side * -0.88),
+            (Vector((side * 0.36, -0.17, HZ - 0.21)), 0.032, 0.013, side * -0.92),
+            (Vector((side * 0.29, -0.16, HZ - 0.27)), 0.008, 0.005, side * -0.95),
         ])
     for idx, cb in enumerate(curly_bangs):
         head_parts.append(kit.create_ribbon_hair_strand(f"CurlyBang_{idx}", cb, MAT_HAIR_BERRY, v_start=0.08, v_end=0.98))
 
     # Back-Nape Fluffy Curly Ends
-    for idx, x_off in enumerate((-0.24, -0.12, 0.0, 0.12, 0.24)):
+    for idx, x_off in enumerate((-0.21, -0.10, 0.0, 0.10, 0.21)):
         nape = [
-            (Vector((x_off * 0.85, 0.34, HZ + 0.04)), 0.092, 0.034, x_off * 1.3),
-            (Vector((x_off * 0.96, 0.38, HZ - 0.12)), 0.084, 0.030, x_off * 1.4),
-            (Vector((x_off * 0.88, 0.33, HZ - 0.25)), 0.048, 0.018, x_off * 1.4),
-            (Vector((x_off * 0.82, 0.27, HZ - 0.32)), 0.010, 0.006, x_off * 1.4),
+            (Vector((x_off * 0.85, 0.30, HZ + 0.04)), 0.086, 0.032, x_off * 1.3),
+            (Vector((x_off * 0.96, 0.34, HZ - 0.12)), 0.078, 0.028, x_off * 1.4),
+            (Vector((x_off * 0.88, 0.29, HZ - 0.25)), 0.044, 0.016, x_off * 1.4),
+            (Vector((x_off * 0.82, 0.24, HZ - 0.32)), 0.010, 0.006, x_off * 1.4),
         ]
         head_parts.append(kit.create_ribbon_hair_strand(f"NapeCurl_{idx}", nape, MAT_HAIR_BERRY, v_start=0.28, v_end=0.80))
 
-    # HUGE DRAMATIC CASCADING CURLY SIDE PONYTAIL WITH TEAL SCRUNCHIE (Viewer's LEFT = -X, exact portrait!)
-    pt_anchor = Vector((-0.22, 0.20, HZ + 0.32))
+    # HUGE DRAMATIC CASCADING CURLY SIDE PONYTAIL WITH TEAL SCRUNCHIE (Viewer's LEFT = -X!)
+    pt_anchor = Vector((-0.19, 0.17, HZ + 0.31))
     # Thick Teal-Turquoise Double Hair Scrunchie
     head_parts.append(kit.create_torus_ring("TealScrunchie_1", pt_anchor, 0.132, 0.042, MAT_TEAL_BAND, rot_euler=(0.45, 0.55, 0.20)))
     head_parts.append(kit.create_torus_ring("TealScrunchie_2", pt_anchor + Vector((-0.03, 0.02, 0.03)), 0.124, 0.032, MAT_TEAL_BAND, rot_euler=(0.45, 0.55, 0.20)))
@@ -312,8 +308,8 @@ def build_curly_girl_body():
     body_parts = []
 
     neck_rings = [
-        (Vector((0.0, 0.028, 1.24)), Vector((0.108, 0.0, 0.0)), Vector((0.0, 0.100, 0.0))),
-        (Vector((0.0, 0.032, 1.48)), Vector((0.092, 0.0, 0.0)), Vector((0.0, 0.088, 0.0))),
+        (Vector((0.0, 0.018, 1.24)), Vector((0.096, 0.0, 0.0)), Vector((0.0, 0.090, 0.0))),
+        (Vector((0.0, 0.020, 1.46)), Vector((0.084, 0.0, 0.0)), Vector((0.0, 0.080, 0.0))),
     ]
     neck_obj = kit.create_loft_object("Torso_Neck", neck_rings, MAT_SKIN)
     body_parts.append(neck_obj)
@@ -440,11 +436,11 @@ def build_curly_girl_body():
             (Vector((side * 0.68, 0.0, AZ)), Vector((0.0, 0.098, 0.0)), Vector((0.0, 0.0, 0.096 * side))),
             (Vector((side * 0.72, 0.0, AZ)), Vector((0.0, 0.092, 0.0)), Vector((0.0, 0.0, 0.090 * side))),
         ], MAT_WHITE_WRAP)
-        glove_palm = kit.create_rounded_box(f"GlovePalm_{side}", (side * 0.78, -0.004, AZ), (0.138, 0.175, 0.136), MAT_DARK_STRAP, bevel_width=0.022)
-        glove_plate = kit.create_rounded_box(f"GlovePlate_{side}", (side * 0.79, -0.004, AZ + 0.050), (0.085, 0.130, 0.042), MAT_METAL_SILV, bevel_width=0.009)
-        fingers = kit.create_ellipsoid(f"Fingers_{side}", (side * 0.87, -0.004, AZ - 0.006), (0.064, 0.074, 0.056), MAT_SKIN)
-        thumb = kit.create_ellipsoid(f"Thumb_{side}", (side * 0.785, -0.090, AZ), (0.038, 0.040, 0.034), MAT_SKIN)
-        body_parts.extend([forearm, wrist_wrap, glove_palm, glove_plate, fingers, thumb])
+        body_parts.extend([forearm, wrist_wrap])
+        body_parts.extend(kit.create_sculpted_hand(
+            "Glove", side, AZ, MAT_DARK_STRAP, MAT_SKIN,
+            accent_mat=MAT_METAL_SILV, is_heavy=False, fingerless=True, start_x=0.72
+        ))
 
     # Dark-Brown Utility Belt + Silver Buckle + Twin Bright Mustard-Yellow Hip Pouches!
     belt_rings = [
@@ -468,35 +464,15 @@ def build_curly_girl_body():
     body_parts.append(kit.create_loft_object("Pelvis_Pants", pelvis_rings, MAT_PANTS_GOLD))
 
     for side in (1.0, -1.0):
-        leg_pants = [
-            (Vector((side * 0.146,  0.004, 0.68)), Vector((0.128, 0.0, 0.0)), Vector((0.0, -0.132, 0.0))),
-            (Vector((side * 0.150,  0.004, 0.54)), Vector((0.136, 0.0, 0.0)), Vector((0.0, -0.140, 0.0))),
-            (Vector((side * 0.152,  0.000, 0.42)), Vector((0.122, 0.0, 0.0)), Vector((0.0, -0.126, 0.0))),
-            (Vector((side * 0.152, -0.002, 0.30)), Vector((0.114, 0.0, 0.0)), Vector((0.0, -0.118, 0.0))),
-            (Vector((side * 0.152,  0.000, 0.21)), Vector((0.122, 0.0, 0.0)), Vector((0.0, -0.126, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"LegPants_{side}", leg_pants, MAT_PANTS_GOLD))
+        body_parts.append(kit.create_sculpted_trouser_leg("LegPants", side, 0.148, 0.152, MAT_PANTS_GOLD, is_heavy=True))
         # Baggy side cargo pocket
-        body_parts.append(kit.create_rounded_box(f"CargoPocket_{side}", (side * 0.262, -0.01, 0.56), (0.068, 0.145, 0.155), MAT_POUCH_GOLD, bevel_width=0.016))
-        body_parts.append(kit.create_rounded_box(f"KneePad_{side}", (side * 0.152, -0.112, 0.370), (0.118, 0.048, 0.124), MAT_ARMOR_GREY, bevel_width=0.016))
-
-        boot_cuff = [
-            (Vector((side * 0.152, 0.000, 0.24)), Vector((0.120, 0.0, 0.0)), Vector((0.0, -0.124, 0.0))),
-            (Vector((side * 0.152, 0.000, 0.185)), Vector((0.116, 0.0, 0.0)), Vector((0.0, -0.120, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootCuff_{side}", boot_cuff, MAT_TEAL_BAND))
-        boot_upper = [
-            (Vector((side * 0.152,  0.000, 0.195)), Vector((0.108, 0.0, 0.0)), Vector((0.0, -0.114, 0.0))),
-            (Vector((side * 0.152, -0.015, 0.130)), Vector((0.116, 0.0, 0.0)), Vector((0.0, -0.132, 0.0))),
-            (Vector((side * 0.152, -0.052, 0.080)), Vector((0.128, 0.0, 0.0)), Vector((0.0, -0.178, 0.0))),
-            (Vector((side * 0.152, -0.062, 0.038)), Vector((0.132, 0.0, 0.0)), Vector((0.0, -0.188, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootUpper_{side}", boot_upper, MAT_DARK_STRAP))
-        boot_sole = [
-            (Vector((side * 0.152, -0.062, 0.044)), Vector((0.140, 0.0, 0.0)), Vector((0.0, -0.196, 0.0))),
-            (Vector((side * 0.152, -0.062, 0.003)), Vector((0.136, 0.0, 0.0)), Vector((0.0, -0.192, 0.0))),
-        ]
-        body_parts.append(kit.create_loft_object(f"BootSole_{side}", boot_sole, MAT_ARMOR_GREY))
+        body_parts.append(kit.create_rounded_box(f"CargoPocket_{side}", (side * 0.258, -0.01, 0.56), (0.064, 0.140, 0.150), MAT_POUCH_GOLD, bevel_width=0.016))
+        body_parts.extend(kit.create_contoured_kneepad(
+            f"KneePad_{side}", side, side * 0.152, -0.002, 0.370, 0.112, 0.122, MAT_ARMOR_GREY
+        ))
+        body_parts.extend(kit.create_sculpted_combat_boot(
+            "Boot", side, 0.152, MAT_DARK_STRAP, MAT_ARMOR_GREY, cuff_mat=MAT_TEAL_BAND, accent_mat=MAT_ARMOR_GREY, is_heavy=False
+        ))
 
     return kit.join_objects_into(neck_obj, body_parts, "Chibi_Base_Mesh")
 
