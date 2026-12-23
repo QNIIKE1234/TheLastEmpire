@@ -1045,24 +1045,24 @@ namespace TheLastEmpire
             }
 
             float lightScale = 1f;
-            Color targetAmbient = new Color(0.32f, 0.30f, 0.33f, 1f);
+            Color targetAmbient = new Color(0.30f, 0.33f, 0.40f, 1f);
 
             if (isInhabitedCamp)
             {
                 lightScale = 1.0f;
-                targetAmbient = new Color(0.34f, 0.32f, 0.34f, 1f);
+                targetAmbient = new Color(0.36f, 0.30f, 0.40f, 1f);
             }
             else
             {
                 bool isDusk = dn != null && dn.CurrentPhase == DayNightManager.TimePhase.Dusk;
                 Color dayOrDuskAmbient = isDusk
-                    ? new Color(0.22f, 0.17f, 0.16f, 1f)
-                    : new Color(0.32f, 0.30f, 0.33f, 1f);
-                Color nightAmbient = new Color(0.04f, 0.05f, 0.08f, 1f);
+                    ? new Color(0.28f, 0.15f, 0.28f, 1f)
+                    : new Color(0.30f, 0.33f, 0.40f, 1f);
+                Color nightAmbient = new Color(0.06f, 0.04f, 0.12f, 1f);
                 targetAmbient = Color.Lerp(dayOrDuskAmbient, nightAmbient, darkness);
 
-                float dayOrDuskScale = isDusk ? 0.62f : 1.0f;
-                lightScale = Mathf.Lerp(dayOrDuskScale, 0.05f, darkness);
+                float dayOrDuskScale = isDusk ? 0.66f : 1.0f;
+                lightScale = Mathf.Lerp(dayOrDuskScale, 0.06f, darkness);
             }
 
             RenderSettings.ambientLight = targetAmbient;

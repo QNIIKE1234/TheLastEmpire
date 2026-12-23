@@ -108,11 +108,13 @@ namespace TheLastEmpire
 
         private void ApplyCurrentExteriorLighting(bool immediate)
         {
-            Color skyColor = new Color(0.68f, 0.88f, 1.0f, 1f);
-            Color emissionColor = new Color(0.55f, 0.80f, 1.0f, 1f) * 1.45f;
-            Color shaftColor = new Color(1.0f, 0.94f, 0.76f, 0.16f);
-            Color lightColor = new Color(1.0f, 0.95f, 0.82f, 1f);
-            float lightIntensity = 2.8f;
+            // Authentic GTA Vice City (1986 Miami) window sky glow & interior light shafts
+            Color skyColor = new Color(0.30f, 0.88f, 0.96f, 1f);
+            Color emissionColor = new Color(0.28f, 0.84f, 0.96f, 1f) * 1.55f;
+            Color shaftColor = new Color(1.0f, 0.88f, 0.74f, 0.17f);
+            Color lightColor = new Color(1.0f, 0.90f, 0.78f, 1f);
+            float lightIntensity = 2.95f;
+            bool isViceNight = false;
 
             DayNightManager dn = DayNightManager.Instance;
             if (dn != null)
@@ -120,27 +122,43 @@ namespace TheLastEmpire
                 switch (dn.CurrentPhase)
                 {
                     case DayNightManager.TimePhase.Night:
-                        skyColor = new Color(0.08f, 0.14f, 0.30f, 1f);
-                        emissionColor = new Color(0.14f, 0.25f, 0.52f, 1f) * 1.15f;
-                        shaftColor = new Color(0.45f, 0.62f, 0.95f, 0.11f);
-                        lightColor = new Color(0.42f, 0.58f, 0.95f, 1f);
-                        lightIntensity = 1.65f;
+                        // Ocean Drive Midnight: electric neon cyan & magenta streetglow outside the windows!
+                        isViceNight = true;
+                        skyColor = new Color(0.16f, 0.10f, 0.38f, 1f);
+                        emissionColor = new Color(0.24f, 0.56f, 1.0f, 1f) * 1.35f;
+                        shaftColor = new Color(0.36f, 0.76f, 1.0f, 0.13f);
+                        lightColor = new Color(0.46f, 0.62f, 1.0f, 1f);
+                        lightIntensity = 1.75f;
                         break;
 
                     case DayNightManager.TimePhase.Dusk:
-                        skyColor = new Color(0.96f, 0.52f, 0.24f, 1f);
-                        emissionColor = new Color(1.0f, 0.48f, 0.18f, 1f) * 1.55f;
-                        shaftColor = new Color(1.0f, 0.58f, 0.24f, 0.17f);
-                        lightColor = new Color(1.0f, 0.60f, 0.28f, 1f);
-                        lightIntensity = 2.45f;
+                        // Iconic Vice City Flamingo-Coral -> Hot-Magenta Sunset beams pouring onto the room floor!
+                        float sweep = Mathf.SmoothStep(0f, 1f, dn.PhaseProgress);
+                        skyColor = Color.Lerp(new Color(1.0f, 0.46f, 0.34f, 1f), new Color(1.0f, 0.28f, 0.62f, 1f), sweep);
+                        emissionColor = skyColor * 1.65f;
+                        shaftColor = Color.Lerp(new Color(1.0f, 0.50f, 0.34f, 0.19f), new Color(1.0f, 0.34f, 0.68f, 0.19f), sweep);
+                        lightColor = Color.Lerp(new Color(1.0f, 0.56f, 0.36f, 1f), new Color(1.0f, 0.38f, 0.66f, 1f), sweep);
+                        lightIntensity = 2.55f;
                         break;
 
-                    default: // Day (also smoothly reflects early morning sunrise tint!)
-                        skyColor = new Color(0.72f, 0.90f, 1.0f, 1f);
-                        emissionColor = new Color(0.62f, 0.85f, 1.0f, 1f) * 1.5f;
-                        shaftColor = new Color(1.0f, 0.95f, 0.78f, 0.16f);
-                        lightColor = new Color(1.0f, 0.95f, 0.84f, 1f);
-                        lightIntensity = 2.95f;
+                    default: // Day (Cotton-candy pastel flamingo Dawn easing into Caribbean Turquoise Miami Noon!)
+                        if (dn.PhaseProgress < 0.42f)
+                        {
+                            float dawnT = Mathf.SmoothStep(0f, 1f, dn.PhaseProgress / 0.42f);
+                            skyColor = Color.Lerp(new Color(1.0f, 0.62f, 0.76f, 1f), new Color(0.30f, 0.88f, 0.96f, 1f), dawnT);
+                            emissionColor = Color.Lerp(new Color(1.0f, 0.58f, 0.72f, 1f), new Color(0.28f, 0.84f, 0.96f, 1f), dawnT) * 1.55f;
+                            shaftColor = Color.Lerp(new Color(1.0f, 0.72f, 0.76f, 0.17f), new Color(1.0f, 0.90f, 0.76f, 0.17f), dawnT);
+                            lightColor = Color.Lerp(new Color(1.0f, 0.74f, 0.72f, 1f), new Color(1.0f, 0.92f, 0.80f, 1f), dawnT);
+                            lightIntensity = Mathf.Lerp(2.45f, 3.05f, dawnT);
+                        }
+                        else
+                        {
+                            skyColor = new Color(0.30f, 0.88f, 0.96f, 1f);
+                            emissionColor = new Color(0.28f, 0.84f, 0.96f, 1f) * 1.55f;
+                            shaftColor = new Color(1.0f, 0.90f, 0.76f, 0.17f);
+                            lightColor = new Color(1.0f, 0.92f, 0.80f, 1f);
+                            lightIntensity = 3.05f;
+                        }
                         break;
                 }
             }
@@ -151,12 +169,15 @@ namespace TheLastEmpire
             {
                 Material m = _glassMaterials[i];
                 if (m == null) continue;
-                Color cur = Color.Lerp(m.color, skyColor, dt);
+                // At night, center window catches subtle Ocean Drive neon-pink hotel glow while side windows catch electric cyan!
+                Color winSky = (isViceNight && i == 1) ? new Color(0.46f, 0.12f, 0.42f, 1f) : skyColor;
+                Color winEm = (isViceNight && i == 1) ? new Color(1.0f, 0.26f, 0.72f, 1f) * 1.30f : emissionColor;
+                Color cur = Color.Lerp(m.color, winSky, dt);
                 m.color = cur;
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cur);
                 if (m.HasProperty("_EmissionColor"))
                 {
-                    Color curEm = Color.Lerp(m.GetColor("_EmissionColor"), emissionColor, dt);
+                    Color curEm = Color.Lerp(m.GetColor("_EmissionColor"), winEm, dt);
                     m.SetColor("_EmissionColor", curEm);
                 }
             }
@@ -165,7 +186,8 @@ namespace TheLastEmpire
             {
                 Material bm = _beamMaterials[i];
                 if (bm == null) continue;
-                Color cur = Color.Lerp(bm.color, shaftColor, dt);
+                Color winShaft = (isViceNight && i == 1) ? new Color(1.0f, 0.34f, 0.78f, 0.12f) : shaftColor;
+                Color cur = Color.Lerp(bm.color, winShaft, dt);
                 bm.color = cur;
                 if (bm.HasProperty("_BaseColor")) bm.SetColor("_BaseColor", cur);
             }
@@ -174,7 +196,8 @@ namespace TheLastEmpire
             {
                 Light l = _windowLights[i];
                 if (l == null) continue;
-                l.color = Color.Lerp(l.color, lightColor, dt);
+                Color winLight = (isViceNight && i == 1) ? new Color(1.0f, 0.42f, 0.82f, 1f) : lightColor;
+                l.color = Color.Lerp(l.color, winLight, dt);
                 l.intensity = Mathf.Lerp(l.intensity, lightIntensity, dt);
             }
         }

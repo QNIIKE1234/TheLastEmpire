@@ -32,32 +32,38 @@ namespace TheLastEmpire
         [Header("Speed Multiplier (Debug / Fast-Forward)")]
         [SerializeField] private float cycleSpeedMultiplier = 1.0f;
 
-        [Header("Dawn (Sunrise) Atmospheric Lighting (Golden-Yellow Glow)")]
-        [Tooltip("Golden-yellow sunrise morning sunlight color")]
-        [SerializeField] private Color dawnSunColor = new Color(1.0f, 0.92f, 0.55f, 1f);
-        [SerializeField] private float dawnSunIntensity = 0.85f;
-        [Tooltip("Warm golden morning ambient fill")]
-        [SerializeField] private Color dawnAmbientColor = new Color(0.56f, 0.52f, 0.38f, 1f);
-        [Tooltip("Soft morning sky background tint")]
-        [SerializeField] private Color dawnCameraColor = new Color(0.18f, 0.22f, 0.30f, 1f);
-        [Tooltip("Morning ground ambient tint (golden-yellow haze)")]
-        [SerializeField] private Color dawnGroundTint = new Color(0.98f, 0.94f, 0.68f, 1f);
+        [Header("GTA Vice City Mood & Tone (1986 Miami Neon-Sunset)")]
+        [Tooltip("Enforces authentic GTA Vice City pastel-tropical day, hot coral-magenta sunset, and electric neon-violet midnight lighting.")]
+        [SerializeField] private bool enableViceCityMood = true;
+        [Tooltip("Late-dusk hot flamingo-magenta sunset sun color (blends across Dusk phase)")]
+        [SerializeField] private Color viceCityLateDuskSunColor = new Color(1.0f, 0.34f, 0.58f, 1f);
+
+        [Header("Dawn (Sunrise) Atmospheric Lighting (Vice City Cotton-Candy Coral Sunrise)")]
+        [Tooltip("Pastel coral-peach sunrise sunlight color")]
+        [SerializeField] private Color dawnSunColor = new Color(1.0f, 0.68f, 0.58f, 1f);
+        [SerializeField] private float dawnSunIntensity = 1.12f;
+        [Tooltip("Soft pastel lavender-turquoise morning ambient fill")]
+        [SerializeField] private Color dawnAmbientColor = new Color(0.48f, 0.42f, 0.58f, 1f);
+        [Tooltip("Soft Vice City dawn sky background tint")]
+        [SerializeField] private Color dawnCameraColor = new Color(0.24f, 0.16f, 0.32f, 1f);
+        [Tooltip("Morning ground ambient tint (pastel peach-rose haze)")]
+        [SerializeField] private Color dawnGroundTint = new Color(1.0f, 0.87f, 0.84f, 1f);
         [Tooltip("Sunrise sun angle as it breaks over the eastern horizon")]
         [SerializeField] private Vector3 dawnSunriseSunAngle = new Vector3(18f, -90f, 0f);
 
         [Header("Scene Sun / Directional Light Dimming")]
         [SerializeField] private Light sceneDirectionalLight;
-        [SerializeField] private float daySunIntensity = 1.38f;
-        [SerializeField] private float duskSunIntensity = 1.15f;
-        [SerializeField] private float nightSunIntensity = 0.20f;
-        [SerializeField] private Color daySunColor = new Color(1.0f, 0.95f, 0.86f);
-        [SerializeField] private Color duskSunColor = new Color(1.0f, 0.58f, 0.20f);
-        [SerializeField] private Color nightSunColor = new Color(0.28f, 0.42f, 0.72f);
+        [SerializeField] private float daySunIntensity = 1.46f;
+        [SerializeField] private float duskSunIntensity = 1.24f;
+        [SerializeField] private float nightSunIntensity = 0.34f;
+        [SerializeField] private Color daySunColor = new Color(1.0f, 0.94f, 0.80f);
+        [SerializeField] private Color duskSunColor = new Color(1.0f, 0.48f, 0.34f);
+        [SerializeField] private Color nightSunColor = new Color(0.28f, 0.58f, 1.0f);
 
-        [Header("Ambient & Shadow Fill (Warmth & Vibrancy)")]
-        [SerializeField] private Color dayAmbientColor = new Color(0.55f, 0.52f, 0.48f);
-        [SerializeField] private Color duskAmbientColor = new Color(0.50f, 0.34f, 0.24f);
-        [SerializeField] private Color nightAmbientColor = new Color(0.12f, 0.15f, 0.24f);
+        [Header("Ambient & Shadow Fill (Vice City Pastel Turquoise / Ultraviolet Shadows)")]
+        [SerializeField] private Color dayAmbientColor = new Color(0.42f, 0.56f, 0.68f);
+        [SerializeField] private Color duskAmbientColor = new Color(0.48f, 0.25f, 0.52f);
+        [SerializeField] private Color nightAmbientColor = new Color(0.16f, 0.09f, 0.28f);
 
         [Header("Dynamic Celestial Sun & Moon Path")]
         [Tooltip("When enabled, the directional light smoothly sweeps across the sky matching time of day")]
@@ -79,9 +85,141 @@ namespace TheLastEmpire
         [SerializeField] private Color nightCameraColor = Color.black;
 
         [Header("Ground Plane Ambient Tint (WorldSpaceGroundShader)")]
-        [SerializeField] private Color dayGroundTint = Color.white;
-        [SerializeField] private Color duskGroundTint = new Color(0.96f, 0.68f, 0.40f, 1f);
-        [SerializeField] private Color nightGroundTint = new Color(0.12f, 0.16f, 0.28f, 1f);
+        [SerializeField] private Color dayGroundTint = new Color(1.0f, 0.97f, 0.92f, 1f);
+        [SerializeField] private Color duskGroundTint = new Color(1.0f, 0.64f, 0.62f, 1f);
+        [SerializeField] private Color nightGroundTint = new Color(0.18f, 0.14f, 0.34f, 1f);
+
+        public bool EnableViceCityMood => enableViceCityMood;
+
+        /// <summary>
+        /// Applies the authentic 1986 GTA Vice City (Miami Neon-Sunset) lighting palette,
+        /// overriding any stale scene-serialized grey/amber colors when enableViceCityMood is active.
+        /// </summary>
+        public void ApplyViceCityLightingPalette()
+        {
+            // Dawn: Ocean Drive pastel coral-peach sunrise + lavender-aqua mist
+            dawnSunColor = new Color(1.0f, 0.68f, 0.58f, 1f);
+            dawnSunIntensity = 1.12f;
+            dawnAmbientColor = new Color(0.48f, 0.42f, 0.58f, 1f);
+            dawnCameraColor = new Color(0.24f, 0.16f, 0.32f, 1f);
+            dawnGroundTint = new Color(1.0f, 0.87f, 0.84f, 1f);
+
+            // Day: Sun-drenched Miami tropical ivory-gold sun + pastel Caribbean turquoise shadow bounce
+            daySunColor = new Color(1.0f, 0.94f, 0.80f, 1f);
+            daySunIntensity = 1.46f;
+            dayAmbientColor = new Color(0.42f, 0.56f, 0.68f, 1f);
+            dayGroundTint = new Color(1.0f, 0.97f, 0.92f, 1f);
+
+            // Dusk: Iconic blazing Vice City tangerine-coral -> flamingo magenta sunset + orchid-violet shadows
+            duskSunColor = new Color(1.0f, 0.48f, 0.34f, 1f);
+            viceCityLateDuskSunColor = new Color(1.0f, 0.34f, 0.58f, 1f);
+            duskSunIntensity = 1.24f;
+            duskAmbientColor = new Color(0.48f, 0.25f, 0.52f, 1f);
+            duskGroundTint = new Color(1.0f, 0.64f, 0.62f, 1f);
+
+            // Night: Electric Ocean Drive midnight — vivid Vice cyan moonlight + royal ultraviolet ambient
+            nightSunColor = new Color(0.28f, 0.58f, 1.0f, 1f);
+            nightSunIntensity = 0.34f;
+            nightAmbientColor = new Color(0.16f, 0.09f, 0.28f, 1f);
+            nightGroundTint = new Color(0.18f, 0.14f, 0.34f, 1f);
+        }
+
+        /// <summary>
+        /// Computes smooth, continuous, zero-GC phase blend weights (dawn + day + dusk + night = 1)
+        /// purely deterministically from synced time so Host & Client match frame-for-frame.
+        /// </summary>
+        public void GetViceCityPhaseWeights(out float dawnW, out float dayW, out float duskW, out float nightW)
+        {
+            dawnW = 0f;
+            dayW = 0f;
+            duskW = 0f;
+            nightW = 0f;
+
+            float t = PhaseProgress;
+            switch (_currentPhase)
+            {
+                case TimePhase.Day:
+                    if (t < 0.36f)
+                    {
+                        // 06:00 - ~10:20: Cotton-candy Miami Dawn easing smoothly into Tropical Day
+                        float u = Mathf.SmoothStep(0f, 1f, t / 0.36f);
+                        dawnW = 1f - u;
+                        dayW = u;
+                    }
+                    else if (t < 0.72f)
+                    {
+                        // ~10:20 - ~14:40: Peak sun-baked tropical Miami Day
+                        dayW = 1f;
+                    }
+                    else
+                    {
+                        // ~14:40 - 18:00: Golden tropical afternoon warming smoothly into Vice City Sunset
+                        float u = Mathf.SmoothStep(0f, 1f, (t - 0.72f) / 0.28f);
+                        dayW = 1f - u * 0.50f;
+                        duskW = u * 0.50f;
+                    }
+                    break;
+
+                case TimePhase.Dusk:
+                    if (t < 0.20f)
+                    {
+                        // Seamless handover from late afternoon into full blazing Miami Sunset
+                        float u = Mathf.SmoothStep(0f, 1f, t / 0.20f);
+                        dayW = (1f - u) * 0.50f;
+                        duskW = 0.50f + u * 0.50f;
+                    }
+                    else if (t < 0.78f)
+                    {
+                        // Peak blazing orange-to-hot-pink Vice City Sunset
+                        duskW = 1f;
+                    }
+                    else
+                    {
+                        // Deep magenta twilight sliding into electric Neon Midnight
+                        float u = Mathf.SmoothStep(0f, 1f, (t - 0.78f) / 0.22f);
+                        duskW = 1f - u * 0.50f;
+                        nightW = u * 0.50f;
+                    }
+                    break;
+
+                case TimePhase.Night:
+                default:
+                    if (t < 0.12f)
+                    {
+                        // Seamless handover from late magenta Dusk into deep Ocean Drive Midnight
+                        float u = Mathf.SmoothStep(0f, 1f, t / 0.12f);
+                        duskW = (1f - u) * 0.50f;
+                        nightW = 0.50f + u * 0.50f;
+                    }
+                    else if (t < 0.86f)
+                    {
+                        // Pure Neon Ocean Drive Midnight
+                        nightW = 1f;
+                    }
+                    else
+                    {
+                        // Pre-dawn Miami pastel blush rising before 06:00
+                        float u = Mathf.SmoothStep(0f, 1f, (t - 0.86f) / 0.14f);
+                        nightW = 1f - u * 0.45f;
+                        dawnW = u * 0.45f;
+                    }
+                    break;
+            }
+
+            float sum = dawnW + dayW + duskW + nightW;
+            if (sum > 0.0001f)
+            {
+                float inv = 1f / sum;
+                dawnW *= inv;
+                dayW *= inv;
+                duskW *= inv;
+                nightW *= inv;
+            }
+            else
+            {
+                dayW = 1f;
+            }
+        }
 
         [Header("Legacy Lighting Compatibility")]
         [SerializeField] private bool disableLegacyLighting = false;
@@ -199,6 +337,7 @@ namespace TheLastEmpire
                 if (snapVisuals)
                 {
                     UpdateFades();
+                    AtmosphericLightingController.Instance?.UpdateViceCityPostProcessingAndShaders(immediate: true);
                     if (TimeHUDController.Instance != null)
                     {
                         TimeHUDController.Instance.SnapToCurrentPhase();
@@ -275,6 +414,11 @@ namespace TheLastEmpire
                 return;
             }
 
+            if (enableViceCityMood)
+            {
+                ApplyViceCityLightingPalette();
+            }
+
             // บังคับใช้รอบเวลา 360 วินาที (ความเร็วคงที่สม่ำเสมอ 15 วินาทีต่อ 1 ชม. ในเกม)
             if (Mathf.Abs((dayDuration + duskDuration + nightDuration) - 360f) > 0.5f)
             {
@@ -330,14 +474,18 @@ namespace TheLastEmpire
         private void OnEnable()
         {
             disableLegacyLighting = false;
-            if (nightGroundTint == default || nightGroundTint.a < 0.01f) nightGroundTint = new Color(0.12f, 0.16f, 0.28f, 1f);
-            if (duskGroundTint == default || duskGroundTint.a < 0.01f) duskGroundTint = new Color(0.96f, 0.68f, 0.40f, 1f);
-            if (dawnGroundTint == default || dawnGroundTint.a < 0.01f) dawnGroundTint = new Color(0.98f, 0.94f, 0.68f, 1f);
-            if (dawnSunColor == default || dawnSunColor.a < 0.01f) dawnSunColor = new Color(1.0f, 0.92f, 0.55f, 1f);
-            if (dawnAmbientColor == default || dawnAmbientColor.a < 0.01f) dawnAmbientColor = new Color(0.56f, 0.52f, 0.38f, 1f);
-            if (dawnCameraColor == default || dawnCameraColor.a < 0.01f) dawnCameraColor = new Color(0.18f, 0.22f, 0.30f, 1f);
+            if (enableViceCityMood)
+            {
+                ApplyViceCityLightingPalette();
+            }
+            if (nightGroundTint == default || nightGroundTint.a < 0.01f) nightGroundTint = new Color(0.18f, 0.14f, 0.34f, 1f);
+            if (duskGroundTint == default || duskGroundTint.a < 0.01f) duskGroundTint = new Color(1.0f, 0.64f, 0.62f, 1f);
+            if (dawnGroundTint == default || dawnGroundTint.a < 0.01f) dawnGroundTint = new Color(1.0f, 0.87f, 0.84f, 1f);
+            if (dawnSunColor == default || dawnSunColor.a < 0.01f) dawnSunColor = new Color(1.0f, 0.68f, 0.58f, 1f);
+            if (dawnAmbientColor == default || dawnAmbientColor.a < 0.01f) dawnAmbientColor = new Color(0.48f, 0.42f, 0.58f, 1f);
+            if (dawnCameraColor == default || dawnCameraColor.a < 0.01f) dawnCameraColor = new Color(0.24f, 0.16f, 0.32f, 1f);
             if (dawnSunriseSunAngle == default) dawnSunriseSunAngle = new Vector3(18f, -90f, 0f);
-            if (dayGroundTint == default || dayGroundTint.a < 0.01f) dayGroundTint = Color.white;
+            if (dayGroundTint == default || dayGroundTint.a < 0.01f) dayGroundTint = new Color(1.0f, 0.97f, 0.92f, 1f);
 
             PushShaderValues();
         }
@@ -392,7 +540,7 @@ namespace TheLastEmpire
             if (timeText != null)
             {
                 timeText.text = $"DAY ({Mathf.CeilToInt(dayDuration)}s)";
-                timeText.color = new Color(1f, 0.85f, 0.2f);
+                timeText.color = enableViceCityMood ? new Color(1.0f, 0.58f, 0.78f) : new Color(1f, 0.85f, 0.2f);
             }
         }
 
@@ -481,10 +629,22 @@ namespace TheLastEmpire
             switch (_currentPhase)
             {
                 case TimePhase.Dusk:
-                    targetAmbient = duskAmbientColor;
-                    targetIntensity = duskSunIntensity;
-                    targetColor = duskSunColor;
-                    targetTint = duskGroundTint;
+                    if (enableViceCityMood)
+                    {
+                        // Signature Vice City sunset progression: blazing tangerine-coral -> deep flamingo magenta twilight!
+                        float sunsetSweep = Mathf.SmoothStep(0f, 1f, t);
+                        targetColor = Color.Lerp(duskSunColor, viceCityLateDuskSunColor, sunsetSweep);
+                        targetAmbient = Color.Lerp(duskAmbientColor, new Color(0.42f, 0.16f, 0.48f, 1f), sunsetSweep * 0.65f);
+                        targetIntensity = Mathf.Lerp(duskSunIntensity, duskSunIntensity * 0.82f, sunsetSweep);
+                        targetTint = Color.Lerp(duskGroundTint, new Color(0.96f, 0.50f, 0.72f, 1f), sunsetSweep * 0.70f);
+                    }
+                    else
+                    {
+                        targetAmbient = duskAmbientColor;
+                        targetIntensity = duskSunIntensity;
+                        targetColor = duskSunColor;
+                        targetTint = duskGroundTint;
+                    }
                     break;
                 case TimePhase.Night:
                     targetAmbient = nightAmbientColor;
@@ -494,10 +654,10 @@ namespace TheLastEmpire
                     break;
                 case TimePhase.Day:
                 default:
-                    // First half (0.0 to 0.5) is Dawn: Warm golden-yellow morning sunrise glow, similar to Dusk but yellowish
-                    if (t < 0.5f)
+                    // First half (0.0 to 0.42) is Dawn: Cotton-candy coral-pink Miami sunrise easing into bright tropical Day
+                    if (t < 0.45f)
                     {
-                        float dawnT = t * 2.0f; // 0.0 at sunrise -> 1.0 at noon
+                        float dawnT = Mathf.SmoothStep(0f, 1f, t / 0.45f);
                         targetAmbient = Color.Lerp(dawnAmbientColor, dayAmbientColor, dawnT);
                         targetIntensity = Mathf.Lerp(dawnSunIntensity, daySunIntensity, dawnT);
                         targetColor = Color.Lerp(dawnSunColor, daySunColor, dawnT);
@@ -505,12 +665,13 @@ namespace TheLastEmpire
                     }
                     else
                     {
-                        // Second half (0.5 to 1.0) is Noon -> gentle afternoon warming toward Dusk
-                        float noonT = (t - 0.5f) * 2.0f; // 0.0 at noon -> 1.0 at dusk
-                        targetAmbient = Color.Lerp(dayAmbientColor, duskAmbientColor, noonT * 0.35f);
+                        // Second half (0.45 to 1.0) is Tropical Noon -> golden-coral Miami afternoon warming toward Dusk
+                        float noonT = Mathf.SmoothStep(0f, 1f, (t - 0.45f) / 0.55f);
+                        float afternoonWarm = enableViceCityMood ? 0.46f : 0.35f;
+                        targetAmbient = Color.Lerp(dayAmbientColor, duskAmbientColor, noonT * afternoonWarm);
                         targetIntensity = Mathf.Lerp(daySunIntensity, Mathf.Lerp(daySunIntensity, duskSunIntensity, 0.5f), noonT * 0.5f);
-                        targetColor = Color.Lerp(daySunColor, duskSunColor, noonT * 0.35f);
-                        targetTint = Color.Lerp(dayGroundTint, duskGroundTint, noonT * 0.35f);
+                        targetColor = Color.Lerp(daySunColor, duskSunColor, noonT * afternoonWarm);
+                        targetTint = Color.Lerp(dayGroundTint, duskGroundTint, noonT * afternoonWarm);
                     }
                     break;
             }
@@ -729,23 +890,23 @@ namespace TheLastEmpire
             {
                 case TimePhase.Dusk:
                     periodIdx = 2;
-                    labelColor = new Color(1f, 0.55f, 0.20f); // Sunset orange
+                    labelColor = enableViceCityMood ? new Color(1.0f, 0.33f, 0.62f) : new Color(1f, 0.55f, 0.20f); // Vice City hot sunset magenta-pink
                     break;
                 case TimePhase.Night:
                     periodIdx = 3;
-                    labelColor = new Color(0.50f, 0.80f, 1f); // Moonlit blue
+                    labelColor = enableViceCityMood ? new Color(0.18f, 0.93f, 1.0f) : new Color(0.50f, 0.80f, 1f); // Electric Vice City neon cyan
                     break;
                 case TimePhase.Day:
                 default:
                     if (PhaseProgress < 0.5f)
                     {
                         periodIdx = 0;
-                        labelColor = new Color(1f, 0.88f, 0.42f); // Warm Dawn golden-yellow
+                        labelColor = enableViceCityMood ? new Color(1.0f, 0.58f, 0.78f) : new Color(1f, 0.88f, 0.42f); // Vice City pastel flamingo dawn
                     }
                     else
                     {
                         periodIdx = 1;
-                        labelColor = new Color(1f, 0.98f, 0.55f); // Bright Noon yellow
+                        labelColor = enableViceCityMood ? new Color(1.0f, 0.91f, 0.44f) : new Color(1f, 0.98f, 0.55f); // Sunlit Miami tropical gold
                     }
                     break;
             }
@@ -858,6 +1019,8 @@ namespace TheLastEmpire
                 {
                     TimeHUDController.Instance.SnapToCurrentPhase();
                 }
+
+                AtmosphericLightingController.Instance?.UpdateViceCityPostProcessingAndShaders(immediate: true);
             }
 
             if (wasNight != _isNight)

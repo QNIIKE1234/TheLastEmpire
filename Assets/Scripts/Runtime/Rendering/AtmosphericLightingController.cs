@@ -16,17 +16,23 @@ namespace TheLastEmpire
     {
         public static AtmosphericLightingController Instance { get; private set; }
 
+        [Header("GTA Vice City Mood & Tone (1986 Miami Neon-Sunset)")]
+        [Tooltip("Activates authentic GTA Vice City dynamic SplitToning, WhiteBalance, soft Trails-style Bloom, neon mist, and shader color grading.")]
+        [SerializeField] private bool enableViceCityMood = true;
+        [Range(0f, 1.25f)]
+        [SerializeField] private float viceCityMoodIntensity = 1.0f;
+
         [Header("Sun & Directional Light")]
         [SerializeField] private Light sunLight;
         [Tooltip("Sun pitch angle (deg) for diagonal shadows")]
         [Range(10f, 60f)]
-        [SerializeField] private float sunPitchAngle = 32f;
+        [SerializeField] private float sunPitchAngle = 28f;
         [Range(-180f, 180f)]
-        [SerializeField] private float sunYawAngle = -135f;
-        [SerializeField] private Color goldenSunColor = new Color(1.0f, 0.90f, 0.68f, 1.0f);
-        [SerializeField] private float sunIntensity = 1.35f;
+        [SerializeField] private float sunYawAngle = -140f;
+        [SerializeField] private Color goldenSunColor = new Color(1.0f, 0.90f, 0.76f, 1.0f);
+        [SerializeField] private float sunIntensity = 1.46f;
 
-        [Header("Procedural Volumetric Ground Mist (หมอกเรี่ยพื้นสีเหลืองทอง พร้อมริ้วลำแสงแดด World-Space)")]
+        [Header("Procedural Volumetric Ground Mist (Vice City Tropical Haze & Neon Night Mist)")]
         [Tooltip("Spawns a swirling, translucent procedural mist plane that hugs the ground")]
         [SerializeField] private bool enableGroundMist = true;
         [Tooltip("Height above ground where mist plane hovers (meters)")]
@@ -35,33 +41,33 @@ namespace TheLastEmpire
         [Tooltip("Ground mist plane size in meters (large enough to seamlessly cover camera view)")]
         [Range(40f, 120f)]
         [SerializeField] private float groundMistSize = 75f;
-        [Tooltip("Warm golden morning / PM 2.5 champagne mist color")]
-        [SerializeField] private Color dayGroundMistColor = new Color(0.98f, 0.92f, 0.74f, 0.22f);
-        [Tooltip("Sunset warm amber mist color")]
-        [SerializeField] private Color duskGroundMistColor = new Color(0.96f, 0.60f, 0.25f, 0.25f);
-        [Tooltip("Night moonlit mist color")]
-        [SerializeField] private Color nightGroundMistColor = new Color(0.35f, 0.48f, 0.70f, 0.16f);
+        [Tooltip("Warm Miami pastel peach-pink daylight haze")]
+        [SerializeField] private Color dayGroundMistColor = new Color(1.0f, 0.84f, 0.82f, 0.19f);
+        [Tooltip("Iconic Vice City blazing flamingo-coral / magenta sunset mist")]
+        [SerializeField] private Color duskGroundMistColor = new Color(1.0f, 0.42f, 0.62f, 0.27f);
+        [Tooltip("Ocean Drive midnight electric neon cyan-violet mist")]
+        [SerializeField] private Color nightGroundMistColor = new Color(0.32f, 0.24f, 0.82f, 0.19f);
         [SerializeField] private Material groundMistMaterial;
 
         [Header("Distance Fog (Disabled by default to prevent top-down viewport blinding)")]
         [SerializeField] private bool enableFog = false;
-        [SerializeField] private Color goldenFogColor = new Color(0.92f, 0.80f, 0.48f, 1.0f);
-        [SerializeField] private Color duskFogColor = new Color(0.85f, 0.55f, 0.30f, 1.0f);
-        [SerializeField] private Color nightFogColor = new Color(0.12f, 0.16f, 0.24f, 1.0f);
+        [SerializeField] private Color goldenFogColor = new Color(1.0f, 0.80f, 0.82f, 1.0f);
+        [SerializeField] private Color duskFogColor = new Color(0.96f, 0.40f, 0.60f, 1.0f);
+        [SerializeField] private Color nightFogColor = new Color(0.14f, 0.08f, 0.28f, 1.0f);
         [Range(15f, 60f)]
         [SerializeField] private float fogStartDistance = 40.0f;
         [Range(50f, 150f)]
         [SerializeField] private float fogEndDistance = 90.0f;
 
-        [Header("Airborne Micro-Dust Particles (ฝุ่นละอองละเอียดฟุ้งเต็มอากาศแบบสะบัดผ้าห่ม)")]
+        [Header("Airborne Micro-Dust Particles (Miami Sunlit Shimmer & Neon Night Motes)")]
         [SerializeField] private bool enableDustMotes = true;
         [Range(40, 320)]
         [SerializeField] private int dustMoteCount = 200;
         [Range(0.04f, 0.3f)]
         [SerializeField] private float dustMoteSize = 0.085f;
-        [SerializeField] private Color dayDustColor = new Color(0.98f, 0.91f, 0.72f, 0.56f);
-        [SerializeField] private Color duskDustColor = new Color(0.96f, 0.66f, 0.38f, 0.54f);
-        [SerializeField] private Color nightDustColor = new Color(0.56f, 0.64f, 0.78f, 0.34f);
+        [SerializeField] private Color dayDustColor = new Color(1.0f, 0.88f, 0.78f, 0.54f);
+        [SerializeField] private Color duskDustColor = new Color(1.0f, 0.50f, 0.72f, 0.58f);
+        [SerializeField] private Color nightDustColor = new Color(0.34f, 0.88f, 1.0f, 0.42f);
         [SerializeField] private Material dustMoteMaterial;
 
         [Header("Soft Billowing Dust Puffs (กลุ่มควันฝุ่นฟุ้งบางๆ ลอยขยายตัว)")]
@@ -107,7 +113,27 @@ namespace TheLastEmpire
             }
         }
 
+        // Global Shader Property IDs for GTA Vice City Mood & Tone
+        private static readonly int PropViceCityStrength = Shader.PropertyToID("_GlobalViceCityStrength");
+        private static readonly int PropViceCityShadowTint = Shader.PropertyToID("_GlobalViceCityShadowTint");
+        private static readonly int PropViceCityHighlightTint = Shader.PropertyToID("_GlobalViceCityHighlightTint");
+        private static readonly int PropViceCityRimColor = Shader.PropertyToID("_GlobalViceCityRimColor");
+        private static readonly int PropViceCityNightFactor = Shader.PropertyToID("_GlobalViceCityNightFactor");
+
         private Volume _sceneGlobalVolume;
+        private VolumeProfile _cachedRuntimeProfile;
+        private Camera _lastConfiguredCamera;
+        private ColorAdjustments _volColorAdj;
+        private Bloom _volBloom;
+        private SplitToning _volSplitToning;
+        private WhiteBalance _volWhiteBalance;
+        private Vignette _volVignette;
+        private ChromaticAberration _volChromaticAberration;
+        private FilmGrain _volFilmGrain;
+        private ShadowsMidtonesHighlights _volSMH;
+        private Tonemapping _volTonemapping;
+        private float _nvgNeutralizeBlend = 0f;
+
         private ParticleSystem _dustParticleSystem;
         private ParticleSystem _dustPuffParticleSystem;
         private ParticleSystem _windDebrisParticleSystem;
@@ -156,11 +182,54 @@ namespace TheLastEmpire
                 }
             }
 
+            if (enableViceCityMood)
+            {
+                ApplyViceCityAtmospherePalette();
+            }
+
             DestroyLegacyGodRayContainers();
             if (!Application.isPlaying || IsGameplaySceneActive())
             {
                 FindOrCreateReferences();
             }
+            else
+            {
+                ResetGlobalViceCityShaders();
+            }
+        }
+
+        public bool EnableViceCityMood => enableViceCityMood;
+
+        /// <summary>
+        /// Applies the authentic GTA Vice City (1986 Miami Neon-Sunset) atmospheric mist, dust, and sun defaults.
+        /// </summary>
+        public void ApplyViceCityAtmospherePalette()
+        {
+            sunPitchAngle = 28f;
+            sunYawAngle = -140f;
+            goldenSunColor = new Color(1.0f, 0.90f, 0.76f, 1.0f);
+            sunIntensity = 1.46f;
+
+            dayGroundMistColor = new Color(1.0f, 0.84f, 0.82f, 0.19f);
+            duskGroundMistColor = new Color(1.0f, 0.42f, 0.62f, 0.27f);
+            nightGroundMistColor = new Color(0.32f, 0.24f, 0.82f, 0.19f);
+
+            goldenFogColor = new Color(1.0f, 0.80f, 0.82f, 1.0f);
+            duskFogColor = new Color(0.96f, 0.40f, 0.60f, 1.0f);
+            nightFogColor = new Color(0.14f, 0.08f, 0.28f, 1.0f);
+
+            dayDustColor = new Color(1.0f, 0.88f, 0.78f, 0.54f);
+            duskDustColor = new Color(1.0f, 0.50f, 0.72f, 0.58f);
+            nightDustColor = new Color(0.34f, 0.88f, 1.0f, 0.42f);
+        }
+
+        public static void ResetGlobalViceCityShaders()
+        {
+            Shader.SetGlobalFloat(PropViceCityStrength, 0f);
+            Shader.SetGlobalColor(PropViceCityShadowTint, new Color(0.50f, 0.50f, 0.55f, 1f));
+            Shader.SetGlobalColor(PropViceCityHighlightTint, Color.white);
+            Shader.SetGlobalColor(PropViceCityRimColor, Color.black);
+            Shader.SetGlobalFloat(PropViceCityNightFactor, 0f);
         }
 
         private void OnDestroy()
@@ -231,9 +300,25 @@ namespace TheLastEmpire
             if (!IsGameplaySceneActive())
             {
                 SetAtmosphereVisualsVisible(false);
+                ResetGlobalViceCityShaders();
+                if (_sceneGlobalVolume != null && _sceneGlobalVolume.gameObject.transform.IsChildOf(transform))
+                {
+                    _sceneGlobalVolume.weight = 0f;
+                }
                 return;
             }
 
+            if (enableViceCityMood)
+            {
+                ApplyViceCityAtmospherePalette();
+            }
+
+            if (_sceneGlobalVolume != null && !_sceneGlobalVolume.transform.IsChildOf(transform))
+            {
+                _sceneGlobalVolume = null;
+                _cachedRuntimeProfile = null;
+            }
+            _lastConfiguredCamera = null;
             DestroyLegacyGodRayContainers();
             FindOrCreateReferences();
             ApplyAtmosphere();
@@ -243,6 +328,7 @@ namespace TheLastEmpire
             SetupDustPuffs();
             SetupWindDebris();
             SetAtmosphereVisualsVisible(true);
+            UpdateViceCityPostProcessingAndShaders(immediate: true);
         }
 
         private void Start()
@@ -251,14 +337,17 @@ namespace TheLastEmpire
             if (Application.isPlaying && !IsGameplaySceneActive())
             {
                 SetAtmosphereVisualsVisible(false);
+                ResetGlobalViceCityShaders();
                 return;
             }
+            if (enableViceCityMood) ApplyViceCityAtmospherePalette();
             ApplyAtmosphere();
             SetupCameraAndVolume();
             SetupGroundMist();
             SetupDustMotes();
             SetupDustPuffs();
             SetupWindDebris();
+            UpdateViceCityPostProcessingAndShaders(immediate: true);
         }
 
         private void OnEnable()
@@ -267,13 +356,20 @@ namespace TheLastEmpire
             if (Application.isPlaying && !IsGameplaySceneActive())
             {
                 SetAtmosphereVisualsVisible(false);
+                ResetGlobalViceCityShaders();
                 return;
             }
+            if (enableViceCityMood) ApplyViceCityAtmospherePalette();
             ApplyAtmosphere();
             SetupGroundMist();
             SetupDustMotes();
             SetupDustPuffs();
             SetupWindDebris();
+            if (Application.isPlaying)
+            {
+                SetupCameraAndVolume();
+                UpdateViceCityPostProcessingAndShaders(immediate: true);
+            }
         }
 
         private void Update()
@@ -281,6 +377,7 @@ namespace TheLastEmpire
             if (Application.isPlaying && !IsGameplaySceneActive())
             {
                 SetAtmosphereVisualsVisible(false);
+                ResetGlobalViceCityShaders();
                 return;
             }
 
@@ -326,10 +423,14 @@ namespace TheLastEmpire
                 }
             }
 
-            // Sync with DayNightManager
-            if (Application.isPlaying && DayNightManager.Instance != null)
+            // Sync with DayNightManager (includes dynamic GTA Vice City post-processing & shader globals)
+            if (Application.isPlaying)
             {
-                SyncWithDayNightCycle();
+                UpdateViceCityPostProcessingAndShaders(immediate: false);
+                if (DayNightManager.Instance != null)
+                {
+                    SyncWithDayNightCycle();
+                }
             }
 
             // Kick up localized "shaken-blanket" dust bursts when local or nearby Co-op players sprint/dash
@@ -439,11 +540,12 @@ namespace TheLastEmpire
             }
         }
 
-        private void SetupCameraAndVolume()
+        private void EnsureCameraPostProcessingEnabled()
         {
             Camera cam = Camera.main;
-            if (cam != null)
+            if (cam != null && cam != _lastConfiguredCamera)
             {
+                _lastConfiguredCamera = cam;
                 UniversalAdditionalCameraData camData = cam.GetUniversalAdditionalCameraData();
                 if (camData != null)
                 {
@@ -452,6 +554,11 @@ namespace TheLastEmpire
                     camData.requiresColorTexture = false;
                 }
             }
+        }
+
+        private void SetupCameraAndVolume()
+        {
+            EnsureCameraPostProcessingEnabled();
 
             if (_sceneGlobalVolume == null)
             {
@@ -471,36 +578,301 @@ namespace TheLastEmpire
                     volObj.transform.SetParent(transform);
                     _sceneGlobalVolume = volObj.AddComponent<Volume>();
                     _sceneGlobalVolume.isGlobal = true;
-                    _sceneGlobalVolume.priority = 1f;
+                    _sceneGlobalVolume.priority = 10f;
                     _sceneGlobalVolume.weight = 1f;
                 }
             }
 
             if (_sceneGlobalVolume != null)
             {
-                if (_sceneGlobalVolume.profile == null)
+                _sceneGlobalVolume.priority = Mathf.Max(_sceneGlobalVolume.priority, 10f);
+                _sceneGlobalVolume.weight = 1f;
+                if (_sceneGlobalVolume.sharedProfile == null)
                 {
-                    _sceneGlobalVolume.profile = targetVolumeProfile != null ? targetVolumeProfile : ScriptableObject.CreateInstance<VolumeProfile>();
+                    _sceneGlobalVolume.sharedProfile = targetVolumeProfile != null
+                        ? targetVolumeProfile
+                        : ScriptableObject.CreateInstance<VolumeProfile>();
                 }
-                var profile = _sceneGlobalVolume.profile;
-                if (!profile.TryGet<ColorAdjustments>(out var colorAdj))
-                {
-                    colorAdj = profile.Add<ColorAdjustments>(true);
-                }
-                colorAdj.active = true;
-                colorAdj.contrast.Override(2f); // Crisp contrast so characters and terrain are sharp
-                colorAdj.colorFilter.Override(Color.white); // Clean neutral color filter
-                colorAdj.postExposure.Override(0.08f);
 
-                if (!profile.TryGet<Bloom>(out var bloom))
+                // In Play Mode, accessing .profile safely instantiates a runtime clone so we never dirty the asset on disk.
+                VolumeProfile profile = Application.isPlaying ? _sceneGlobalVolume.profile : _sceneGlobalVolume.sharedProfile;
+                _cachedRuntimeProfile = profile;
+                CacheOrAddVolumeComponents(profile);
+
+                if (enableViceCityMood)
                 {
-                    bloom = profile.Add<Bloom>(true);
+                    UpdateViceCityPostProcessingAndShaders(immediate: true);
                 }
-                bloom.active = true;
-                bloom.threshold.Override(0.90f);
-                bloom.intensity.Override(0.40f);
-                bloom.scatter.Override(0.70f);
+                else
+                {
+                    if (_volColorAdj != null)
+                    {
+                        _volColorAdj.active = true;
+                        _volColorAdj.contrast.Override(2f);
+                        _volColorAdj.colorFilter.Override(Color.white);
+                        _volColorAdj.postExposure.Override(0.08f);
+                    }
+                    if (_volBloom != null)
+                    {
+                        _volBloom.active = true;
+                        _volBloom.threshold.Override(0.90f);
+                        _volBloom.intensity.Override(0.40f);
+                        _volBloom.scatter.Override(0.70f);
+                    }
+                }
             }
+        }
+
+        private void CacheOrAddVolumeComponents(VolumeProfile profile)
+        {
+            if (profile == null) return;
+
+            if (!profile.TryGet(out _volTonemapping)) _volTonemapping = profile.Add<Tonemapping>(true);
+            if (!profile.TryGet(out _volColorAdj)) _volColorAdj = profile.Add<ColorAdjustments>(true);
+            if (!profile.TryGet(out _volBloom)) _volBloom = profile.Add<Bloom>(true);
+            if (!profile.TryGet(out _volSplitToning)) _volSplitToning = profile.Add<SplitToning>(true);
+            if (!profile.TryGet(out _volWhiteBalance)) _volWhiteBalance = profile.Add<WhiteBalance>(true);
+            if (!profile.TryGet(out _volVignette)) _volVignette = profile.Add<Vignette>(true);
+            if (!profile.TryGet(out _volChromaticAberration)) _volChromaticAberration = profile.Add<ChromaticAberration>(true);
+            if (!profile.TryGet(out _volFilmGrain)) _volFilmGrain = profile.Add<FilmGrain>(true);
+            if (!profile.TryGet(out _volSMH)) _volSMH = profile.Add<ShadowsMidtonesHighlights>(true);
+        }
+
+        /// <summary>
+        /// Drives authentic 1986 GTA Vice City (Miami Neon-Sunset) URP Volume post-processing and global shader
+        /// color uniforms smoothly across Dawn / Tropical Day / Blazing Sunset / Electric Neon Midnight.
+        /// 100% deterministic from Host-synced DayNightManager + WeatherManager state for perfect Co-op parity.
+        /// </summary>
+        public void UpdateViceCityPostProcessingAndShaders(bool immediate = false)
+        {
+            if (!enableViceCityMood || viceCityMoodIntensity <= 0.001f)
+            {
+                ResetGlobalViceCityShaders();
+                return;
+            }
+
+            if (_sceneGlobalVolume == null || _cachedRuntimeProfile == null)
+            {
+                SetupCameraAndVolume();
+                if (_cachedRuntimeProfile == null) return;
+            }
+            EnsureCameraPostProcessingEnabled();
+
+            // 1. Sample synced Time-of-Day weights (zero-GC, identical on Host and Clients)
+            float dawnW = 0f, dayW = 1f, duskW = 0f, nightW = 0f;
+            float duskSweep = 0f;
+            DayNightManager dn = DayNightManager.Instance;
+            if (dn != null)
+            {
+                dn.GetViceCityPhaseWeights(out dawnW, out dayW, out duskW, out nightW);
+                if (dn.IsDusk) duskSweep = Mathf.SmoothStep(0f, 1f, dn.PhaseProgress);
+                else if (dn.IsNight) duskSweep = 1f;
+            }
+
+            bool isInsideInterior = BuildingInteriorManager.IsInsideInterior;
+            bool nvgActive = NightCombatItemManager.Instance != null && NightCombatItemManager.Instance.IsNvgActive;
+            float rainOrStorm = 0f;
+            float snowOrBlizz = 0f;
+            if (WeatherManager.Instance != null && !isInsideInterior)
+            {
+                rainOrStorm = Mathf.Clamp01(WeatherManager.Instance.RainIntensity + WeatherManager.Instance.StormIntensity);
+                snowOrBlizz = Mathf.Clamp01(WeatherManager.Instance.SnowParticleIntensity + WeatherManager.Instance.BlizzardIntensity);
+            }
+
+            // Smoothly neutralize Vice City tinting while Tactical Phosphor-Green NVG is active
+            float targetNvgNeutral = nvgActive ? 1f : 0f;
+            _nvgNeutralizeBlend = immediate
+                ? targetNvgNeutral
+                : Mathf.MoveTowards(_nvgNeutralizeBlend, targetNvgNeutral, Time.deltaTime * 6.0f);
+
+            float moodStrength = Mathf.Clamp01(viceCityMoodIntensity) * (1f - _nvgNeutralizeBlend);
+            // Indoors keeps rich Vice City grading slightly gentler so room details & loot stay razor sharp
+            float indoorScale = isInsideInterior ? 0.78f : 1.0f;
+            float effStrength = moodStrength * indoorScale;
+
+            // --- A. ColorAdjustments (Sun-drenched Miami vibrance + cinematic ACES contrast) ---
+            float postExp = (dawnW * 0.14f + dayW * 0.15f + duskW * 0.16f + nightW * 0.10f) * moodStrength;
+            float contrast = (dawnW * 13f + dayW * 14f + duskW * 18f + nightW * 20f) * effStrength;
+            float saturation = (dawnW * 26f + dayW * 24f + duskW * 32f + nightW * 28f) * effStrength;
+            // Slightly soften saturation during Winter snow so white snow reads clean and chilly
+            saturation *= Mathf.Lerp(1f, 0.72f, snowOrBlizz);
+
+            Color filterDawn = new Color(1.0f, 0.94f, 0.96f, 1f);
+            Color filterDay = new Color(1.0f, 0.98f, 0.94f, 1f);
+            Color filterDusk = Color.Lerp(new Color(1.0f, 0.92f, 0.91f, 1f), new Color(1.0f, 0.87f, 0.95f, 1f), duskSweep);
+            Color filterNight = new Color(0.93f, 0.91f, 1.0f, 1f);
+            Color targetFilter = Color.Lerp(
+                Color.white,
+                filterDawn * dawnW + filterDay * dayW + filterDusk * duskW + filterNight * nightW,
+                effStrength);
+            targetFilter.a = 1f;
+
+            // --- B. SplitToning (THE signature 1986 GTA Vice City turquoise/violet shadows vs peach/coral/cyan highlights!) ---
+            Color stShDawn = new Color(0.36f, 0.44f, 0.78f, 1f);     // Pastel twilight periwinkle-teal
+            Color stShDay = new Color(0.22f, 0.72f, 0.82f, 1f);      // Iconic Miami Caribbean turquoise shadow bounce!
+            Color stShDusk = new Color(0.42f, 0.14f, 0.68f, 1f);     // Deep synthwave orchid-violet shadow!
+            Color stShNight = new Color(0.20f, 0.06f, 0.48f, 1f);    // Deep royal ultraviolet Ocean Drive shadow!
+
+            Color stHiDawn = new Color(1.0f, 0.68f, 0.74f, 1f);      // Cotton-candy flamingo-pink highlight
+            Color stHiDay = new Color(1.0f, 0.84f, 0.64f, 1f);       // Warm Miami golden-peach sunlight highlight
+            Color stHiDusk = Color.Lerp(new Color(1.0f, 0.48f, 0.30f, 1f), new Color(1.0f, 0.38f, 0.68f, 1f), duskSweep);
+            Color stHiNight = new Color(0.24f, 0.92f, 1.0f, 1f);     // Electric Vice City neon-cyan highlight!
+
+            Color neutralGrey = new Color(0.5f, 0.5f, 0.5f, 1f);
+            Color targetSplitShadow = Color.Lerp(neutralGrey, stShDawn * dawnW + stShDay * dayW + stShDusk * duskW + stShNight * nightW, effStrength);
+            Color targetSplitHigh = Color.Lerp(neutralGrey, stHiDawn * dawnW + stHiDay * dayW + stHiDusk * duskW + stHiNight * nightW, effStrength);
+            targetSplitShadow.a = 1f;
+            targetSplitHigh.a = 1f;
+            float targetSplitBalance = (dawnW * 10f + dayW * 12f + duskW * 16f + nightW * -10f) * effStrength;
+
+            // --- C. WhiteBalance (Warm tropical Florida sun + signature 1986 Kodak magenta tint!) ---
+            float wbTemp = (dawnW * 16f + dayW * 12f + duskW * 24f + nightW * -10f) * effStrength;
+            wbTemp = Mathf.Lerp(wbTemp, -8f * effStrength, rainOrStorm * 0.55f + snowOrBlizz * 0.75f);
+            float wbTint = (dawnW * 18f + dayW * 10f + duskW * 28f + nightW * 22f) * effStrength;
+
+            // --- D. ShadowsMidtonesHighlights (Subtle pastel cyan/violet shadow lift + warm coral highlight bloom) ---
+            Vector4 smhShadow = Vector4.Lerp(
+                new Vector4(1f, 1f, 1f, 0f),
+                new Vector4(
+                    dawnW * 0.96f + dayW * 0.90f + duskW * 1.04f + nightW * 0.98f,
+                    dawnW * 0.95f + dayW * 1.04f + duskW * 0.88f + nightW * 0.88f,
+                    dawnW * 1.08f + dayW * 1.08f + duskW * 1.14f + nightW * 1.16f,
+                    0.02f),
+                effStrength * 0.72f);
+            Vector4 smhMid = Vector4.Lerp(
+                new Vector4(1f, 1f, 1f, 0f),
+                new Vector4(
+                    dawnW * 1.04f + dayW * 1.02f + duskW * 1.08f + nightW * 0.96f,
+                    dawnW * 0.97f + dayW * 1.00f + duskW * 0.93f + nightW * 0.96f,
+                    dawnW * 1.02f + dayW * 0.98f + duskW * 1.04f + nightW * 1.08f,
+                    0f),
+                effStrength * 0.65f);
+            Vector4 smhHigh = Vector4.Lerp(
+                new Vector4(1f, 1f, 1f, 0f),
+                new Vector4(
+                    dawnW * 1.06f + dayW * 1.04f + duskW * 1.10f + nightW * 0.95f,
+                    dawnW * 0.97f + dayW * 1.00f + duskW * 0.92f + nightW * 1.06f,
+                    dawnW * 1.00f + dayW * 0.94f + duskW * 0.98f + nightW * 1.12f,
+                    0.02f),
+                effStrength * 0.70f);
+
+            // --- E. Bloom (Iconic GTA Vice City PS2 "Trails" dreamy soft halation + vivid neon night glow!) ---
+            float bloomThreshold = Mathf.Lerp(0.90f, dawnW * 0.82f + dayW * 0.85f + duskW * 0.74f + nightW * 0.70f, effStrength);
+            float bloomIntensity = Mathf.Lerp(0.40f, dawnW * 0.62f + dayW * 0.52f + duskW * 0.82f + nightW * 0.90f, effStrength);
+            // Boost neon glow slightly in rainy streets so wet reflections sparkle!
+            bloomIntensity += rainOrStorm * 0.14f * effStrength;
+            float bloomScatter = Mathf.Lerp(0.70f, dawnW * 0.74f + dayW * 0.72f + duskW * 0.79f + nightW * 0.77f, effStrength);
+
+            Color bloomTintDawn = new Color(1.0f, 0.78f, 0.86f, 1f);
+            Color bloomTintDay = new Color(1.0f, 0.90f, 0.92f, 1f);
+            Color bloomTintDusk = Color.Lerp(new Color(1.0f, 0.72f, 0.78f, 1f), new Color(1.0f, 0.58f, 0.88f, 1f), duskSweep);
+            Color bloomTintNight = new Color(0.98f, 0.60f, 1.0f, 1f);
+            Color targetBloomTint = Color.Lerp(
+                Color.white,
+                bloomTintDawn * dawnW + bloomTintDay * dayW + bloomTintDusk * duskW + bloomTintNight * nightW,
+                effStrength);
+            targetBloomTint.a = 1f;
+
+            // --- F. Subtle 1986 Cinema Vignette, Chromatic Aberration & Film Grain ---
+            Color vigColor = Color.Lerp(
+                new Color(0.14f, 0.05f, 0.22f, 1f), // Rich Miami plum-violet vignette
+                new Color(0.06f, 0.02f, 0.16f, 1f), // Deeper midnight ultraviolet vignette
+                nightW);
+            float vigIntensity = (dawnW * 0.17f + dayW * 0.14f + duskW * 0.23f + nightW * 0.26f) * effStrength;
+            float caIntensity = (dawnW * 0.055f + dayW * 0.045f + duskW * 0.075f + nightW * 0.09f) * effStrength;
+            float grainIntensity = (dawnW * 0.05f + dayW * 0.04f + duskW * 0.065f + nightW * 0.075f) * effStrength;
+
+            // Apply to cached URP Volume components (smooth lerp in Play Mode, instant snap on scene load)
+            float blend = immediate ? 1f : Mathf.Clamp01(Time.deltaTime * 3.5f);
+
+            if (_volTonemapping != null)
+            {
+                _volTonemapping.active = true;
+                _volTonemapping.mode.Override(TonemappingMode.ACES);
+            }
+            if (_volColorAdj != null)
+            {
+                _volColorAdj.active = true;
+                _volColorAdj.postExposure.Override(Mathf.Lerp(_volColorAdj.postExposure.value, postExp, blend));
+                _volColorAdj.contrast.Override(Mathf.Lerp(_volColorAdj.contrast.value, contrast, blend));
+                _volColorAdj.saturation.Override(Mathf.Lerp(_volColorAdj.saturation.value, saturation, blend));
+                _volColorAdj.colorFilter.Override(Color.Lerp(_volColorAdj.colorFilter.value, targetFilter, blend));
+            }
+            if (_volSplitToning != null)
+            {
+                _volSplitToning.active = true;
+                _volSplitToning.shadows.Override(Color.Lerp(_volSplitToning.shadows.value, targetSplitShadow, blend));
+                _volSplitToning.highlights.Override(Color.Lerp(_volSplitToning.highlights.value, targetSplitHigh, blend));
+                _volSplitToning.balance.Override(Mathf.Lerp(_volSplitToning.balance.value, targetSplitBalance, blend));
+            }
+            if (_volWhiteBalance != null)
+            {
+                _volWhiteBalance.active = true;
+                _volWhiteBalance.temperature.Override(Mathf.Lerp(_volWhiteBalance.temperature.value, wbTemp, blend));
+                _volWhiteBalance.tint.Override(Mathf.Lerp(_volWhiteBalance.tint.value, wbTint, blend));
+            }
+            if (_volSMH != null)
+            {
+                _volSMH.active = true;
+                _volSMH.shadows.Override(Vector4.Lerp(_volSMH.shadows.value, smhShadow, blend));
+                _volSMH.midtones.Override(Vector4.Lerp(_volSMH.midtones.value, smhMid, blend));
+                _volSMH.highlights.Override(Vector4.Lerp(_volSMH.highlights.value, smhHigh, blend));
+            }
+            if (_volBloom != null)
+            {
+                _volBloom.active = true;
+                _volBloom.threshold.Override(Mathf.Lerp(_volBloom.threshold.value, bloomThreshold, blend));
+                _volBloom.intensity.Override(Mathf.Lerp(_volBloom.intensity.value, bloomIntensity, blend));
+                _volBloom.scatter.Override(Mathf.Lerp(_volBloom.scatter.value, bloomScatter, blend));
+                _volBloom.tint.Override(Color.Lerp(_volBloom.tint.value, targetBloomTint, blend));
+            }
+            if (_volVignette != null)
+            {
+                _volVignette.active = true;
+                _volVignette.color.Override(Color.Lerp(_volVignette.color.value, vigColor, blend));
+                _volVignette.intensity.Override(Mathf.Lerp(_volVignette.intensity.value, vigIntensity, blend));
+                _volVignette.smoothness.Override(0.46f);
+            }
+            if (_volChromaticAberration != null)
+            {
+                _volChromaticAberration.active = true;
+                _volChromaticAberration.intensity.Override(Mathf.Lerp(_volChromaticAberration.intensity.value, caIntensity, blend));
+            }
+            if (_volFilmGrain != null)
+            {
+                _volFilmGrain.active = true;
+                _volFilmGrain.type.Override(FilmGrainLookup.Thin1);
+                _volFilmGrain.intensity.Override(Mathf.Lerp(_volFilmGrain.intensity.value, grainIntensity, blend));
+                _volFilmGrain.response.Override(0.75f);
+            }
+
+            // --- G. Push Global Vice City Shader Uniforms for Buildings, Roads, Ground Mist & Foliage ---
+            Color shaderShadowTint =
+                new Color(0.36f, 0.36f, 0.60f, 1f) * dawnW +
+                new Color(0.24f, 0.56f, 0.68f, 1f) * dayW +
+                new Color(0.40f, 0.16f, 0.54f, 1f) * duskW +
+                new Color(0.18f, 0.08f, 0.38f, 1f) * nightW;
+            shaderShadowTint.a = 1f;
+
+            Color shaderHighlightTint =
+                new Color(1.0f, 0.78f, 0.78f, 1f) * dawnW +
+                new Color(1.0f, 0.94f, 0.82f, 1f) * dayW +
+                Color.Lerp(new Color(1.0f, 0.58f, 0.42f, 1f), new Color(1.0f, 0.42f, 0.74f, 1f), duskSweep) * duskW +
+                new Color(0.38f, 0.88f, 1.0f, 1f) * nightW;
+            shaderHighlightTint.a = 1f;
+
+            Color shaderRimColor =
+                new Color(1.0f, 0.62f, 0.76f, 1f) * dawnW * 0.24f +
+                new Color(0.42f, 0.94f, 1.0f, 1f) * dayW * 0.14f +
+                Color.Lerp(new Color(1.0f, 0.48f, 0.38f, 1f), new Color(1.0f, 0.26f, 0.72f, 1f), duskSweep) * duskW * 0.42f +
+                new Color(1.0f, 0.24f, 0.82f, 1f) * nightW * 0.36f;
+            shaderRimColor.a = 1f;
+
+            Shader.SetGlobalFloat(PropViceCityStrength, effStrength);
+            Shader.SetGlobalColor(PropViceCityShadowTint, shaderShadowTint);
+            Shader.SetGlobalColor(PropViceCityHighlightTint, shaderHighlightTint);
+            Shader.SetGlobalColor(PropViceCityRimColor, shaderRimColor);
+            Shader.SetGlobalFloat(PropViceCityNightFactor, Mathf.Clamp01(nightW + duskW * 0.45f));
         }
 
         public void SetupGroundMist()
@@ -1182,8 +1554,10 @@ namespace TheLastEmpire
                     {
                         if (!_dustParticleSystem.isPlaying) _dustParticleSystem.Play();
                         Color indoorDust = isNight
-                            ? new Color(0.72f, 0.78f, 0.88f, 0.44f)
-                            : new Color(0.96f, 0.90f, 0.76f, 0.56f);
+                            ? new Color(0.56f, 0.76f, 1.0f, 0.44f)
+                            : (dn.IsDusk
+                                ? new Color(1.0f, 0.58f, 0.76f, 0.56f)
+                                : new Color(1.0f, 0.90f, 0.84f, 0.54f));
                         var main = _dustParticleSystem.main;
                         main.startColor = Color.Lerp(main.startColor.color, indoorDust, Time.deltaTime * 3f);
                         var em = _dustParticleSystem.emission;
@@ -1202,8 +1576,10 @@ namespace TheLastEmpire
                         var puffShape = _dustPuffParticleSystem.shape;
                         puffShape.scale = new Vector3(11f, 1.8f, 9f);
                         Color indoorPuff = isNight
-                            ? new Color(0.45f, 0.50f, 0.60f, 0.035f)
-                            : new Color(0.90f, 0.84f, 0.72f, 0.085f);
+                            ? new Color(0.42f, 0.32f, 0.68f, 0.04f)
+                            : (dn.IsDusk
+                                ? new Color(0.98f, 0.56f, 0.70f, 0.085f)
+                                : new Color(0.96f, 0.86f, 0.84f, 0.075f));
                         var main = _dustPuffParticleSystem.main;
                         main.startColor = Color.Lerp(main.startColor.color, indoorPuff, Time.deltaTime * 3f);
                         var em = _dustPuffParticleSystem.emission;
@@ -1277,17 +1653,17 @@ namespace TheLastEmpire
             Color targetMist = (dn.CurrentPhase == DayNightManager.TimePhase.Night) ? nightGroundMistColor :
                                (dn.CurrentPhase == DayNightManager.TimePhase.Dusk) ? duskGroundMistColor : dayGroundMistColor;
             Color targetDebris = (dn.CurrentPhase == DayNightManager.TimePhase.Night)
-                ? new Color(0.32f, 0.38f, 0.48f, 0.42f)
+                ? new Color(0.36f, 0.34f, 0.64f, 0.44f)
                 : (dn.CurrentPhase == DayNightManager.TimePhase.Dusk)
-                    ? new Color(0.84f, 0.56f, 0.34f, 0.72f)
-                    : new Color(0.76f, 0.70f, 0.56f, 0.70f);
+                    ? new Color(0.96f, 0.48f, 0.62f, 0.72f)
+                    : new Color(0.90f, 0.78f, 0.72f, 0.68f);
 
-            // Subtle biome tinting so ruins feel dusty/ashen, forests feel pollen-rich, and Survivor Camp feels warm & sheltered
+            // Subtle biome tinting harmonized with Vice City tropical coastal palette
             if (isInhabitedCamp)
             {
                 targetDust = isNight
-                    ? new Color(1.0f, 0.78f, 0.46f, 0.34f) // Cozy campfire-lit floating dust/ember motes
-                    : new Color(0.98f, 0.92f, 0.74f, 0.32f);
+                    ? new Color(1.0f, 0.64f, 0.86f, 0.36f) // Warm neon-campfire floating motes
+                    : new Color(1.0f, 0.88f, 0.82f, 0.32f);
                 targetDebris.a *= 0.35f;
             }
             else if (WorldMapManager.Instance != null &&
@@ -1303,13 +1679,13 @@ namespace TheLastEmpire
                     {
                         case BiomeType.OvergrownForests:
                         case BiomeType.Waterways:
-                            targetDust = Color.Lerp(targetDust, new Color(0.86f, 0.94f, 0.64f, targetDust.a), 0.38f);
-                            targetDebris = Color.Lerp(targetDebris, new Color(0.62f, 0.68f, 0.40f, targetDebris.a), 0.45f);
+                            targetDust = Color.Lerp(targetDust, new Color(0.56f, 0.96f, 0.88f, targetDust.a), 0.32f);
+                            targetDebris = Color.Lerp(targetDebris, new Color(0.46f, 0.78f, 0.66f, targetDebris.a), 0.38f);
                             break;
                         case BiomeType.UrbanRuins:
                         case BiomeType.Highways:
-                            targetDust = Color.Lerp(targetDust, new Color(0.90f, 0.82f, 0.68f, targetDust.a), 0.35f);
-                            targetDebris = Color.Lerp(targetDebris, new Color(0.74f, 0.68f, 0.58f, targetDebris.a), 0.35f);
+                            targetDust = Color.Lerp(targetDust, new Color(1.0f, 0.72f, 0.84f, targetDust.a), 0.28f);
+                            targetDebris = Color.Lerp(targetDebris, new Color(0.88f, 0.68f, 0.76f, targetDebris.a), 0.28f);
                             break;
                     }
                 }
@@ -1358,10 +1734,10 @@ namespace TheLastEmpire
             if (_dustPuffParticleSystem != null && _dustPuffParticleSystem.gameObject.activeSelf)
             {
                 Color targetPuff = (dn.CurrentPhase == DayNightManager.TimePhase.Night)
-                    ? new Color(0.42f, 0.50f, 0.65f, 0.055f)
+                    ? new Color(0.38f, 0.28f, 0.74f, 0.065f)
                     : (dn.CurrentPhase == DayNightManager.TimePhase.Dusk)
-                        ? new Color(0.92f, 0.62f, 0.38f, 0.115f)
-                        : new Color(0.94f, 0.88f, 0.74f, 0.11f);
+                        ? new Color(1.0f, 0.46f, 0.68f, 0.12f)
+                        : new Color(1.0f, 0.86f, 0.82f, 0.10f);
                 if (isInhabitedCamp) targetPuff.a *= 0.35f;
                 var main = _dustPuffParticleSystem.main;
                 main.startColor = Color.Lerp(main.startColor.color, targetPuff, Time.deltaTime * 2f);
@@ -1383,6 +1759,7 @@ namespace TheLastEmpire
         {
             DestroyLegacyGodRayContainers();
             _trackedPlayerPositions.Clear();
+            ResetGlobalViceCityShaders();
 
             if (_groundMistObject != null)
             {

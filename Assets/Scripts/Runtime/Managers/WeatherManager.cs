@@ -614,7 +614,7 @@ namespace TheLastEmpire
         {
             if (!IsGameplaySceneActive() || IsPlayerSheltered) return;
 
-            // 1. Subtle Season atmosphere baseline
+            // 1. Subtle Season atmosphere baseline (harmonized with GTA Vice City tropical Miami palette)
             switch (CurrentSeason)
             {
                 case SeasonType.Winter:
@@ -623,32 +623,32 @@ namespace TheLastEmpire
                     break;
                 case SeasonType.Summer:
                     targetIntensity *= 1.06f;
-                    targetColor = Color.Lerp(targetColor, new Color(1.0f, 0.94f, 0.78f, 1f), 0.14f);
+                    targetColor = Color.Lerp(targetColor, new Color(1.0f, 0.90f, 0.76f, 1f), 0.14f);
                     break;
                 case SeasonType.Rainy:
                     targetIntensity *= 0.94f;
-                    targetColor = Color.Lerp(targetColor, new Color(0.84f, 0.89f, 0.95f, 1f), 0.12f);
+                    targetColor = Color.Lerp(targetColor, new Color(0.76f, 0.88f, 0.98f, 1f), 0.12f);
                     break;
             }
 
-            // 2. Normal Rain — Overcast gloomy mood (บรรยากาศครึ้ม!)
+            // 2. Normal Rain — Vice City tropical coastal downpour (rich teal-indigo overcast!)
             if (RainIntensity > 0.005f)
             {
                 float k = RainIntensity;
-                targetIntensity *= Mathf.Lerp(1f, 0.58f, k);
-                targetColor = Color.Lerp(targetColor, new Color(0.60f, 0.67f, 0.78f, 1f), 0.54f * k);
-                targetAmbient = Color.Lerp(targetAmbient, new Color(0.28f, 0.34f, 0.44f, 1f), 0.46f * k);
-                targetTint = Color.Lerp(targetTint, new Color(0.72f, 0.78f, 0.87f, 1f), 0.36f * k);
+                targetIntensity *= Mathf.Lerp(1f, 0.62f, k);
+                targetColor = Color.Lerp(targetColor, new Color(0.50f, 0.72f, 0.92f, 1f), 0.52f * k);
+                targetAmbient = Color.Lerp(targetAmbient, new Color(0.24f, 0.28f, 0.48f, 1f), 0.46f * k);
+                targetTint = Color.Lerp(targetTint, new Color(0.68f, 0.78f, 0.94f, 1f), 0.36f * k);
             }
 
-            // 3. Thunderstorm — Deep dark storm gloom!
+            // 3. Thunderstorm — Electric Miami midnight-violet storm gloom!
             if (StormIntensity > 0.005f)
             {
                 float k = StormIntensity;
-                targetIntensity *= Mathf.Lerp(1f, 0.38f, k);
-                targetColor = Color.Lerp(targetColor, new Color(0.42f, 0.49f, 0.64f, 1f), 0.70f * k);
-                targetAmbient = Color.Lerp(targetAmbient, new Color(0.18f, 0.22f, 0.32f, 1f), 0.58f * k);
-                targetTint = Color.Lerp(targetTint, new Color(0.56f, 0.62f, 0.74f, 1f), 0.48f * k);
+                targetIntensity *= Mathf.Lerp(1f, 0.42f, k);
+                targetColor = Color.Lerp(targetColor, new Color(0.48f, 0.38f, 0.80f, 1f), 0.68f * k);
+                targetAmbient = Color.Lerp(targetAmbient, new Color(0.20f, 0.14f, 0.38f, 1f), 0.58f * k);
+                targetTint = Color.Lerp(targetTint, new Color(0.56f, 0.48f, 0.80f, 1f), 0.48f * k);
             }
 
             // 4. Snow — Crisp cool winter clouds
@@ -670,14 +670,14 @@ namespace TheLastEmpire
                 targetTint = Color.Lerp(targetTint, new Color(0.80f, 0.87f, 0.96f, 1f), 0.42f * k);
             }
 
-            // 6. Lightning sky flash momentary illumination spike
+            // 6. Lightning sky flash momentary electric neon cyan-violet illumination spike
             if (_lightningFlashAlpha > 0.01f)
             {
                 float f = _lightningFlashAlpha;
-                targetIntensity += 1.65f * f;
-                targetColor = Color.Lerp(targetColor, new Color(0.90f, 0.96f, 1.0f, 1f), 0.85f * f);
-                targetAmbient = Color.Lerp(targetAmbient, new Color(0.76f, 0.86f, 1.0f, 1f), 0.70f * f);
-                targetTint = Color.Lerp(targetTint, new Color(0.96f, 0.98f, 1.0f, 1f), 0.65f * f);
+                targetIntensity += 1.75f * f;
+                targetColor = Color.Lerp(targetColor, new Color(0.88f, 0.78f, 1.0f, 1f), 0.85f * f);
+                targetAmbient = Color.Lerp(targetAmbient, new Color(0.68f, 0.84f, 1.0f, 1f), 0.72f * f);
+                targetTint = Color.Lerp(targetTint, new Color(0.94f, 0.88f, 1.0f, 1f), 0.65f * f);
             }
         }
 
@@ -1193,7 +1193,7 @@ namespace TheLastEmpire
 
             // --- 1. Falling Rain Streaks (+25% heavier for normal rain, dense for storm!) ---
             _rainDropTex = CreateRainStreakTexture();
-            _rainDropMat = CreateAlphaBlendParticleMaterial(particleShader, _rainDropTex, new Color(0.76f, 0.86f, 0.98f, 0.56f));
+            _rainDropMat = CreateAlphaBlendParticleMaterial(particleShader, _rainDropTex, new Color(0.72f, 0.92f, 1.0f, 0.56f));
 
             GameObject dropObj = new GameObject("RainDrops");
             dropObj.transform.SetParent(_weatherRigRoot.transform, false);
@@ -1566,12 +1566,12 @@ namespace TheLastEmpire
             EnsureGuiTextures();
             Color prev = GUI.color;
 
-            // 1. Subtle Overcast Gloomy Veil (Rain / Thunderstorm / Blizzard)
+            // 1. Subtle Overcast Veil (Vice City tropical violet-indigo storm tint vs icy Blizzard)
             if (overcastAlpha > 0.005f)
             {
                 Color veilCol = BlizzardIntensity > 0.3f
                     ? new Color(0.76f, 0.86f, 0.96f, overcastAlpha)
-                    : new Color(0.08f, 0.12f, 0.20f, overcastAlpha);
+                    : new Color(0.09f, 0.05f, 0.20f, overcastAlpha);
                 GUI.color = veilCol;
                 GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _whiteTex);
             }
@@ -1584,10 +1584,10 @@ namespace TheLastEmpire
                 GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _frostVignetteTex);
             }
 
-            // 3. Lightning Sky Flash
+            // 3. Lightning Sky Flash (electric Vice cyan-violet flash)
             if (showFlash)
             {
-                GUI.color = new Color(0.88f, 0.95f, 1f, _lightningFlashAlpha * 0.42f);
+                GUI.color = new Color(0.86f, 0.78f, 1f, _lightningFlashAlpha * 0.42f);
                 GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _whiteTex);
             }
 
@@ -1604,8 +1604,8 @@ namespace TheLastEmpire
                 {
                     case WeatherType.Thunderstorm:
                         labelText = $"THUNDERSTORM ({remainStr})  |  DRAIN x2  |  SHIFT LOCKED";
-                        borderCol = new Color(0.55f, 0.78f, 1f, 0.90f * pillAlpha);
-                        bgCol = new Color(0.06f, 0.10f, 0.22f, 0.84f * pillAlpha);
+                        borderCol = new Color(1.0f, 0.34f, 0.78f, 0.92f * pillAlpha);
+                        bgCol = new Color(0.11f, 0.05f, 0.24f, 0.86f * pillAlpha);
                         break;
                     case WeatherType.Blizzard:
                         labelText = IsNearCampfireWarmth
@@ -1624,8 +1624,8 @@ namespace TheLastEmpire
                     case WeatherType.Rain:
                     default:
                         labelText = $"RAINING ({remainStr})  |  SANITY / HUNGER / THIRST x2";
-                        borderCol = new Color(0.38f, 0.74f, 1f, 0.88f * pillAlpha);
-                        bgCol = new Color(0.06f, 0.14f, 0.24f, 0.82f * pillAlpha);
+                        borderCol = new Color(0.20f, 0.92f, 1.0f, 0.90f * pillAlpha);
+                        bgCol = new Color(0.08f, 0.08f, 0.24f, 0.84f * pillAlpha);
                         break;
                 }
 

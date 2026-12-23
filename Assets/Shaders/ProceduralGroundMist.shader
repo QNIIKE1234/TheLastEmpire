@@ -2,7 +2,7 @@ Shader "Custom/ProceduralGroundMist"
 {
     Properties
     {
-        _MistColor("Mist Color", Color) = (0.98, 0.92, 0.74, 0.22)
+        _MistColor("Mist Color", Color) = (1.0, 0.84, 0.82, 0.19)
         _NoiseScale("Noise Scale", Float) = 0.12
         _ScrollSpeed("Scroll Speed (Layer 1 & 2)", Vector) = (0.020, 0.010, -0.015, 0.018)
         _Density("Mist Density", Range(0.1, 1.5)) = 0.85
@@ -50,6 +50,9 @@ Shader "Custom/ProceduralGroundMist"
                 float2 uv           : TEXCOORD1;
                 float4 screenPos    : TEXCOORD2;
             };
+
+            half _GlobalViceCityStrength;
+            half4 _GlobalViceCityShadowTint;
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _MistColor;
@@ -134,9 +137,12 @@ Shader "Custom/ProceduralGroundMist"
                 Light mainLight = GetMainLight(shadowCoord);
                 float shadow = mainLight.shadowAttenuation;
 
-                // Where sun hits: warm golden morning sun. Where buildings block: natural cool ambient shadow.
+                // Where sun hits: Vice City tropical sunset/day haze. Where buildings block: Miami turquoise or orchid-violet shadow!
                 half3 sunLitColor = _MistColor.rgb * mainLight.color * 1.25;
-                half3 shadowColor = _MistColor.rgb * half3(0.25, 0.28, 0.38); // Cool ambient shadow (zero golden sunlight!)
+                half3 vcShadowMult = (_GlobalViceCityStrength > 0.01h)
+                    ? lerp(half3(0.25, 0.28, 0.38), _GlobalViceCityShadowTint.rgb * 0.82h, saturate(_GlobalViceCityStrength))
+                    : half3(0.25, 0.28, 0.38);
+                half3 shadowColor = _MistColor.rgb * vcShadowMult;
                 half3 finalColor  = lerp(shadowColor, sunLitColor, shadow);
 
                 // In shadow: mist does not catch direct sunlight (faint ambient opacity); in open sun: bright golden mist

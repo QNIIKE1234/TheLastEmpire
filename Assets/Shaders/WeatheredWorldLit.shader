@@ -60,12 +60,17 @@ Shader "Custom/WeatheredWorldLit"
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
 
-            // Global Day/Night & Weather uniforms
+            // Global Day/Night, Weather & GTA Vice City Mood uniforms
             half4 _GlobalAmbientTint;
             half _GlobalWetness;
             half _GlobalSnowAmount;
             int _GlobalCampfireCount;
             float4 _GlobalCampfireData[4];
+            half _GlobalViceCityStrength;
+            half4 _GlobalViceCityShadowTint;
+            half4 _GlobalViceCityHighlightTint;
+            half4 _GlobalViceCityRimColor;
+            half _GlobalViceCityNightFactor;
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
@@ -135,9 +140,11 @@ Shader "Custom/WeatheredWorldLit"
                 half4 baseTex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half3 albedo = baseTex.rgb * _BaseColor.rgb;
 
-                // 1. Subtle sun-bleached desaturation so bright plastic tones feel naturally weathered
+                // 1. Subtle sun-bleached desaturation (relaxed in GTA Vice City mode so Miami pastel colors pop!)
+                half vcStr = saturate(_GlobalViceCityStrength);
                 half lum = dot(albedo, half3(0.299, 0.587, 0.114));
-                albedo = lerp(albedo, half3(lum, lum, lum), saturate(_DesaturateAmount));
+                half effDesat = saturate(_DesaturateAmount) * lerp(1.0h, 0.30h, vcStr);
+                albedo = lerp(albedo, half3(lum, lum, lum), effDesat);
 
                 // 2. Procedural World-Space Aging (optimized: 4 fast ALU noise taps reused across all layers!)
                 half wStr = saturate(_WeatheringStrength);
@@ -247,6 +254,23 @@ Shader "Custom/WeatheredWorldLit"
                 #endif
 
                 half3 color = albedo * (ambient + diffuse) + spec;
+
+                // 6. Authentic GTA Vice City (1986 Miami) Pastel Shadow Bounce & Neon Wet-Edge Sheen
+                if (vcStr > 0.001h)
+                {
+                    half shadowMask = 1.0h - saturate(ndl * shadowAtten);
+                    half3 vcShadowLift = _GlobalViceCityShadowTint.rgb * albedo * (shadowMask * 0.28h * vcStr);
+
+                    // Subtle Miami sunset / neon rim glow along building edges & car silhouettes
+                    half fresnel = pow(1.0h - saturate(dot(normalWS, viewDirWS)), 2.8h);
+                    half neonWave = (half)sin(posWS.x * 0.22 + posWS.z * 0.18 + _Time.y * 0.35) * 0.5h + 0.5h;
+                    half3 neonDual = lerp(half3(1.0, 0.22, 0.76), half3(0.14, 0.92, 1.0), neonWave);
+                    half3 rimTint = lerp(_GlobalViceCityRimColor.rgb, neonDual * 0.42h, saturate(_GlobalViceCityNightFactor * 0.65h + wetness * 0.55h));
+                    half rimBoost = lerp(0.45h, 1.15h, saturate(wetness * 0.80h + _GlobalViceCityNightFactor * 0.35h));
+
+                    color += vcShadowLift + rimTint * (fresnel * rimBoost * vcStr);
+                }
+
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0);
             }

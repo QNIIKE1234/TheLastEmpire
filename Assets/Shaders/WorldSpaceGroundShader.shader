@@ -60,13 +60,18 @@ Shader "Custom/WorldSpaceGroundShader"
             TEXTURE2D(_WestBiomeMap);
             SAMPLER(sampler_WestBiomeMap);
 
-            // Global ambient tint driven by DayNightManager & weather globals driven by WeatherManager
+            // Global ambient tint driven by DayNightManager, weather globals & GTA Vice City mood uniforms
             half4 _GlobalAmbientTint;
             half _GlobalWetness;
             half _GlobalSnowAmount;
             half _GlobalSurvivorCampClean;
             int _GlobalCampfireCount;
             float4 _GlobalCampfireData[4]; // xyz = campfire world position, w = melt radius
+            half _GlobalViceCityStrength;
+            half4 _GlobalViceCityShadowTint;
+            half4 _GlobalViceCityHighlightTint;
+            half4 _GlobalViceCityRimColor;
+            half _GlobalViceCityNightFactor;
 
             float GroundSnowHash(float2 p)
             {
@@ -170,8 +175,9 @@ Shader "Custom/WorldSpaceGroundShader"
                     albedo.rgb = lerp(albedo.rgb, neighboringAlbedo, edgeFade * 0.5);
                 }
 
-                // Post-apocalyptic ground weathering (suppressed in inhabited Survivor Camps so camp pavement stays clean & swept)
-                half weatherStr = saturate(_WeatheringIntensity) * (1.0 - saturate(_GlobalSurvivorCampClean));
+                // Post-apocalyptic ground weathering (softened in Vice City mode so coastal roads stay bright & vibrant)
+                half vcStr = saturate(_GlobalViceCityStrength);
+                half weatherStr = saturate(_WeatheringIntensity) * (1.0 - saturate(_GlobalSurvivorCampClean)) * lerp(1.0h, 0.62h, vcStr);
                 if (weatherStr > 0.001)
                 {
                     float2 wp = input.positionWS.xz;
@@ -198,11 +204,22 @@ Shader "Custom/WorldSpaceGroundShader"
                     albedo.rgb *= (1.0 - saturate(crackMask) * 0.34 * weatherStr);
                 }
 
-                // Subtle wet-ground darkening & cool damp tint during Rain/Thunderstorm (driven by WeatherManager)
+                // Subtle wet-ground darkening & Vice City neon-puddle shimmer during Rain/Thunderstorm
                 half wetness = saturate(_GlobalWetness);
+                half3 neonPuddleGloss = half3(0.0, 0.0, 0.0);
                 if (wetness > 0.001)
                 {
-                    albedo.rgb *= lerp(half3(1.0, 1.0, 1.0), half3(0.80, 0.85, 0.93), wetness * 0.72);
+                    albedo.rgb *= lerp(half3(1.0, 1.0, 1.0), half3(0.78, 0.80, 0.95), wetness * 0.68);
+                    if (vcStr > 0.01h)
+                    {
+                        float puddleN = GroundSnowNoise(input.positionWS.xz * 0.42 + float2(5.1, 2.7));
+                        float puddleMask = smoothstep(0.50, 0.84, puddleN) * wetness;
+                        float shimmer = 0.55 + 0.45 * sin(input.positionWS.x * 0.65 - input.positionWS.z * 0.52 + _Time.y * 1.4);
+                        float colorWave = sin(input.positionWS.x * 0.24 + input.positionWS.z * 0.20) * 0.5 + 0.5;
+                        half3 viceNeon = lerp(half3(1.0, 0.24, 0.76), half3(0.16, 0.92, 1.0), (half)colorWave);
+                        half nightAmp = lerp(0.18h, 0.52h, saturate(_GlobalViceCityNightFactor));
+                        neonPuddleGloss = viceNeon * (half)(puddleMask * shimmer) * (nightAmp * vcStr);
+                    }
                 }
 
                 // World-Space Snow blanket accumulation during Snow/Blizzard/Winter (melts around active Campfires!)
@@ -226,9 +243,11 @@ Shader "Custom/WorldSpaceGroundShader"
                     albedo.rgb = lerp(albedo.rgb, snowTint, snowBlend * 0.92);
                 }
 
-                // Ultra-fast tint (1 instruction multiply, zero performance loss)
+                // Ultra-fast tint + Vice City wet-road neon reflections
                 half4 tint = (_GlobalAmbientTint.a > 0.01) ? _GlobalAmbientTint : half4(1, 1, 1, 1);
-                return albedo * tint;
+                half4 finalOut = albedo * tint;
+                finalOut.rgb += neonPuddleGloss;
+                return finalOut;
             }
             ENDHLSL
         }

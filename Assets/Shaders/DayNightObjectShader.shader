@@ -6,9 +6,9 @@ Shader "Custom/DayNightObjectShader"
         _BaseColor("Color", Color) = (1, 1, 1, 1)
 
         [Header(Day Night Atmosphere)]
-        _DayColor("Day Ambient Tint", Color) = (1.0, 0.98, 0.92, 1.0)
-        _DuskColor("Sunset Dusk Ambient Tint", Color) = (0.95, 0.55, 0.35, 1.0)
-        _NightColor("Night Ambient Tint", Color) = (0.06, 0.09, 0.18, 1.0)
+        _DayColor("Day Ambient Tint", Color) = (1.0, 0.96, 0.90, 1.0)
+        _DuskColor("Sunset Dusk Ambient Tint", Color) = (1.0, 0.46, 0.60, 1.0)
+        _NightColor("Night Ambient Tint", Color) = (0.14, 0.09, 0.28, 1.0)
         _NightDarkness("Night Darkness Level", Range(0, 1)) = 0.85
 
         [Header(Player Flashlight and Perimeter Halo)]

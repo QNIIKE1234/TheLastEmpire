@@ -64,7 +64,15 @@ namespace TheLastEmpire
             so.Update();
 
             EditorGUILayout.BeginVertical("box");
-            EditorGUILayout.LabelField("GOLDEN HOUR SUN (DIRECTIONAL LIGHT)", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("GTA VICE CITY MOOD & TONE (1986 MIAMI)", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(so.FindProperty("enableViceCityMood"));
+            EditorGUILayout.PropertyField(so.FindProperty("viceCityMoodIntensity"));
+            EditorGUILayout.EndVertical();
+
+            EditorGUILayout.Space(6);
+
+            EditorGUILayout.BeginVertical("box");
+            EditorGUILayout.LabelField("TROPICAL SUN (DIRECTIONAL LIGHT)", EditorStyles.boldLabel);
             EditorGUILayout.PropertyField(so.FindProperty("sunLight"));
             EditorGUILayout.PropertyField(so.FindProperty("sunPitchAngle"));
             EditorGUILayout.PropertyField(so.FindProperty("sunYawAngle"));
@@ -101,14 +109,23 @@ namespace TheLastEmpire
 
             so.ApplyModifiedProperties();
 
-            GUI.backgroundColor = new Color(0.2f, 0.75f, 0.4f);
-            if (GUILayout.Button("Apply Bangkok PM 2.5 Atmosphere", GUILayout.Height(36)))
+            GUI.backgroundColor = new Color(1.0f, 0.38f, 0.76f);
+            if (GUILayout.Button("Apply GTA Vice City (1986 Miami) Mood", GUILayout.Height(36)))
             {
+                controller.ApplyViceCityAtmospherePalette();
                 controller.ApplyAtmosphere();
                 controller.DestroyLegacyGodRayContainers();
+                controller.SetupGroundMist();
                 controller.SetupDustMotes();
+                controller.UpdateViceCityPostProcessingAndShaders(immediate: true);
+                if (DayNightManager.Instance != null)
+                {
+                    DayNightManager.Instance.ApplyViceCityLightingPalette();
+                    EditorUtility.SetDirty(DayNightManager.Instance);
+                }
                 EditorUtility.SetDirty(controller);
             }
+            GUI.backgroundColor = Color.white;
         }
     }
 }

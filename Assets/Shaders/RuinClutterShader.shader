@@ -43,12 +43,14 @@ Shader "Custom/RuinClutter"
                 half4  color      : COLOR;
             };
 
-            // Global Day/Night & Weather uniforms driven by DayNightManager and WeatherManager
+            // Global Day/Night, Weather & GTA Vice City uniforms
             half4 _GlobalAmbientTint;
             half _GlobalWetness;
             half _GlobalSnowAmount;
             int _GlobalCampfireCount;
             float4 _GlobalCampfireData[4];
+            half _GlobalViceCityStrength;
+            half4 _GlobalViceCityShadowTint;
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
@@ -85,10 +87,13 @@ Shader "Custom/RuinClutter"
                 float3 normalWS = normalize(input.normalWS) * (facing >= 0 ? 1.0 : -1.0);
                 Light mainLight = GetMainLight();
 
-                // Soft stylized two-tone cel wrap matching The Last Empire's low-poly aesthetic
+                // Soft stylized two-tone cel wrap tinted with GTA Vice City turquoise/violet shadow fill
                 half ndl = saturate(dot(normalWS, mainLight.direction) * 0.65 + 0.35);
                 half celShade = smoothstep(0.22, 0.78, ndl);
-                half3 litFactor = lerp(_ShadowTint.rgb, half3(1.0, 1.0, 1.0), celShade);
+                half3 effShadowTint = (_GlobalViceCityStrength > 0.01h)
+                    ? lerp(_ShadowTint.rgb, max(_GlobalViceCityShadowTint.rgb * 1.15h, half3(0.22, 0.16, 0.36)), saturate(_GlobalViceCityStrength) * 0.65h)
+                    : _ShadowTint.rgb;
+                half3 litFactor = lerp(effShadowTint, half3(1.0, 1.0, 1.0), celShade);
 
                 half3 lightColor = max(mainLight.color.rgb, half3(_AmbientFloor, _AmbientFloor, _AmbientFloor));
                 half3 albedo = input.color.rgb;

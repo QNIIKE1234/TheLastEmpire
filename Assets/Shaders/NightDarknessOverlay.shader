@@ -4,8 +4,8 @@ Shader "Custom/NightDarknessOverlay"
     {
         [HideInInspector] _MainTex("Texture", 2D) = "white" {}
         [HideInInspector] _Color("Color", Color) = (1, 1, 1, 1)
-        _NightColor("Night Ambiance Color", Color) = (0.004, 0.008, 0.016, 1.0)
-        _DuskColor("Dusk Sunset Tint", Color) = (0.9, 0.45, 0.15, 0.35)
+        _NightColor("Night Ambiance Color (Vice City Ultraviolet)", Color) = (0.032, 0.010, 0.068, 1.0)
+        _DuskColor("Dusk Sunset Tint (Vice City Magenta)", Color) = (1.0, 0.36, 0.64, 0.35)
         _InnerRadius("Inner Bright Radius", Range(0.02, 0.5)) = 0.05
         _OuterRadius("Outer Fade Radius", Range(0.10, 1.2)) = 0.225
         _MaxDarkness("Max Darkness (96% Dark)", Range(0.3, 0.99)) = 0.96
@@ -197,6 +197,14 @@ Shader "Custom/NightDarknessOverlay"
 
                 float3 outRgb = _NightColor.rgb;
                 float outAlpha = darkness * darkAlpha;
+
+                // Subtle GTA Vice City Ocean Drive neon-violet atmospheric transition along the visibility halo rim
+                if (darkAlpha > 0.01 && nvg <= 0.005 && flashbang <= 0.005)
+                {
+                    float rimBand = smoothstep(0.08, 0.44, finalFalloff) * (1.0 - smoothstep(0.44, 0.90, finalFalloff));
+                    float3 viceRimTint = lerp(float3(0.14, 0.03, 0.22), float3(0.04, 0.10, 0.24), saturate(input.uv.x * 0.7 + 0.15));
+                    outRgb = lerp(outRgb, viceRimTint, rimBand * 0.55);
+                }
 
                 // Note: Signal Flare uses a real 3D sky SpotLight + PointLight + projected ground pool (no red full-screen tint!)
 

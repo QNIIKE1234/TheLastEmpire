@@ -144,6 +144,7 @@ namespace TheLastEmpire
                 DayNightManager.ClearPendingNetworkTimeSync();
             }
             DayNightManager.Instance?.ResetDayCount();
+            AtmosphericLightingController.Instance?.UpdateViceCityPostProcessingAndShaders(immediate: true);
             Instance?.ResetRunCounters();
         }
 

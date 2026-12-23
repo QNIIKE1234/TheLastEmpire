@@ -279,14 +279,14 @@ namespace TheLastEmpire
                     {
                         periodIdx = 0;
                         periodName = "DAWN";
-                        periodColor = new Color(1f, 0.82f, 0.40f); // Warm morning sunrise gold
+                        periodColor = new Color(1.0f, 0.58f, 0.78f); // Vice City pastel flamingo dawn
                         remainingSeconds = Mathf.Max(0f, halfDay - phaseTimer);
                     }
                     else
                     {
                         periodIdx = 1;
                         periodName = "NOON";
-                        periodColor = new Color(1f, 0.95f, 0.50f); // Bright midday sun yellow
+                        periodColor = new Color(1.0f, 0.91f, 0.44f); // Sunlit Miami tropical gold
                         remainingSeconds = Mathf.Max(0f, dayDuration - phaseTimer);
                     }
                     break;
@@ -294,7 +294,7 @@ namespace TheLastEmpire
                 case DayNightManager.TimePhase.Dusk:
                     periodIdx = 2;
                     periodName = "DUSK";
-                    periodColor = new Color(1f, 0.55f, 0.20f); // Sunset amber orange
+                    periodColor = new Color(1.0f, 0.33f, 0.62f); // Blazing Vice City sunset magenta
                     remainingSeconds = Mathf.Max(0f, duskDuration - phaseTimer);
                     break;
 
@@ -302,7 +302,7 @@ namespace TheLastEmpire
                 default:
                     periodIdx = 3;
                     periodName = "NIGHT";
-                    periodColor = new Color(0.50f, 0.80f, 1f); // Moonlit ice blue
+                    periodColor = new Color(0.18f, 0.93f, 1.0f); // Electric Vice City neon cyan
                     remainingSeconds = Mathf.Max(0f, nightDuration - phaseTimer);
                     break;
             }

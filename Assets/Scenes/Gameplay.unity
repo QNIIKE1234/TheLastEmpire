@@ -1153,22 +1153,24 @@ MonoBehaviour:
   nightDuration: 135
   fadeSpeed: 1.2
   cycleSpeedMultiplier: 1
-  dawnSunColor: {r: 1, g: 0.92, b: 0.55, a: 1}
-  dawnSunIntensity: 0.85
-  dawnAmbientColor: {r: 0.56, g: 0.52, b: 0.38, a: 1}
-  dawnCameraColor: {r: 0.18, g: 0.22, b: 0.3, a: 1}
-  dawnGroundTint: {r: 0.98, g: 0.94, b: 0.68, a: 1}
+  enableViceCityMood: 1
+  viceCityLateDuskSunColor: {r: 1, g: 0.34, b: 0.58, a: 1}
+  dawnSunColor: {r: 1, g: 0.68, b: 0.58, a: 1}
+  dawnSunIntensity: 1.12
+  dawnAmbientColor: {r: 0.48, g: 0.42, b: 0.58, a: 1}
+  dawnCameraColor: {r: 0.24, g: 0.16, b: 0.32, a: 1}
+  dawnGroundTint: {r: 1, g: 0.87, b: 0.84, a: 1}
   dawnSunriseSunAngle: {x: 18, y: -90, z: 0}
   sceneDirectionalLight: {fileID: 0}
-  daySunIntensity: 1.38
-  duskSunIntensity: 1.15
-  nightSunIntensity: 0.2
-  daySunColor: {r: 1, g: 0.95, b: 0.86, a: 1}
-  duskSunColor: {r: 1, g: 0.58, b: 0.2, a: 1}
-  nightSunColor: {r: 0.28, g: 0.42, b: 0.72, a: 1}
-  dayAmbientColor: {r: 0.55, g: 0.52, b: 0.48, a: 1}
-  duskAmbientColor: {r: 0.5, g: 0.34, b: 0.24, a: 1}
-  nightAmbientColor: {r: 0.12, g: 0.15, b: 0.24, a: 1}
+  daySunIntensity: 1.46
+  duskSunIntensity: 1.24
+  nightSunIntensity: 0.34
+  daySunColor: {r: 1, g: 0.94, b: 0.8, a: 1}
+  duskSunColor: {r: 1, g: 0.48, b: 0.34, a: 1}
+  nightSunColor: {r: 0.28, g: 0.58, b: 1, a: 1}
+  dayAmbientColor: {r: 0.42, g: 0.56, b: 0.68, a: 1}
+  duskAmbientColor: {r: 0.48, g: 0.25, b: 0.52, a: 1}
+  nightAmbientColor: {r: 0.16, g: 0.09, b: 0.28, a: 1}
   dynamicLightAngle: 1
   dayMorningSunAngle: {x: 28, y: -105, z: 0}
   dayNoonSunAngle: {x: 38, y: -135, z: 0}
@@ -1182,9 +1184,9 @@ MonoBehaviour:
   dayCameraColor: {r: 0.15, g: 0.3, b: 0.45, a: 1}
   duskCameraColor: {r: 0, g: 0, b: 0, a: 1}
   nightCameraColor: {r: 0.02, g: 0.05, b: 0.12, a: 1}
-  dayGroundTint: {r: 1, g: 1, b: 1, a: 1}
-  duskGroundTint: {r: 0.96, g: 0.68, b: 0.4, a: 1}
-  nightGroundTint: {r: 0.12, g: 0.16, b: 0.28, a: 1}
+  dayGroundTint: {r: 1, g: 0.97, b: 0.92, a: 1}
+  duskGroundTint: {r: 1, g: 0.64, b: 0.62, a: 1}
+  nightGroundTint: {r: 0.18, g: 0.14, b: 0.34, a: 1}
   disableLegacyLighting: 0
   timeText: {fileID: 1243525789}
 --- !u!114 &596243807
@@ -2292,7 +2294,7 @@ MonoBehaviour:
     m_Bits: 1
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
-  m_RenderPostProcessing: 0
+  m_RenderPostProcessing: 1
   m_Antialiasing: 0
   m_AntialiasingQuality: 2
   m_StopNaN: 0
